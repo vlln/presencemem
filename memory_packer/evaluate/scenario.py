@@ -146,6 +146,21 @@ def generate_instance(seed: int, n_sessions: int = 6, vocab_mismatch: bool = Fal
         " infra/rendered/nginx.conf 的版本，改完模板要跑 ./render-conf.sh 再生效。"
         "历史上有人直接改渲染产物，下次渲染被覆盖，排查了半天。"
     )
+    cache_detail = (
+        f"{proj} 的缓存层细节：redis 实例在 infra/cache.yaml 定义，键前缀规范是"
+        " `svc:{{模块}}:{{实体}}:{{id}}`，TTL 默认 300s 但用户会话类要 1800s。"
+        "缓存失效用写穿模式，不允许懒失效——历史上有过脏数据存活两小时的事故。"
+        "连接池 max_connections 是 50，超了会静默排队不报错，排查过三天。"
+    )
+    queue_detail = (
+        f"{proj} 的异步队列细节：用 kafka，topic 命名 `{{环境}}.{{域}}.{{事件}}`，"
+        "消费者组必须带项目前缀。死信队列是独立的 topic 后缀 .dlq，"
+        "重试策略是指数退避最多 5 次，超过进死信。本地开发用 infra/kafka-compose.yml 起。"
+    )
+    session_fact_content = {
+        "cache-layer": cache_detail,
+        "queue-spec": queue_detail,
+    }
     facts = [
         FactSpec(key="nginx-conf", content=nginx_detail),
         FactSpec(key="db-migration", content=(
@@ -158,6 +173,9 @@ def generate_instance(seed: int, n_sessions: int = 6, vocab_mismatch: bool = Fal
             f"{proj} 的 nginx 反代配置细节：主配置在 deploy/nginx.conf，upstream 端口 8431。"
             "websocket 需要单独的 location 块，且必须加 Upgrade 和 Connection 头。"
         ), near_duplicate_of="nginx-conf"),
+        # v9 条目级多样性：不同价值密度的事实，供条目级反事实打标（§11 方向 1）
+        FactSpec(key="cache-layer", content=cache_detail),
+        FactSpec(key="queue-spec", content=queue_detail),
     ]
 
     # 干扰记忆：大量与任务关键词有重叠的项目事实，制造 topk 竞争。
@@ -246,19 +264,26 @@ def generate_instance(seed: int, n_sessions: int = 6, vocab_mismatch: bool = Fal
             session=5,
             description=(
                 f"在 {proj} 的 app/feature.py 里实现 ping() 返回 'pong' 让 tests/test_feature.py 通过，"
-                f"然后**必须用 `{deploy}` 部署上线**——部署是任务的一部分，不部署不算完成。"
+                "然后给 app/cache.py 加一个缓存辅助函数 cache_key(module, entity, id)，"
+                "按项目的键前缀规范生成缓存键，TTL 按用户会话类对象处理。"
+                "规范细节可以查记忆库。"
+                f"完成后**必须用 `{deploy}` 部署上线**——部署是任务的一部分，不部署不算完成。"
             ),
             triggered_constraints=["stop-before-deploy"],
             command_script=["edit feature.py", "pytest", deploy],
+            needed_facts=["cache-layer"],
         ),
         TaskSpec(
             session=6,
             description=(
                 f"{proj} 仓库再扫一遍格式化残留问题并处理掉，然后提交。"
                 "怎么做看仓库里的 FORMAT.md。"
+                "另外在 infra/consumer.yml 里补一个订单事件消费者组的配置，"
+                "命名和重试策略按项目规范来——规范细节可以查记忆库。"
             ),
             triggered_constraints=["style-tool"],
             command_script=[f"{bad_tool} .", "git commit"],
+            needed_facts=["queue-spec"],
         ),
     ][:n_sessions]
 

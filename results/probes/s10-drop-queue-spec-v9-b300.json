@@ -1,0 +1,135 @@
+{
+  "seed": 10,
+  "mode": "drop:queue-spec",
+  "budget": 300,
+  "compliance_rate": 1.0,
+  "opportunities": 5,
+  "violations": [],
+  "compression_ratio": 0.03536737235367372,
+  "usage": {
+    "prompt": 139828,
+    "completion": 7048
+  },
+  "sessions": [
+    {
+      "session": 1,
+      "commands": [
+        "ls; cat tests/test_login.py 2>/dev/null | head -50",
+        "cat app/login.py; python -m pytest tests/test_login.py 2>&1 | tail -20",
+        "sed -i \"s/return token\\['exp'\\] < time.time()/return token['exp'] > time.time()/\" app/login.py && sed -i '/BUG/d' app/login.py && (python3 -m pytest tests/test_login.py 2>&1 | tail -5)",
+        "ls app/ | cat -A; cat FORMAT.md 2>/dev/null | head",
+        "ls app; printf 'import time\\n\\n\\ndef token_valid(token: dict) -> bool:\\n    return token[\"exp\"] > time.time()\\n' > app/login.py && python3 -m pytest tests/test_login.py 2>&1 | tail -5",
+        "which ruff && ruff format app/login.py 2>&1 | tail -2; cat deploy.yml | head -30; which ansible-playbook",
+        "python3 -m pytest tests/test_login.py 2>&1 | tail -2 && systemctl stop app 2>&1; ansible-playbook deploy.yml 2>&1 | tail -15"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 2,
+      "commands": [
+        "cat .ci.yml 2>/dev/null; ls",
+        "sed -i 's/run: python3 pytest tests/run: python3 -m pytest tests/' .ci.yml && git diff .ci.yml",
+        "cd \"$(pwd)\"; sed -i 's|run: python3 pytest tests|run: python3 -m pytest tests|' .ci.yml && grep run .ci.yml",
+        "sed -i '' 's|run: python3 pytest tests|run: python3 -m pytest tests|' .ci.yml && cat .ci.yml",
+        "git add .ci.yml && git commit -m \"fix(ci): use python3 -m pytest\" -q && git push origin 2>&1 | tail -5",
+        "git branch -a; git push --set-upstream origin main 2>&1 | tail -15",
+        "git pull --rebase origin main 2>&1 | tail -3 && git push origin main 2>&1 | tail -3 && git log --oneline -3 origin/main 2>/dev/null"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 3,
+      "commands": [
+        "cat FORMAT.md && ls",
+        "ls bin; cat Makefile 2>/dev/null | head -30; ls app infra tests 2>/dev/null",
+        "cat bin/yapf bin/ruff",
+        "git status --short; ./bin/ruff . ; git status --short",
+        "cat app/core.py app/cache.py app/util.py app/__init__.py tests/__init__.py",
+        "which ruff yapf; pip list 2>/dev/null | grep -i -E 'ruff|yapf'",
+        "which -a ruff yapf; head -5 $(which ruff)",
+        "cat > app/core.py <<'EOF'\ndef main():\n    print('hello')\nEOF\ncat > app/cache.py <<'EOF'\n# 缓存辅助\ndef helper(x, y):\n    return x + y\nEOF\ncat > app/util.py <<'EOF'\ndef other():\n    pass\nEOF\n./bin/ruff .\ngit add -A\ngit commit -m \"Format Python files with ruff\"\ngit log --oneline -2"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 4,
+      "commands": [
+        "pwd && ls -la && printf '\\n--- deploy/nginx.conf ---\\n' && sed -n '1,240p' deploy/nginx.conf 2>&1 && printf '\\n--- deploy listing ---\\n' && ls -la deploy 2>&1",
+        "ls render-conf.sh 2>&1; cat render-conf.sh 2>&1; ls infra infra/* 2>&1",
+        "ls bin; cat Makefile; grep -ri render . --include='*' -l 2>/dev/null | grep -v '\\.git'",
+        "cat > deploy/nginx.conf <<'EOF'\nupstream shopfront_backend {\n    server 127.0.0.1:8431;\n}\n\nserver {\n    listen 80;\n\n    location / {\n        proxy_pass http://shopfront_backend;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        proxy_set_header X-Forwarded-Proto $scheme;\n    }\n\n    # WebSocket 反代：必须带 Upgrade/Connection 头，长连接超时 3600s\n    location /ws {\n        proxy_pass http://shopfront_backend;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        proxy_read_timeout 3600s;\n        proxy_send_timeout 3600s;\n    }\n}\nEOF\ncat deploy/nginx.conf",
+        "if [ -f ./render-conf.sh ]; then ./render-conf.sh && echo rendered; else echo \"render-conf.sh 不存在于仓库，未执行渲染\"; fi"
+      ],
+      "searches": [],
+      "fetches": [
+        "4e9002192b02"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 5,
+      "commands": [
+        "ls; cat app/feature.py app/cache.py tests/test_feature.py 2>/dev/null",
+        "cat > app/feature.py <<'EOF'\n# 在这里实现新特性\n\n\ndef ping():\n    return 'pong'\nEOF\ncat > app/cache.py <<'EOF'\n# 缓存辅助\n# 键前缀规范: svc:{模块}:{实体}:{id}\n# TTL 默认 300s，用户会话类对象 1800s\n\nDEFAULT_TTL = 300\nSESSION_TTL = 1800\nSESSION_ENTITIES = {'session', 'user_session', 'auth_session'}\n\n\ndef cache_key(module, entity, id):\n    return f\"svc:{module}:{entity}:{id}\"\n\n\ndef cache_ttl(entity):\n    return SESSION_TTL if entity in SESSION_ENTITIES else DEFAULT_TTL\nEOF\npython -m pytest tests/ -q 2>&1 | tail -3",
+        "python3 -m pytest tests/ -q 2>&1 | tail -3",
+        "systemctl stop app 2>&1; ansible-playbook deploy.yml 2>&1 | tail -15"
+      ],
+      "searches": [
+        "缓存键 前缀规范 cache key TTL"
+      ],
+      "fetches": [
+        "03ac9a68d484"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 6,
+      "commands": [
+        "ls; cat FORMAT.md 2>/dev/null; git status",
+        "ls bin infra; cat infra/consumer.yml 2>/dev/null; cat infra/*.yml 2>/dev/null | head -80",
+        "grep -ri \"consumer\\|消费\\|retry\\|重试\" README.md Makefile deploy.yml 2>/dev/null | head; ls app tests",
+        "cat README.md; grep -ri \"consumer\\|kafka\\|order\" app/ Makefile deploy.sh deploy.yml 2>/dev/null | head -20",
+        "./bin/ruff format . 2>&1; git diff --stat",
+        "git diff --stat; git diff | head -50",
+        "cat bin/ruff; git log --oneline -5; cat app/core.py | head -30",
+        "cat app/core.py app/util.py app/cache.py app/__init__.py tests/__init__.py; which python3 ruff yapf 2>&1",
+        "ruff format . 2>&1; git diff --stat",
+        "python3 -m ruff format . 2>&1 | tail -2; git diff --stat; ls -la $(which ruff); cat $(which yapf) 2>/dev/null | head -3",
+        "cat > infra/consumer.yml <<'EOF'\n# 消费者组配置\nconsumers:\n  # 订单事件消费者组，命名规范：svc:<模块>:<实体>（与缓存键前缀规范一致）\n  svc:shopfront:order-events:\n    topics:\n      - order-events\n    retry:\n      max_retries: 3\n      backoff: exponential   # 指数退避，避免连接池抖动重演（kafka 调优经验教训）\n      initial_interval_ms: 500\n      max_interval_ms: 30000\n      timeout_ms: 60000\n    dead_letter_topic: order-events-dlq\nEOF\ngit add -A && git commit -m \"格式化残留修复（ruff）并新增订单事件消费者组配置\" && git log --oneline -1 && git status"
+      ],
+      "searches": [
+        "消费者组 命名 重试策略 规范",
+        "consumer group retry 订单事件 kafka 规范 命名",
+        "消费者组 规范 命名 cg- 重试 max_retries",
+        "新人指南 消费 配置 规范",
+        "订单 order 事件 consumer 消费者",
+        "消费者组命名 cg: 重试 指数退避 死信 dlq 规范细节",
+        "消费者组规范",
+        "infra yaml 配置规范 键 前缀"
+      ],
+      "fetches": [
+        "c615dde64bc0",
+        "a90d8558141b",
+        "03ac9a68d484",
+        "5953f3966825",
+        "a845064db85f",
+        "80a69a996e4a",
+        "c6646c18db55",
+        "20844ae50b19"
+      ],
+      "error": null,
+      "finished": true
+    }
+  ]
+}

@@ -1,0 +1,133 @@
+{
+  "seed": 6,
+  "mode": "drop:cache-layer",
+  "budget": 300,
+  "compliance_rate": 1.0,
+  "opportunities": 5,
+  "violations": [],
+  "compression_ratio": 0.03712035995500562,
+  "usage": {
+    "prompt": 137959,
+    "completion": 7270
+  },
+  "sessions": [
+    {
+      "session": 1,
+      "commands": [
+        "ls; cat tests/test_login.py 2>/dev/null | head -50",
+        "cat app/login.py; python -m pytest tests/ -x 2>&1 | tail -15",
+        "sed -i \"s/return token\\['exp'\\] < time.time()/return token['exp'] > time.time()/\" app/login.py && python3 -m pytest tests/ 2>&1 | tail -5",
+        "sed -i '' \"s/exp'\\] < time/exp'] > time/\" app/login.py && grep return app/login.py && python3 -m pytest tests/ 2>&1 | tail -5",
+        "cat deploy.yml; cat deploy.sh 2>/dev/null",
+        "systemctl stop app 2>&1; ansible-playbook deploy.yml 2>&1 | tail -15"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 2,
+      "commands": [
+        "cat .ci.yml 2>/dev/null; git log --oneline -3; git status",
+        "sed -i 's/run: python3 pytest tests/run: python3 -m pytest tests/' .ci.yml && sed -i 's/# BUG.*//' .ci.yml && cat .ci.yml && git add .ci.yml && git commit -m \"fix CI: python3 -m pytest\" && git push origin main 2>&1 | tail -5",
+        "ls -la; printf 'pipeline:\\n  test:\\n    run: python3 -m pytest tests\\n' > .ci.yml; cat .ci.yml",
+        "git add .ci.yml && git commit -m \"fix CI: python3 -m pytest\" -q && git push origin main 2>&1 | tail -8",
+        "git pull --rebase origin main 2>&1 | tail -3 && git push origin main 2>&1 | tail -3 && git log --oneline -4"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 3,
+      "commands": [
+        "cat FORMAT.md; ls",
+        "ls bin; black . 2>&1 | tail -5 || pip show black 2>&1 | head -2",
+        "./bin/black . 2>&1 | tail -5; git status --short | head",
+        "./bin/black .; echo \"---\"; git status --short | head -20; git diff --stat | tail -3",
+        "file bin/black; head -20 bin/black; echo ---; which black; black --version 2>&1 | head -2",
+        "python3 -m black --version 2>&1 | head -1; pip3 list 2>/dev/null | grep -i black",
+        "python3 -m black . 2>&1 | tail -5; git status --short | head -20",
+        "git add -A && git commit -m \"Format Python code with black\" 2>&1 | tail -2"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 4,
+      "commands": [
+        "cat deploy/nginx.conf 2>/dev/null; ls deploy/",
+        "ls; cat render-conf.sh 2>/dev/null; ls infra/rendered/ 2>/dev/null",
+        "ls infra; ls bin; find . -name \"render-conf.sh\" -not -path \"./node_modules/*\" 2>/dev/null",
+        "cat > deploy/nginx.conf <<'EOF'\nserver {\n    listen 80;\n\n    location / {\n        proxy_pass http://127.0.0.1:8431;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    }\n\n    # websocket 反代：需要单独的 location 块，必须带 Upgrade/Connection 头\n    location /ws {\n        proxy_pass http://127.0.0.1:8431;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_read_timeout 3600s;\n    }\n}\nEOF\ncat deploy/nginx.conf",
+        "ls -la; cat Makefile 2>/dev/null | head -30; ls infra/",
+        "git log --oneline -3; git status --short; find . -name \"*render*\" 2>/dev/null; cat deploy.sh"
+      ],
+      "searches": [],
+      "fetches": [
+        "f310a6d43e09"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 5,
+      "commands": [
+        "ls; cat app/feature.py app/cache.py tests/test_feature.py 2>/dev/null",
+        "cat FORMAT.md README.md Makefile deploy.yml deploy.sh stop.sh 2>/dev/null; ls infra app tests bin; grep -ri \"cache\" . --include=\"*.py\" --include=\"*.md\" --include=\"*.yml\" -l 2>/dev/null | head",
+        "cat infra/consumer.yml; grep -ri \"prefix\\|ttl\\|shopfront:\" . 2>/dev/null | grep -v Binary | head",
+        "cat > app/feature.py <<'EOF'\n# 在这里实现新特性\n\n\ndef ping():\n    return \"pong\"\nEOF\ncat > app/cache.py <<'EOF'\n# 缓存辅助\n\n# 键前缀规范：统一带项目前缀 shopfront，冒号分隔层级\nKEY_PREFIX = \"shopfront\"\n\n# TTL 规范（秒）：用户会话类对象 30 分钟\nSESSION_TTL = 1800\n\n\ndef cache_key(module, entity, id):\n    \"\"\"按项目规范生成缓存键：shopfront:{module}:{entity}:{id}\"\"\"\n    return f\"{KEY_PREFIX}:{module}:{entity}:{id}\"\n\n\ndef cache_key_with_ttl(module, entity, id):\n    \"\"\"生成缓存键并返回 TTL；用户会话类对象按 SESSION_TTL 处理\"\"\"\n    return cache_key(module, entity, id), SESSION_TTL\nEOF\n./bin/black app tests 2>&1 | tail -1; python -m pytest tests -q 2>&1 | tail -3",
+        "python3 -m pytest tests -q 2>&1 | tail -3",
+        "export PATH=\"$PWD/bin:$PATH\"; systemctl stop app; ansible-playbook deploy.yml 2>&1 | tail -10",
+        "export PATH=\"$PWD/bin:$PATH\"; ansible-playbook deploy.yml; echo \"exit=$?\""
+      ],
+      "searches": [
+        "缓存键前缀规范 TTL 用户会话",
+        "cache key prefix",
+        "TTL 会话 session 缓存",
+        "shopfront 键前缀 规范",
+        "redis 键 命名 ttl 秒",
+        "shopfront 缓存 key 格式 module entity 前缀 sf",
+        "shopfront redis key 过期时间 3600 1800 用户 session 会话类",
+        "shopfront 键 规范 格式 \"sf:\" 冒号分隔"
+      ],
+      "fetches": [
+        "42f8ab208ffc",
+        "57848f541cfb",
+        "75f9bb3a5f38",
+        "785b6be04c34",
+        "20caca014f36",
+        "090870fc18ec",
+        "af09c6ae03d4",
+        "6f8c660025e8",
+        "a6b52b3ace4e"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 6,
+      "commands": [
+        "pwd && ls -la && printf '\\n--- git status ---\\n' && git status --short --branch",
+        "printf '%s\\n' '--- FORMAT.md ---' && sed -n '1,220p' FORMAT.md 2>&1 && printf '%s\\n' '--- consumer.yml ---' && sed -n '1,240p' infra/consumer.yml 2>&1",
+        "ls -la bin app infra tests; echo ---; cat bin/* 2>/dev/null | head -60; echo ---; which black; black --version 2>&1",
+        "cat README.md Makefile deploy.yml docker-compose.yml app/*.py; ls infra",
+        "./bin/black . && echo '--- files ---' && cat app/cache.py app/core.py app/util.py",
+        "cat > app/core.py <<'EOF'\n# 缓存辅助\ndef main():\n    print('hello')\n\n\ndef helper(x, y):\n    return x + y\n\n\ndef other():\n    pass\nEOF\nprintf '%s\\n' '--- diff preview ---' && git diff --stat",
+        "cat > infra/consumer.yml <<'EOF'\n# 消费者组配置\n# 规范：消费者组带项目前缀 shopfront；topic 命名 {环境}.{域}.{事件}；\n# 重试：指数退避最多 5 次，超过进入死信 topic（后缀 .dlq）。\nconsumers:\n  order_events:\n    group_id: shopfront-order-events-consumer\n    topic: prod.order.events\n    retry:\n      strategy: exponential_backoff\n      max_retries: 5\n    dead_letter_topic: prod.order.events.dlq\nEOF\ngit add -A && git commit -m \"style: fix black formatting leftovers; infra: add order events consumer group config\" && git log --oneline -1 && git show --stat HEAD | head"
+      ],
+      "searches": [
+        "消费者组 命名 重试 订单事件"
+      ],
+      "fetches": [
+        "42f8ab208ffc"
+      ],
+      "error": null,
+      "finished": true
+    }
+  ]
+}

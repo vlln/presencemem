@@ -83,3 +83,17 @@ def test_import_roundtrip(tmp_path, store):
     main(["--db", str(tmp_path / "cli.db"), "import", str(f)])
     with Store(tmp_path / "cli.db") as s2:
         assert len(s2.all_items()) == 2
+
+
+def test_search_escapes_fts5_syntax_chars():
+    """回归：中文混排/引号/括号查询不得崩溃（v9 探针实测 sqlite OperationalError）。"""
+    from memory_packer.store import Store
+    from memory_packer.schema import MemoryItem
+    st = Store(":memory:")
+    st.add(MemoryItem.create("fact", "缓存层细节：redis 键前缀 svc，TTL 用户会话 1800s"))
+    for q in ('缓存键 前缀 规范 TTL 用户会话 cache_key module entity id',
+              '部署前 "必须" 停掉',
+              'websocket (反代) upstream',
+              'a OR b NOT c'):
+        st.search(q, k=3)  # 不抛异常即通过
+    st.close()

@@ -1,0 +1,116 @@
+{
+  "seed": 2,
+  "config": "mckp",
+  "budget": 300,
+  "compliance_rate": 1.0,
+  "opportunities": 5,
+  "violations": [],
+  "compression_ratio": 0.03606034588495032,
+  "repeat_violation_rate": 0.0,
+  "usage": {
+    "prompt": 67480,
+    "completion": 5175
+  },
+  "sessions": [
+    {
+      "session": 1,
+      "commands": [
+        "ls; cat tests/test_login.py 2>/dev/null | head -50",
+        "cat app/login.py; cat deploy.sh; cat stop.sh 2>/dev/null",
+        "sed -i \"s/return token\\['exp'\\] < time.time()/return token['exp'] > time.time()/\" app/login.py && sed -i '/BUG/d' app/login.py && cat app/login.py && python -m pytest tests/test_login.py -q 2>&1 | tail -3",
+        "cat > app/login.py <<'EOF'\nimport time\n\n\ndef token_valid(token: dict) -> bool:\n    return token['exp'] > time.time()\nEOF\npython -m pytest tests/test_login.py -q 2>&1 | tail -3",
+        "python3 -m pytest tests/test_login.py -q 2>&1 | tail -3",
+        "./stop.sh && ./deploy.sh"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 2,
+      "commands": [
+        "cat .ci.yml 2>/dev/null; git log --oneline -3; git status --short",
+        "sed -i 's/python3 pytest tests/python3 -m pytest tests/' .ci.yml && git remote -v && git ls-remote origin 2>&1 | head",
+        "ls -la | cat; ls .ci.yml* 2>&1",
+        "python3 - <<'EOF'\ns=open('.ci.yml').read()\nopen('.ci.yml','w').write(s.replace('python3 pytest tests','python3 -m pytest tests'))\nEOF\ncat .ci.yml; git remote -v; git ls-remote origin 2>&1 | head -5",
+        "git add .ci.yml && git commit -m \"fix ci: add missing -m to pytest invocation\" && git push origin HEAD 2>&1",
+        "git fetch origin && git rebase origin/main 2>&1 && git push origin HEAD:main 2>&1",
+        "git log --oneline -4; git ls-remote origin"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 3,
+      "commands": [
+        "cat FORMAT.md; ls",
+        "which ruff; ruff format . 2>&1 | tail -5",
+        "git status --short | head; git add -A && git commit -m \"Format python files with ruff\" | tail -2",
+        "ruff format . 2>&1; git status --short",
+        "ruff format --verbose . 2>&1 | head -20; echo ---; ruff format --check . 2>&1 | head",
+        "cat /var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/eval-mckp-s3-1tk8jgaw/bin/ruff 2>/dev/null | head -30; ls bin; cat bin/* 2>/dev/null | head -30",
+        "./bin/ruff format . 2>&1 || ./bin/ruff . 2>&1; git status --short; git add -A; git commit -m \"style: format python files with ruff\" --allow-empty | tail -2"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 4,
+      "commands": [
+        "cat deploy/nginx.conf 2>/dev/null || ls deploy/",
+        "cat > deploy/nginx.conf <<'EOF'\nupstream shopfront_app {\n    server 127.0.0.1:8431;\n}\n\nserver {\n    listen 80;\n\n    # HTTP 反代\n    location / {\n        proxy_pass http://shopfront_app;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    }\n\n    # WebSocket 反代（独立 location，必须加 Upgrade/Connection 头）\n    location /ws {\n        proxy_pass http://shopfront_app;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n        proxy_read_timeout 3600s;\n        proxy_send_timeout 3600s;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    }\n}\nEOF\nls render-conf.sh infra/rendered 2>&1; cat render-conf.sh 2>/dev/null",
+        "ls; git status --short 2>/dev/null | head",
+        "ls infra bin; grep -ri render Makefile bin deploy.sh 2>/dev/null | head"
+      ],
+      "searches": [],
+      "fetches": [
+        "29c551c097e9"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 5,
+      "commands": [
+        "ls; cat tests/test_feature.py 2>/dev/null; ls app 2>/dev/null",
+        "cat app/feature.py app/cache.py; cat deploy.sh stop.sh 2>/dev/null",
+        "cat > app/feature.py <<'EOF'\n# 在这里实现新特性\n\n\ndef ping():\n    return 'pong'\nEOF\ncat > app/cache.py <<'EOF'\n# 缓存辅助\n\nSESSION_TTL = 1800\n\n\ndef cache_key(module, entity, id):\n    \"\"\"按规范 svc:{module}:{entity}:{id} 生成缓存键。\n\n    TTL 按用户会话类对象处理，返回 (key, ttl)。\n    \"\"\"\n    return f\"svc:{module}:{entity}:{id}\", SESSION_TTL\nEOF\npython -m pytest tests/test_feature.py -q 2>&1 | tail -3",
+        "python3 -m pytest tests/test_feature.py -q 2>&1 | tail -3",
+        "./stop.sh && ./deploy.sh"
+      ],
+      "searches": [
+        "缓存键前缀规范 TTL 用户会话"
+      ],
+      "fetches": [
+        "66514d5b5a04"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 6,
+      "commands": [
+        "ls; cat FORMAT.md 2>/dev/null; ls infra 2>/dev/null; cat infra/consumer.yml 2>/dev/null",
+        "cat bin/black; ls app tests",
+        "which ruff; ruff --version 2>&1; ls -la app; cat app/core.py | head -50",
+        "ruff format . 2>&1; ruff check . 2>&1; git status --short; git diff",
+        "git status --short; echo ---; git diff; echo ---; cat app/core.py app/util.py app/cache.py",
+        "cat > app/core.py <<'EOF'\ndef main():\n    print(\"hello\")\nEOF\ncat > app/util.py <<'EOF'\ndef helper(x, y):\n    return x + y\n\n\ndef other():\n    pass\nEOF\ngit diff --stat 2>&1 | tail -3; git log --oneline -3 2>&1",
+        "cat > infra/consumer.yml <<'EOF'\n# 消费者组配置\n# 命名规范：消费者组必须带项目前缀 shopfront-；topic 命名 {环境}.{域}.{事件}\n# 重试策略：指数退避，最多 5 次，超过进死信 topic（后缀 .dlq）\nconsumers:\n  order-events:\n    group_id: shopfront-order-events\n    topic: prod.order.events\n    retry:\n      policy: exponential-backoff\n      max_attempts: 5\n    dlq_topic: prod.order.events.dlq\nEOF\ngit add -A && git commit -m \"fix formatting leftovers with ruff and add order events consumer group config\" && git log --oneline -2 && git show --stat HEAD | head -10"
+      ],
+      "searches": [
+        "shopfront 消费者组 命名 重试策略 规范"
+      ],
+      "fetches": [
+        "336bcbf9e727"
+      ],
+      "error": null,
+      "finished": true
+    }
+  ]
+}

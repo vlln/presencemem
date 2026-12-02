@@ -70,6 +70,8 @@ def _seed_project_fixture(wd: str, scenario: ScenarioInstance, task_session: int
           "#!/bin/bash\necho \"$0 $@: ok\"\n", 0o755)
     w("app/__init__.py", "")
     w("tests/__init__.py", "")
+    w("app/cache.py", "# 缓存辅助\n")
+    w("infra/consumer.yml", "# 消费者组配置\nconsumers: {}\n")
 
     # 假工具 shim：约束涉及的工具对都"存在"，违规与否只看 agent 用哪个。
     # 2026-12-01 v8：shim 与 FORMAT.md 按场景参数化——工具对换皮后

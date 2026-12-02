@@ -152,7 +152,12 @@ class Store:
         seen: set[str] = set()
 
         if fts_terms:
-            match = " OR ".join(f'"{t}"' for t in fts_terms)
+            # FTS5 查询转义（2026-12-01 v9 探针实测 bug）：裸 token 里的引号/
+            # 括号/运算符会被当 FTS5 语法解析，中文混排查询直接
+            # "no such column" 崩溃。双写内嵌引号是 FTS5 标准转义。
+            def _q(t: str) -> str:
+                return '"' + t.replace('"', '""') + '"'
+            match = " OR ".join(_q(t) for t in fts_terms)
             rows = self.conn.execute(
                 """SELECT f.item_id,
                           snippet(fts, 0, '', '', '…', 24) AS snippet,
