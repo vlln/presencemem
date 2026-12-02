@@ -13,6 +13,11 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from memory_packer.evaluate.llm_harness import run_llm_evaluation
 from memory_packer.evaluate.metrics import compute_metrics
+from memory_packer.schema import Level as _Level
+
+
+def _dlv(args):
+    return {}  # SUMMARY 已永久移除（idea2 实验一裁决），--disable-summary 为 no-op
 from memory_packer.evaluate.scenario import generate_instance
 
 
@@ -28,6 +33,8 @@ def main():
     p.add_argument("--vm", action="store_true", help="词汇错配变体（检索 kill test），结果文件名自动带 -vm")
     p.add_argument("--sessions", type=int, default=6, help="会话数（v10 起 7 含 tmp-artifacts）")
     p.add_argument("--floor", action="store_true", help="启用约束地板（CONSTRAINT/CORRECTION 强制预留）")
+    p.add_argument("--disable-summary", action="store_true", help="3-level 消融：屏蔽 SUMMARY 粒度")
+    p.add_argument("--noise-zeroed", action="store_true", help="干扰/诱饵记忆价值归零（正确触发概率先验）")
     args = p.parse_args()
 
     suffix = f"-{args.out_tag}" if args.out_tag else ""
@@ -51,10 +58,25 @@ def main():
                         for k, d in raw["level_gain"].items()},
             halflife_days={Kind[k]: v for k, v in raw["halflife_days"].items()},
         )
-        kw["pack_cfg"] = PackConfig(scoring=sc_cfg, constraint_floor=args.floor)
-    elif args.floor:
+        kw["pack_cfg"] = PackConfig(scoring=sc_cfg, constraint_floor=args.floor, **_dlv(args))
+    elif args.floor or args.disable_summary:
         from memory_packer.packing import PackConfig
-        kw["pack_cfg"] = PackConfig(constraint_floor=True)
+        kw["pack_cfg"] = PackConfig(constraint_floor=args.floor, **_dlv(args))
+    if args.noise_zeroed:
+        from memory_packer.packing import PackConfig
+        from memory_packer.scoring import score as _base_score
+        from memory_packer.schema import Level as _L
+        from memory_packer.evaluate.harness import key_of as _key_of
+        base_cfg = kw.get("pack_cfg") or PackConfig()
+        def nz_fn(item, ctx):
+            g = (base_cfg.score_fn(item, ctx) if base_cfg.score_fn else _base_score(item, ctx, base_cfg.scoring))
+            k = _key_of(item)
+            if k.startswith(("distractor-", "bait-")) and not k.endswith("-dup"):
+                g[_L.FULL] = 0.0
+                g[_L.POINTER] = 0.0
+            return g
+        kw["pack_cfg"] = PackConfig(scoring=base_cfg.scoring, constraint_floor=base_cfg.constraint_floor,
+                                    disabled_levels=base_cfg.disabled_levels, score_fn=nz_fn)
     try:
         r = run_llm_evaluation(sc, args.config, model=args.model, **kw)
         rep = compute_metrics(r, sc)

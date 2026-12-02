@@ -10,12 +10,11 @@ def mk(kind, content, summary=None):
 
 
 def test_convex_hull_removes_dominated():
-    # cost, gain：SUMMARY(50, 5) 被 FULL(60, 10) 支配（边际性价比更低）
-    pts = [(0, 0.0, Level.DROP), (10, 3.0, Level.POINTER), (50, 5.0, Level.SUMMARY), (60, 10.0, Level.FULL)]
+    # cost, gain：中间粒度被 FULL 支配（边际性价比更低）时凸包剔除它
+    pts = [(0, 0.0, Level.DROP), (10, 3.0, Level.POINTER), (60, 10.0, Level.FULL)]
     hull = convex_hull(pts)
     levels = [p[2] for p in hull]
-    # POINTER->SUMMARY 边际 2/40=0.05 < POINTER 自身 0.3，但 FULL 跨级 (10-3)/(60-10)=0.14 > 0.05
-    # 凸包必须剔除 SUMMARY 或保持斜率递减
+    # 凸包斜率必须递减
     slopes = []
     for a, b in zip(hull, hull[1:]):
         slopes.append((b[1] - a[1]) / (b[0] - a[0]))
@@ -56,7 +55,7 @@ def test_fact_stays_pointer():
     plan = pack([fact, cons], budget=300)
     fact_entry = next((e for e in plan.entries if e.item_id == fact.id), None)
     if fact_entry is not None:
-        assert fact_entry.level in (Level.POINTER, Level.SUMMARY), \
+        assert fact_entry.level == Level.POINTER, \
             f"fact 不应升 FULL，实际 {fact_entry.level}"
 
 
@@ -76,14 +75,6 @@ def test_exclusion_one_level_per_item():
     assert len(ids) == len(set(ids))
 
 
-def test_stale_summary_removes_summary_level():
-    item = mk(Kind.PREFERENCE, "偏好中文交流 " * 10, summary=None)
-    item.summary_stale = True
-    plan = pack([item], budget=10000)
-    entry = next((e for e in plan.entries if e.item_id == item.id), None)
-    if entry:
-        assert entry.level != Level.SUMMARY
-
 
 def test_redundancy_suppresses_duplicates():
     a = mk(Kind.FACT, "deepapi 部署在 43 端口 nginx 反代配置 " * 5)
@@ -92,7 +83,7 @@ def test_redundancy_suppresses_duplicates():
     plan = pack([a, b], budget=2000)
     levels = {e.item_id: e.level for e in plan.entries}
     # 两条重复记忆不应都升到高级别
-    high = sum(1 for lv in levels.values() if lv in (Level.FULL, Level.SUMMARY))
+    high = sum(1 for lv in levels.values() if lv == Level.FULL)
     assert high <= 1
 
 

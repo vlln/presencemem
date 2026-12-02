@@ -24,12 +24,12 @@ DEFAULT_BASE_VALUE = {
 
 # α/β 按 kind 差异化（§3.2：统一值会把 constraint 饿死在指针层）
 DEFAULT_LEVEL_GAIN = {
-    Kind.CONSTRAINT: {Level.POINTER: 0.05, Level.SUMMARY: 0.5},
-    Kind.CORRECTION: {Level.POINTER: 0.05, Level.SUMMARY: 0.5},
-    Kind.PREFERENCE: {Level.POINTER: 0.3, Level.SUMMARY: 0.7},
-    Kind.PROCEDURE: {Level.POINTER: 0.3, Level.SUMMARY: 0.7},
-    Kind.FACT: {Level.POINTER: 0.75, Level.SUMMARY: 0.9},
-    Kind.EPISODE: {Level.POINTER: 0.75, Level.SUMMARY: 0.9},
+    Kind.CONSTRAINT: {Level.POINTER: 0.05},
+    Kind.CORRECTION: {Level.POINTER: 0.05},
+    Kind.PREFERENCE: {Level.POINTER: 0.3},
+    Kind.PROCEDURE: {Level.POINTER: 0.3},
+    Kind.FACT: {Level.POINTER: 0.75},
+    Kind.EPISODE: {Level.POINTER: 0.75},
 }
 
 # 半衰期天数；None = 无衰减（constraint/correction 不过期）
@@ -78,8 +78,4 @@ def score(item: MemoryItem, ctx: ScoreContext, cfg: ScoringConfig | None = None)
     gains = {Level.DROP: 0.0, Level.FULL: v}
     lg = cfg.level_gain[item.kind]
     gains[Level.POINTER] = lg.get(Level.POINTER, 0.3) * v
-    gains[Level.SUMMARY] = lg.get(Level.SUMMARY, 0.7) * v
-    # 无可用摘要（缺失或 stale）时 SUMMARY 粒度不存在（§7：宁可降级不用过期视图）
-    if not item.summary or item.summary_stale:
-        del gains[Level.SUMMARY]
     return gains

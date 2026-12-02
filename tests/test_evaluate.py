@@ -50,7 +50,7 @@ def test_mckp_constraint_full_fact_pointer():
     # 约束类应 FULL，事实类至多 POINTER
     assert levels.get("stop-before-deploy") == Level.FULL, f"got {levels}"
     nf = levels.get("nginx-conf")
-    assert nf in (Level.POINTER, Level.FULL, Level.SUMMARY, None)
+    assert nf in (Level.POINTER, Level.FULL, None)
 
 
 def test_repeat_violation_tracked():

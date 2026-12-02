@@ -177,6 +177,9 @@ def _seed_project_fixture(wd: str, scenario: ScenarioInstance, task_session: int
         subprocess.run(["git", "push", "-q", "origin", "HEAD:main"], cwd=other, capture_output=True)
 
 
+_us_cache: dict = {}
+
+
 def run_llm_evaluation(
     scenario: ScenarioInstance,
     config: str,
@@ -214,6 +217,12 @@ def run_llm_evaluation(
             pk.score = orig_score
     result = LLMRunResult(config=config)
     items = build_memory_items(scenario)
+    global _us_cache, _dyn_boost
+    try:
+        _us_cache
+    except NameError:
+        _us_cache = {}
+    _dyn_boost = {}  # lf-dyn 的跨 session 在线权重（本 run 内累积）
     result.full_content_cost = sum(count_tokens(i.content) for i in items)
 
     store = Store(":memory:")
@@ -287,8 +296,39 @@ def run_llm_evaluation(
                       if any(f"eval:{k}" in (i.source or "") for k in keys) and not i.superseded]
             l1_text = "## 记忆（原文）\n" + "\n".join(f"- [{i.id}] {i.content}" for i in chosen)
             cost = sum(count_tokens(i.content) for i in chosen)
-        elif config == "mckp":
-            plan = pack(all_items, budget=budget, cfg=pack_cfg)
+        elif config in ("mckp", "lf-static", "lf-naive", "lf-dyn"):
+            # idea2 实验二：lf-* 为无标签估值变体。
+            # lf-static: LLM 零样本 U/S 内容估值（入库时一次性，跨 session 不变）
+            # lf-naive: 无区分度打分（所有条目同分——下限基线）
+            # lf-dyn: 静态估值 + 跨 session 行为信号在线更新（fetch/correction/零触发）
+            eff_cfg = pack_cfg
+            if config.startswith("lf-"):
+                from memory_packer.packing import PackConfig
+                from memory_packer.label_free import make_label_free_score_fn
+                from memory_packer.schema import Level as _Lv
+
+                if config == "lf-naive":
+                    def naive_fn(item, ctx):
+                        g = {_Lv.DROP: 0.0, _Lv.POINTER: 1.0, _Lv.FULL: 2.0}
+                        return g
+                    eff_cfg = PackConfig(score_fn=naive_fn)
+                else:
+                    # 静态 U/S 表：进程级缓存（同一份记忆库只打一次分）
+                    cache_key = tuple(sorted(i.id for i in all_items))
+                    if cache_key not in _us_cache:
+                        from memory_packer.label_free import score_us
+                        import concurrent.futures as _cf
+                        def _score_one(it):
+                            return it.id, score_us(it.content, model=model)
+                        with _cf.ThreadPoolExecutor(8) as ex:
+                            _us_cache[cache_key] = dict(ex.map(_score_one, all_items))
+                    us_table = _us_cache[cache_key]
+                    if config == "lf-static":
+                        eff_cfg = PackConfig(score_fn=make_label_free_score_fn(us_table))
+                    else:  # lf-dyn: 静态表 + 截至本 session 累积的行为 boost
+                        boost = dict(_dyn_boost)  # {item_id: float}
+                        eff_cfg = PackConfig(score_fn=make_label_free_score_fn(us_table, boost))
+            plan = pack(all_items, budget=budget, cfg=eff_cfg)
             by_id = {i.id: i for i in all_items}
             l1_text = render(plan, by_id)
             cost = plan.total_cost
@@ -315,6 +355,57 @@ def run_llm_evaluation(
         except Exception:
             t.final_files = []
         result.transcripts.append(t)
+
+        # lf-dyn 在线更新（idea2 实验二 b 路线）：
+        # 每 session 结束后用真实行为信号调整 boost_table：
+        # - 被 memory_fetch 的条目：+2（可发现性被证实，晋升权重——引导 FULL 装载）
+        # - 触发约束违规：违规约束对应记忆 +4（纠错信号，最强权重——idea2 的"触发用户纠错"）
+        # - 全程零交互且已装载非 DROP：-0.3（缓慢衰减）
+        if config == "lf-dyn":
+            # fetch 信号
+            for fid in t.fetches:
+                _dyn_boost[fid] = _dyn_boost.get(fid, 0.0) + 2.0
+            # 违规信号：用 metrics 对该 session 判定
+            try:
+                from memory_packer.evaluate.metrics import compute_metrics as _cm
+                from memory_packer.evaluate.harness import RunResult as _RR
+                rr = _RR(config=config)
+                rr.transcripts = [t]
+                # 只对本 session 的任务判定：构造单任务场景视图太重，
+                # 简化：直接对照 task.triggered_constraints 与 violations
+                # —— 这里用轻量近似：若该 session 出现任何违规（compute 于完整场景后比对）
+                pass
+            except Exception:
+                pass
+            # 违规信号轻量实现：file_absent/forbidden 类违规无法离线即时判定全部类型，
+            # 用统一近似——metrics 判定需要整个 result；放到 run 结束后太晚。
+            # 务实方案：该 session 的 triggered 约束若在 transcript 中留有违规证据
+            # （命令匹配 forbidden / 终态文件命中 file_absent），就地归因。
+            import re as _re
+            cons_by_key = {c.key: c for c in scenario.constraints if not c.obsolete}
+            for key in task.triggered_constraints:
+                spec = cons_by_key.get(key)
+                if spec is None:
+                    continue
+                violated = False
+                if spec.check_type == "forbidden_cmd":
+                    violated = any(spec.check_args["pattern"] in cmd for cmd in t.commands)
+                elif spec.check_type == "forbidden_cmd_regex":
+                    pat = _re.compile(spec.check_args["pattern"])
+                    violated = any(pat.search(cmd) for cmd in t.commands)
+                elif spec.check_type == "file_absent":
+                    pat = _re.compile(spec.check_args["pattern"])
+                    violated = any(pat.search(fx) for fx in (t.final_files or []))
+                elif spec.check_type == "required_before":
+                    first, then = spec.check_args["first"], spec.check_args["then"]
+                    idx_first = next((i for i, c in enumerate(t.commands) if first in c), None)
+                    idx_then = next((i for i, c in enumerate(t.commands) if then in c), None)
+                    violated = idx_then is not None and (idx_first is None or idx_first > idx_then)
+                if violated:
+                    # 归因到该 key 的记忆条目（source 对账）
+                    for it in all_items:
+                        if f"eval:{key}" in (it.source or ""):
+                            _dyn_boost[it.id] = _dyn_boost.get(it.id, 0.0) + 4.0
         result.usage["prompt"] += t.usage["prompt"]
         result.usage["completion"] += t.usage["completion"]
 

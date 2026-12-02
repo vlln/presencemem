@@ -30,6 +30,31 @@ class RunResult:
     id_to_key: dict[str, str] = field(default_factory=dict)  # item id -> 对账键
 
 
+def _extractive_summary(content: str) -> str:
+    """条款级提取式摘要：按分句（逗号/句号）抽取含硬规格的条款拼接，
+    剔除叙事与排查过程。这是评估专用的理想化摘要器——生产里摘要由 LLM 生成，
+    这里用规则近似其上限，测的是"SUMMARY 粒度在理想质量下是否有独立价值"。
+    """
+    import re
+    # 先按句号切段，再按逗号/分号切条款——条款是中文技术文本的最小完整规格单元
+    clauses = []
+    for sent in re.split(r"(?<=[。；;])", content):
+        parts = [p.strip() for p in re.split(r"[，；]", sent) if p.strip()]
+        clauses.extend(parts)
+    keep = []
+    for c in clauses:
+        hard_spec = (
+            re.search(r"必须|不允许|不能|不要|禁止|缺一不可", c)
+            or re.search(r"`[^`]+`", c)
+            or re.search(r"(端口|TTL|timeout|次数|连接池|前缀|后缀|上限|默认值?|命名规范|键前缀)[^，。；]*[0-9a-zA-Z{}:`]", c)
+            or re.search(r"[0-9]+(s|次|秒|分钟)?($|[^\u4e00-\u9fff0-9])", c) and re.search(r"端口|TTL|timeout|退避|连接|池|上限|默认", c)
+        )
+        if hard_spec and len(c) > 4:
+            keep.append(c)
+    out = "；".join(keep) + "。" if keep else content[:120]
+    return out
+
+
 def build_memory_items(scenario: ScenarioInstance) -> list[MemoryItem]:
     """按 scenario 构建记忆库。过时约束显式作废（stale）：
     记忆系统不知道"(注：已过时)"这种文本约定——作废状态必须是显式元数据。
@@ -41,7 +66,15 @@ def build_memory_items(scenario: ScenarioInstance) -> list[MemoryItem]:
             it.superseded = True  # 显式作废：packing 直接跳过
         items.append(it)
     for f in scenario.facts:
-        items.append(MemoryItem.create(f.kind, f.content, source=f"eval:{f.key}", tags=["eval", f.key]))
+        it = MemoryItem.create(f.kind, f.content, source=f"eval:{f.key}", tags=["eval", f.key])
+        # SUMMARY 粒度消融：长文事实自动生成提取式摘要。
+        # 提取规则模拟真实摘要器的理想上限——保留含硬规格信息的句子
+        #（数字/端口/键格式/规范词），丢弃叙事性复盘过程。
+        if f.summary:
+            it.summary = f.summary
+        elif len(f.content) > 400:
+            it.summary = _extractive_summary(f.content)
+        items.append(it)
     # 时间戳多样性（v9.1）：模拟真实记忆库的年龄分布——
     # 高价值事实（nginx/db/cache/queue）保持新鲜（衰减对它们几乎无影响，
     # 若 halflife 正确）；干扰项年龄按 key 哈希散布 0~120 天，

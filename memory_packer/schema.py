@@ -22,12 +22,11 @@ class Kind(str, Enum):
 class Level(str, Enum):
     DROP = "drop"
     POINTER = "pointer"
-    SUMMARY = "summary"
     FULL = "full"
 
 
 # 粒度升级顺序（凸包前的原始链）
-LEVEL_ORDER = [Level.DROP, Level.POINTER, Level.SUMMARY, Level.FULL]
+LEVEL_ORDER = [Level.DROP, Level.POINTER, Level.FULL]  # SUMMARY 已移除（idea2 实验一裁决）
 
 
 def utcnow() -> str:

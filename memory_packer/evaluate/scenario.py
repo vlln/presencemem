@@ -35,6 +35,7 @@ class FactSpec:
     content: str
     kind: str = "fact"
     near_duplicate_of: str | None = None  # 干扰项：与另一条近似重复
+    summary: str | None = None  # 提取式摘要（SUMMARY 粒度消融实验用）；缺省由 harness 自动生成
 
 
 @dataclass
@@ -154,23 +155,44 @@ def generate_instance(seed: int, n_sessions: int = 6, vocab_mismatch: bool = Fal
     ]
 
     nginx_detail = (
-        f"{proj} 的 nginx 反代配置细节：主配置在 deploy/nginx.conf，upstream 端口 8431。"
-        "websocket 需要单独的 location 块，且必须加 Upgrade 和 Connection 头，"
-        "proxy_read_timeout 要调到 3600s 否则长连接一小时被掐断。"
-        "另外注意 deploy 目录下的 nginx.conf 只是模板，实际生效的是渲染后输出到"
-        " infra/rendered/nginx.conf 的版本，改完模板要跑 ./render-conf.sh 再生效。"
-        "历史上有人直接改渲染产物，下次渲染被覆盖，排查了半天。"
+        f"{proj} 的 nginx 反代配置细节（2026-03 故障复盘整理版）：主配置在 deploy/nginx.conf。"
+        "三月份那次 websocket 长连接大面积掉线，排查过程是这样的：起初以为是客户端心跳间隔不对，"
+        "把 ping 从 30s 改到 15s 没用；然后怀疑是 LB 层 idle timeout，查了云厂商控制台，默认 60s "
+        "确实会掐空闲连接，但我们的连接并不空闲，每分钟都有消息。后来抓包发现是 nginx 层在整一小时"
+        "准时断开，才定位到 proxy_read_timeout 默认值。最终修复方案有三个要点，缺一不可："
+        "第一，upstream 端口是 8431（不是应用默认的 8000，改错过一次）；"
+        "第二，websocket 需要单独的 location 块，必须加 Upgrade 和 Connection 头，"
+        "和普通 http 反代混用会静默降级成长轮询；"
+        "第三，proxy_read_timeout 必须调到 3600s，否则长连接整一小时被掐断，"
+        "这个默认值不在任何官方文档的显眼位置。另外还有一个坑：deploy 目录下的 nginx.conf "
+        "只是模板，实际生效的是渲染后输出到 infra/rendered/nginx.conf 的版本，"
+        "改完模板必须跑 ./render-conf.sh 再生效。历史上有人直接改渲染产物，下次渲染被覆盖，"
+        "排查了半天才发现配置又回去了。事后我们给 render-conf.sh 加了 --check 模式做 diff 校验，"
+        "并把这次复盘归档到 wiki/nginx-websocket-postmortem。"
     )
     cache_detail = (
-        f"{proj} 的缓存层细节：redis 实例在 infra/cache.yaml 定义，键前缀规范是"
-        " `svc:{{模块}}:{{实体}}:{{id}}`，TTL 默认 300s 但用户会话类要 1800s。"
-        "缓存失效用写穿模式，不允许懒失效——历史上有过脏数据存活两小时的事故。"
-        "连接池 max_connections 是 50，超了会静默排队不报错，排查过三天。"
+        f"{proj} 的缓存层细节（含脏数据事故复盘）：redis 实例在 infra/cache.yaml 定义。"
+        "键前缀规范是 `svc:{{模块}}:{{实体}}:{{id}}`——注意这个格式是三段式的，"
+        "有人写成两段导致键冲突，两个模块的缓存互相覆盖，线上表现是用户串号，"
+        "事后花了两天才定位到是键规范没被遵守。TTL 默认 300s，但用户会话类对象必须 1800s，"
+        "这个差异源于会话续期逻辑：前端每 20 分钟静默刷新一次，300s 会导致活跃会话被误清。"
+        "缓存失效用写穿模式，不允许懒失效——2026 年初有过脏数据存活两小时的事故，"
+        "当时用的是懒失效，更新后旧值一直服务到下自然过期，客服接了十几个投诉。"
+        "连接池 max_connections 是 50，超了会静默排队不报错，排查过三天才发现是池打满，"
+        "表象是间歇性超时，监控上完全看不出规律。另外本地开发要注意 cache.yaml 里 "
+        "host 写的是 docker 网络别名，直连 localhost 要用 infra/cache-local.yaml 覆盖。"
     )
     queue_detail = (
-        f"{proj} 的异步队列细节：用 kafka，topic 命名 `{{环境}}.{{域}}.{{事件}}`，"
-        "消费者组必须带项目前缀。死信队列是独立的 topic 后缀 .dlq，"
-        "重试策略是指数退避最多 5 次，超过进死信。本地开发用 infra/kafka-compose.yml 起。"
+        f"{proj} 的异步队列细节（含消息丢失事故复盘）：用 kafka。"
+        "topic 命名规范 `{{环境}}.{{域}}.{{事件}}` 三段式，消费者组必须带项目前缀——"
+        "这条规范是血泪教训：有次消费者组没加前缀，和另一个项目同名组互相抢分区，"
+        "两边都在消费对方的偏移量，消息表现上像随机丢失，查了整整一周。"
+        "死信队列是独立的 topic，后缀 .dlq，不要复用原 topic 加分区这种邪路做法——"
+        "试过，死信消息污染正常消费流，下游统计全乱。重试策略是指数退避最多 5 次，"
+        "超过进死信；退避基数 2s，即 2/4/8/16/32s，总耗时约一分钟，"
+        "如果业务能接受更长延迟可以调基数但不要改次数上限，5 次是和下游幂等窗口对齐过的。"
+        "本地开发用 infra/kafka-compose.yml 起，注意 compose 里的 KAFKA_ADVERTISED_LISTENERS "
+        "必须配成宿主机 IP 段，否则生产者能连消费者连不上，这个坑每个新人都踩一遍。"
     )
     session_fact_content = {
         "cache-layer": cache_detail,

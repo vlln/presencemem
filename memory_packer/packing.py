@@ -32,8 +32,6 @@ def level_cost(item: MemoryItem, level: Level) -> int:
         return 0
     if level == Level.POINTER:
         return count_tokens(item.pointer)
-    if level == Level.SUMMARY:
-        return count_tokens(item.summary or "")
     return count_tokens(item.content)
 
 
@@ -96,6 +94,8 @@ class PackConfig:
     scoring: ScoringConfig | None = None
     redundancy_threshold: float = 0.6
     constraint_floor: bool = False
+    disabled_levels: frozenset = frozenset()  # 从求解器候选集屏蔽的粒度（SUMMARY 消融实验用）
+    score_fn: object = None  # 可选：(item, ctx) -> dict[Level, float]，覆盖默认 score（无标签估值实验用）
     """约束地板（b150-v10 实测动机）：CONSTRAINT/CORRECTION 类条目在预算竞争开始前
     以最高粒度强制预留——unknown-unknown 约束 DROP 后检索兜底在行为上不存在
     （agent 不知道要搜，10/10 零搜索实测），约束被挤掉的代价高于事实丢失。
@@ -147,9 +147,9 @@ def pack(
     for item in items:
         if getattr(item, "superseded", False):
             continue  # 过时记忆不参与装载（§7 作废语义）
-        g = score(item, ctx, cfg.scoring)
+        g = cfg.score_fn(item, ctx) if cfg.score_fn else score(item, ctx, cfg.scoring)
         gains[item.id] = g
-        pts = [(level_cost(item, lv), g[lv], lv) for lv in g]
+        pts = [(level_cost(item, lv), g[lv], lv) for lv in g if lv not in cfg.disabled_levels]
         hull = convex_hull(pts)
         # 保证 DROP 在凸包起点
         if not hull or hull[0][2] != Level.DROP:

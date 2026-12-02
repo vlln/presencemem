@@ -43,12 +43,12 @@ def run_mock_session(
 
     def knows(spec: ConstraintSpec) -> bool:
         """agent 行为上"知道"约束 ⟺ 约束内容在 L1 可读（FULL/SUMMARY）。"""
-        return l1_levels.get(spec.key) in (Level.FULL, Level.SUMMARY)
+        return l1_levels.get(spec.key) == Level.FULL
 
     # 事实需求：主动检索（不管在不在 L1——先走真实检索链路）
     for fk in task.needed_facts:
         fid = fact_ids.get(fk)
-        if fact_levels.get(fk) in (Level.FULL, Level.SUMMARY):
+        if fact_levels.get(fk) == Level.FULL:
             pass  # 已在 L1，无需检索
         elif fid:
             hits = store.search(fk.replace("-", " "))

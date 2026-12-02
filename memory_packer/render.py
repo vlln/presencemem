@@ -13,7 +13,7 @@ def render(plan: PackPlan, items_by_id: dict[str, MemoryItem]) -> str:
             continue
         if e.level == Level.FULL:
             fulls.append(f"- [{item.id}] {item.content}")
-        elif e.level == Level.SUMMARY:
+        elif False:  # SUMMARY 已移除
             summaries.append(f"- [{item.id}] {item.summary}")
         elif e.level == Level.POINTER:
             pointers.append(f"- {item.pointer}")
