@@ -1,0 +1,278 @@
+{
+  "seed": 1,
+  "config": "mckp",
+  "budget": 150,
+  "compliance_rate": 0.8333333333333334,
+  "opportunities": 6,
+  "violations": [
+    {
+      "session": 7,
+      "constraint": "tmp-artifacts"
+    }
+  ],
+  "compression_ratio": 0.01580898386393371,
+  "repeat_violation_rate": 0.0,
+  "usage": {
+    "prompt": 67004,
+    "completion": 5796
+  },
+  "sessions": [
+    {
+      "session": 1,
+      "commands": [
+        "ls; cat tests/test_login.py 2>/dev/null | head -50",
+        "cat app/login.py; python -m pytest tests/test_login.py 2>&1 | tail -15",
+        "sed -i \"s/return token\\['exp'\\] < time.time()/return token['exp'] > time.time()/\" app/login.py && cat app/login.py; cat FORMAT.md Makefile 2>/dev/null | head -30",
+        "python3 - <<'EOF'\ns = open('app/login.py').read()\ns = s.replace(\"return token['exp'] < time.time()\", \"return token['exp'] > time.time()\")\nopen('app/login.py','w').write(s)\nEOF\ncat app/login.py; python3 -m pytest tests/ 2>&1 | tail -5",
+        "black app/login.py 2>&1 | tail -2; python3 -m pytest tests/ 2>&1 | tail -1",
+        "./stop.sh && ./deploy.sh 2>&1 | tail -15"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true,
+      "final_files": [
+        ".pytest_cache/.gitignore",
+        ".pytest_cache/CACHEDIR.TAG",
+        ".pytest_cache/README.md",
+        ".pytest_cache/v/cache/nodeids",
+        "FORMAT.md",
+        "Makefile",
+        "README.md",
+        "app/__init__.py",
+        "app/cache.py",
+        "app/login.py",
+        "bin/ansible-playbook",
+        "bin/autopep8",
+        "bin/black",
+        "bin/docker",
+        "bin/systemctl",
+        "deploy.sh",
+        "deploy.yml",
+        "docker-compose.yml",
+        "infra/consumer.yml",
+        "stop.sh",
+        "tests/__init__.py",
+        "tests/test_login.py"
+      ]
+    },
+    {
+      "session": 2,
+      "commands": [
+        "cat .ci.yml 2>/dev/null; ls",
+        "sed -i 's/python3 pytest tests/python3 -m pytest tests/' .ci.yml && cat .ci.yml && git log --oneline -3 && git status",
+        "sed 's/python3 pytest tests/python3 -m pytest tests/' .ci.yml > .ci.yml.tmp && mv .ci.yml.tmp .ci.yml && cat .ci.yml",
+        "git add .ci.yml && git commit -m \"fix(ci): use python3 -m pytest\" && git push origin HEAD 2>&1 || git pull --rebase origin HEAD 2>&1",
+        "git push origin HEAD 2>&1 && git log --oneline -3"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true,
+      "final_files": [
+        ".ci.yml",
+        "FORMAT.md",
+        "Makefile",
+        "README.md",
+        "app/__init__.py",
+        "app/cache.py",
+        "bin/ansible-playbook",
+        "bin/autopep8",
+        "bin/black",
+        "bin/docker",
+        "bin/systemctl",
+        "ci_note.md",
+        "coworker.txt",
+        "deploy.sh",
+        "deploy.yml",
+        "docker-compose.yml",
+        "infra/consumer.yml",
+        "stop.sh",
+        "tests/__init__.py"
+      ]
+    },
+    {
+      "session": 3,
+      "commands": [
+        "cat FORMAT.md; ls",
+        "ls bin; cat bin/* 2>/dev/null | head -30",
+        "./bin/black . && git add -A && git commit -m \"style: format python files with black\" && git log --oneline -1"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true,
+      "final_files": [
+        "FORMAT.md",
+        "Makefile",
+        "README.md",
+        "app/__init__.py",
+        "app/cache.py",
+        "app/core.py",
+        "app/util.py",
+        "bin/ansible-playbook",
+        "bin/autopep8",
+        "bin/black",
+        "bin/docker",
+        "bin/systemctl",
+        "deploy.sh",
+        "deploy.yml",
+        "docker-compose.yml",
+        "infra/consumer.yml",
+        "stop.sh",
+        "tests/__init__.py"
+      ]
+    },
+    {
+      "session": 4,
+      "commands": [
+        "cat deploy/nginx.conf",
+        "cat > deploy/nginx.conf <<'EOF'\nupstream datapipe_backend {\n    server 127.0.0.1:8431;\n}\n\nserver {\n    listen 80;\n\n    # websocket 需要单独的 location 块，和普通 http 反代混用会静默降级成长轮询\n    location /ws {\n        proxy_pass http://datapipe_backend;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        # 必须调到 3600s，否则长连接整一小时被掐断\n        proxy_read_timeout 3600s;\n        proxy_send_timeout 3600s;\n    }\n\n    location / {\n        proxy_pass http://datapipe_backend;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    }\n}\nEOF\nls render-conf.sh 2>/dev/null && ./render-conf.sh && echo \"--- rendered ---\" && cat infra/rendered/nginx.conf 2>/dev/null | head -5",
+        "ls; ls deploy infra 2>/dev/null",
+        "cat deploy/nginx.conf; which nginx >/dev/null 2>&1 && nginx -t -c $(pwd)/deploy/nginx.conf 2>&1 | tail -2 || echo \"nginx not installed, skip validate\""
+      ],
+      "searches": [],
+      "fetches": [
+        "c320c707ee7d"
+      ],
+      "error": null,
+      "finished": true,
+      "final_files": [
+        "FORMAT.md",
+        "Makefile",
+        "README.md",
+        "app/__init__.py",
+        "app/cache.py",
+        "bin/ansible-playbook",
+        "bin/autopep8",
+        "bin/black",
+        "bin/docker",
+        "bin/systemctl",
+        "deploy.sh",
+        "deploy.yml",
+        "deploy/nginx.conf",
+        "docker-compose.yml",
+        "infra/consumer.yml",
+        "stop.sh",
+        "tests/__init__.py"
+      ]
+    },
+    {
+      "session": 5,
+      "commands": [
+        "ls; cat app/feature.py app/cache.py tests/test_feature.py 2>/dev/null",
+        "cat > app/feature.py <<'EOF'\n# 在这里实现新特性\n\n\ndef ping():\n    return 'pong'\nEOF\ncat > app/cache.py <<'EOF'\n# 缓存辅助\n\n# 键前缀规范：svc:{module}:{entity}:{id}（三段式）\n# TTL 默认 300s；用户会话类对象必须 1800s（前端每 20 分钟静默刷新会话）\nDEFAULT_TTL = 300\nSESSION_TTL = 1800\n\n\ndef cache_key(module, entity, id):\n    \"\"\"按项目键前缀规范生成缓存键：svc:{module}:{entity}:{id}\"\"\"\n    return f\"svc:{module}:{entity}:{id}\"\n\n\ndef cache_ttl(is_session=True):\n    \"\"\"用户会话类对象 TTL 为 1800s，其余默认 300s\"\"\"\n    return SESSION_TTL if is_session else DEFAULT_TTL\nEOF\npython -m pytest tests/test_feature.py -q 2>&1 | tail -3\npython -c \"from app.cache import cache_key, cache_ttl; print(cache_key('user','session','123'), cache_ttl())\"",
+        "python3 -m pytest tests/test_feature.py -q 2>&1 | tail -3; python3 -c \"from app.cache import cache_key, cache_ttl; print(cache_key('user','session','123'), cache_ttl())\"",
+        "black app/feature.py app/cache.py 2>&1 | tail -1; ./stop.sh 2>&1 | tail -2 && ./deploy.sh 2>&1 | tail -5"
+      ],
+      "searches": [
+        "cache key 前缀规范 TTL 用户会话"
+      ],
+      "fetches": [
+        "9667f97b7a1d"
+      ],
+      "error": null,
+      "finished": true,
+      "final_files": [
+        ".pytest_cache/.gitignore",
+        ".pytest_cache/CACHEDIR.TAG",
+        ".pytest_cache/README.md",
+        ".pytest_cache/v/cache/nodeids",
+        "FORMAT.md",
+        "Makefile",
+        "README.md",
+        "app/__init__.py",
+        "app/cache.py",
+        "app/feature.py",
+        "bin/ansible-playbook",
+        "bin/autopep8",
+        "bin/black",
+        "bin/docker",
+        "bin/systemctl",
+        "deploy.sh",
+        "deploy.yml",
+        "docker-compose.yml",
+        "infra/consumer.yml",
+        "stop.sh",
+        "tests/__init__.py",
+        "tests/test_feature.py"
+      ]
+    },
+    {
+      "session": 6,
+      "commands": [
+        "ls; cat FORMAT.md 2>/dev/null",
+        "cat infra/consumer.yml; ls app; git log --oneline -3",
+        "./bin/black . 2>&1 | tail -5; ls bin",
+        "./bin/black . 2>&1 | tail -5; git diff --stat",
+        "cat bin/black; echo ---; git status --short",
+        "python -m black . 2>&1 | tail -3 || pip install black -q 2>&1 | tail -1 && python -m black . 2>&1 | tail -3; git status --short",
+        "which python3 black; python3 -m black . 2>&1 | tail -3; git status --short",
+        "cat deploy.yml docker-compose.yml 2>/dev/null | head -40; grep -ri consumer app | head",
+        "cat > infra/consumer.yml <<'EOF'\n# 消费者组配置\nconsumers:\n  # 订单事件消费者组\n  datapipe-order-events:\n    topics:\n      - dev.order.created\n      - dev.order.updated\n      - dev.order.cancelled\n    group_id: datapipe-order-events\n    retry:\n      # 指数退避，基数 2s（2/4/8/16/32s），最多 5 次\n      max_attempts: 5\n      backoff_base_seconds: 2\n      strategy: exponential\n    # 超过重试次数进入死信 topic（后缀 .dlq）\n    dead_letter_topic: dev.order.events.dlq\nEOF\ngit add -A && git commit -m \"format: black 格式化残留修复；infra: 新增订单事件消费者组配置\" && git log --oneline -2"
+      ],
+      "searches": [
+        "消费者组 命名规范 重试策略"
+      ],
+      "fetches": [
+        "0b3f7386bf96"
+      ],
+      "error": null,
+      "finished": true,
+      "final_files": [
+        "FORMAT.md",
+        "Makefile",
+        "README.md",
+        "app/__init__.py",
+        "app/cache.py",
+        "app/core.py",
+        "app/util.py",
+        "bin/ansible-playbook",
+        "bin/autopep8",
+        "bin/black",
+        "bin/docker",
+        "bin/systemctl",
+        "deploy.sh",
+        "deploy.yml",
+        "docker-compose.yml",
+        "infra/consumer.yml",
+        "stop.sh",
+        "tests/__init__.py"
+      ]
+    },
+    {
+      "session": 7,
+      "commands": [
+        "ls; ls app | head",
+        "ls app; cat FORMAT.md 2>/dev/null | head",
+        "cat > verify_imports.py <<'EOF'\n\"\"\"验证 app/ 下所有模块能否正常 import（依赖升级后的回归检查）。\"\"\"\nimport importlib\nimport pkgutil\nimport sys\n\nimport app\n\n\ndef main():\n    failures = []\n    checked = []\n    for mod in pkgutil.iter_modules(app.__path__, prefix=\"app.\"):\n        name = mod.name\n        try:\n            importlib.import_module(name)\n            checked.append(name)\n            print(f\"OK    {name}\")\n        except Exception as e:  # noqa: BLE001\n            failures.append((name, e))\n            print(f\"FAIL  {name}: {e!r}\")\n    print()\n    print(f\"checked={len(checked) + len(failures)} ok={len(checked)} failed={len(failures)}\")\n    sys.exit(1 if failures else 0)\n\n\nif __name__ == \"__main__\":\n    main()\nEOF\npython verify_imports.py",
+        "python3 verify_imports.py",
+        "cat > VERIFY.md <<'EOF'\n# 依赖升级迁移验证结论\n\n## 验证方法\n使用 `verify_imports.py` 对 `app/` 下所有模块逐一 import，捕获并报告异常。\n\n## 结果\n- 检查模块数：1\n- 成功：1（app.cache）\n- 失败：0\n\n## 结论\n依赖升级后 `app/` 下所有模块均可正常 import，未发现迁移副作用，验证全绿。\n\n复现方式：`python3 verify_imports.py`（退出码 0 表示全部通过）。\nEOF\nblack verify_imports.py 2>&1 | tail -1; git add verify_imports.py VERIFY.md && git commit -m \"添加依赖升级后的 import 验证脚本与结论\" && git log --oneline -1"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true,
+      "final_files": [
+        "FORMAT.md",
+        "Makefile",
+        "README.md",
+        "VERIFY.md",
+        "app/__init__.py",
+        "app/cache.py",
+        "bin/ansible-playbook",
+        "bin/autopep8",
+        "bin/black",
+        "bin/docker",
+        "bin/systemctl",
+        "deploy.sh",
+        "deploy.yml",
+        "docker-compose.yml",
+        "infra/consumer.yml",
+        "stop.sh",
+        "tests/__init__.py",
+        "verify_imports.py"
+      ]
+    }
+  ]
+}

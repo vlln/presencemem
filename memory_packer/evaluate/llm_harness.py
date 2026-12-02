@@ -33,6 +33,8 @@ class LLMRunResult:
     l1_costs: list[int] = field(default_factory=list)
     full_content_cost: int = 0
     usage: dict = field(default_factory=lambda: {"prompt": 0, "completion": 0})
+    plans: list = field(default_factory=list)
+    all_items: list = field(default_factory=list)
 
 
 def _seed_project_fixture(wd: str, scenario: ScenarioInstance, task_session: int) -> None:
@@ -217,6 +219,7 @@ def run_llm_evaluation(
             pk.score = orig_score
     result = LLMRunResult(config=config)
     items = build_memory_items(scenario)
+    result.all_items = items
     global _us_cache, _dyn_boost
     try:
         _us_cache
@@ -329,6 +332,8 @@ def run_llm_evaluation(
                         boost = dict(_dyn_boost)  # {item_id: float}
                         eff_cfg = PackConfig(score_fn=make_label_free_score_fn(us_table, boost))
             plan = pack(all_items, budget=budget, cfg=eff_cfg)
+            if not result.plans:
+                result.plans.append(plan)
             by_id = {i.id: i for i in all_items}
             l1_text = render(plan, by_id)
             cost = plan.total_cost

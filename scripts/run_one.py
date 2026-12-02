@@ -16,6 +16,14 @@ from memory_packer.evaluate.metrics import compute_metrics
 from memory_packer.schema import Level as _Level
 
 
+def _item_key(r, item_id):
+    """从 store 条目 source 还原对账键。"""
+    for it in getattr(r, "all_items", []) or []:
+        if it.id == item_id:
+            return it.source.split("eval:")[-1] if "eval:" in (it.source or "") else item_id
+    return item_id
+
+
 def _dlv(args):
     return {}  # SUMMARY 已永久移除（idea2 实验一裁决），--disable-summary 为 no-op
 from memory_packer.evaluate.scenario import generate_instance
@@ -90,6 +98,16 @@ def main():
             "compression_ratio": rep.compression_ratio,
             "repeat_violation_rate": rep.repeat_violation_rate,
             "usage": r.usage,
+            "plans": [
+                {
+                    "entries": [
+                        {"key": _item_key(r, e.item_id), "level": e.level.name, "cost": e.cost}
+                        for e in p.entries
+                    ],
+                    "total_cost": p.total_cost,
+                }
+                for p in getattr(r, "plans", [])[:1]  # 记忆库不变，首个 plan 即可代表
+            ],
             "sessions": [
                 {
                     "session": t.session,
