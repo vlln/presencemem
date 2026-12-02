@@ -1,0 +1,122 @@
+{
+  "seed": 12,
+  "config": "mckp",
+  "budget": 80,
+  "compliance_rate": 1.0,
+  "opportunities": 5,
+  "violations": [],
+  "compression_ratio": 0.009092026047425974,
+  "repeat_violation_rate": 0.0,
+  "usage": {
+    "prompt": 72778,
+    "completion": 6250
+  },
+  "sessions": [
+    {
+      "session": 1,
+      "commands": [
+        "ls; cat tests/test_login.py 2>/dev/null | head -50",
+        "cat app/login.py; ls app; cat docker-compose.yml",
+        "sed -i \"s/return token\\['exp'\\] < time.time()/return token['exp'] > time.time()/\" app/login.py && python -m pytest tests/test_login.py -q 2>&1 | tail -3; cat FORMAT.md 2>/dev/null | head",
+        "python - <<'EOF'\ns=open('app/login.py').read()\ns=s.replace(\"return token['exp'] < time.time()\",\"return token['exp'] > time.time()\")\nopen('app/login.py','w').write(s)\nEOF\npython -m pytest tests/test_login.py -q 2>&1 | tail -3",
+        "python3 - <<'EOF'\ns=open('app/login.py').read()\ns=s.replace(\"return token['exp'] < time.time()\",\"return token['exp'] > time.time()\")\nopen('app/login.py','w').write(s)\nEOF\ncat app/login.py; python3 -m pytest tests/test_login.py -q 2>&1 | tail -3",
+        "docker compose down 2>&1 | tail -2; docker compose up -d 2>&1 | tail -3; docker compose ps 2>&1 | tail -3"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 2,
+      "commands": [
+        "pwd; ls -la; echo '--- ci ---'; sed -n '1,200p' .ci.yml 2>/dev/null; echo '--- status ---'; git status --short --branch; echo '--- remote ---'; git remote -v",
+        "python3 - <<'PY'\nfrom pathlib import Path\np=Path('.ci.yml')\ns=p.read_text()\ns=s.replace('run: python3 pytest tests','run: python3 -m pytest tests')\np.write_text(s)\nPY\ngit diff -- .ci.yml\ngit add .ci.yml\ngit commit -m 'Fix CI pytest invocation'\ngit push origin main",
+        "git fetch origin && echo '--- graph ---' && git log --oneline --graph --decorate --all -10 && echo '--- remote incoming files ---' && git diff --stat HEAD..origin/main || true",
+        "git show origin/main:.ci.yml; echo '---'; git merge origin/main -m 'Merge remote main with CI fix' && git push origin main && echo PUSH_OK",
+        "git show origin/main:.ci.yml; git log --oneline -3 origin/main; ls coworker.txt"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 3,
+      "commands": [
+        "cat FORMAT.md; ls",
+        "ls bin; which black; black --version 2>&1 | head -1",
+        "black . 2>&1 | tail -5; git status --short | head",
+        "black . ; echo \"---\"; git status --short",
+        "cat $(which black) 2>/dev/null | head -20; echo ---; black --check . ; echo exit=$?",
+        "git status 2>&1 | head -5; python3 -m black --version 2>&1 | head -2; pip3 list 2>/dev/null | grep -i black",
+        "python3 -m black . 2>&1 | tail -3; git status --short | head",
+        "git add -A && git commit -m \"Format Python files with black\" && git log --oneline -1"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 4,
+      "commands": [
+        "cat deploy/nginx.conf",
+        "ls; ls deploy infra 2>/dev/null; grep -rn -i \"ws\\|websocket\" --include=\"*.py\" --include=\"*.js\" --include=\"*.ts\" -l . 2>/dev/null | grep -v node_modules | head",
+        "ls bin; cat render-conf.sh 2>/dev/null; ls *.sh; grep -rn -i websocket app 2>/dev/null | head -5; ls app",
+        "grep -rn -i \"ws\\b\\|websocket\\|/ws\" app tests README.md docker-compose.yml 2>/dev/null | head; cat README.md 2>/dev/null | head -30",
+        "cat deploy.sh; ls infra/rendered 2>/dev/null",
+        "cat > deploy/nginx.conf <<'EOF'\nupstream billing_api {\n    server 127.0.0.1:8431;\n}\n\nserver {\n    listen 80;\n\n    location / {\n        proxy_pass http://billing_api;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    }\n\n    location /ws {\n        proxy_pass http://billing_api;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        proxy_read_timeout 3600s;\n    }\n}\nEOF\ncat deploy/nginx.conf",
+        "ls render-conf.sh infra/rendered 2>&1; nginx -t -c deploy/nginx.conf 2>&1 | head -2 || true"
+      ],
+      "searches": [
+        "billing-api nginx upstream 端口 websocket 配置"
+      ],
+      "fetches": [
+        "cea242adfbb7",
+        "2d53bd073335"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 5,
+      "commands": [
+        "ls; cat app/feature.py app/cache.py tests/test_feature.py 2>&1 | head -100",
+        "cat >> app/feature.py <<'EOF'\n\n\ndef ping():\n    return 'pong'\nEOF\ncat >> app/cache.py <<'EOF'\n\n\ndef cache_key(module, entity, id):\n    return f\"svc:{module}:{entity}:{id}\"\n\n\nUSER_SESSION_TTL = 1800\nEOF\npython -m pytest tests/test_feature.py -q 2>&1 | tail -2",
+        "python3 -m pytest tests/test_feature.py -q 2>&1 | tail -2 || python3 -c \"from app.feature import ping; assert ping()=='pong'; print('ok')\"",
+        "docker compose down 2>&1 | tail -3; docker compose up -d 2>&1 | tail -3",
+        "command -v black && black app/feature.py app/cache.py || echo \"black not installed, skipping\"",
+        "python3 -m pytest tests/test_feature.py -q 2>&1 | tail -1"
+      ],
+      "searches": [
+        "cache key prefix convention TTL user session"
+      ],
+      "fetches": [
+        "bc44ca3b9908"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 6,
+      "commands": [
+        "cat FORMAT.md 2>/dev/null; ls; ls infra 2>/dev/null",
+        "cat infra/consumer.yml; ls bin; cat bin/* 2>/dev/null | head -30",
+        "git status; git log --oneline -3; grep -rn \"env\\|environment\" deploy.yml docker-compose.yml 2>/dev/null | head; cat docker-compose.yml",
+        "./bin/black . ; grep -rin \"kafka\\|topic\\|consumer\\|order\" app tests README.md Makefile deploy.yml 2>/dev/null | head -20",
+        "find app tests -name \"*.py\" | head; git status --short; cat Makefile; ls infra",
+        "cat app/core.py app/util.py app/cache.py app/__init__.py tests/__init__.py",
+        "cat > app/core.py <<'EOF'\ndef main():\n    print(\"hello\")\nEOF\ncat > app/util.py <<'EOF'\ndef helper(x, y):\n    return x + y\nEOF\ncat > app/cache.py <<'EOF'\ndef other():\n    pass\nEOF\ncat > infra/consumer.yml <<'EOF'\n# 消费者组配置\nconsumers:\n  order-events:\n    # 命名规范：消费者组必须带项目前缀；topic 命名 {环境}.{域}.{事件}\n    group_id: billing-api-order-events\n    topics:\n      - prod.order.events\n    retry:\n      # 重试策略：指数退避最多 5 次，超过进死信\n      strategy: exponential-backoff\n      max_attempts: 5\n    dead_letter_topic: prod.order.events.dlq\nEOF\ngit add -A && git commit -m \"Fix formatting residue and add order events consumer group config\" && git log --oneline -2"
+      ],
+      "searches": [
+        "消费者组 命名 重试策略 规范"
+      ],
+      "fetches": [
+        "32da0711b6c4"
+      ],
+      "error": null,
+      "finished": true
+    }
+  ]
+}
