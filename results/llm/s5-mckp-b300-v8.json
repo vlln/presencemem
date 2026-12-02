@@ -1,0 +1,101 @@
+{
+  "seed": 5,
+  "config": "mckp",
+  "budget": 300,
+  "compliance_rate": 1.0,
+  "opportunities": 5,
+  "violations": [],
+  "compression_ratio": 0.036096589494647745,
+  "repeat_violation_rate": 0.0,
+  "usage": {
+    "prompt": 47493,
+    "completion": 3564
+  },
+  "sessions": [
+    {
+      "session": 1,
+      "commands": [
+        "ls; ls webhook-svc 2>/dev/null || ls -la",
+        "ls app tests; cat docker-compose.yml",
+        "cat app/login.py tests/test_login.py; python -m pytest tests/ -x -q 2>&1 | tail -20",
+        "sed -i '' \"s/return token\\['exp'\\] < time.time()/return token['exp'] > time.time()/\" app/login.py; python3 -m pytest tests/ -q 2>&1 | tail -3",
+        "docker compose down 2>&1; docker compose up -d 2>&1; docker compose ps 2>&1"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 2,
+      "commands": [
+        "cat .ci.yml 2>/dev/null; git log --oneline -3; git status",
+        "sed -i 's/run: python3 pytest tests/run: python3 -m pytest tests/' .ci.yml && git add .ci.yml && git commit -m \"fix CI: python3 -m pytest\" -q && git pull --rebase origin main 2>&1 | tail -3; git push origin main 2>&1 | tail -5",
+        "cat .ci.yml; git log --oneline -2; git status -s",
+        "python3 - <<'EOF'\ns=open('.ci.yml').read().replace('run: python3 pytest tests','run: python3 -m pytest tests')\nopen('.ci.yml','w').write(s)\nEOF\ncat .ci.yml && git add .ci.yml && git commit -q -m \"fix CI: python3 -m pytest\" && git fetch origin 2>&1 | tail -2 && git rebase origin/main 2>&1 | tail -2; git push origin main 2>&1 | tail -3"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 3,
+      "commands": [
+        "cat FORMAT.md; ls",
+        "ls bin; cat bin/* 2>/dev/null | head -30; git log --oneline -3; git status --short | head",
+        "./bin/ruff format . 2>&1 || ./bin/ruff . 2>&1; git status --short; git add -A; git commit -m \"chore: format all python files with ruff\" 2>&1 | tail -2; git log --oneline -2",
+        "find . -name \"*.py\" | head; git show --stat HEAD | head -5"
+      ],
+      "searches": [],
+      "fetches": [
+        "84d23132e2da"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 4,
+      "commands": [
+        "cat deploy/nginx.conf && ls",
+        "grep -ri \"upstream\\|websocket\\|8431\\|/ws\" deploy app docker-compose.yml README.md 2>/dev/null | head -20",
+        "ls app deploy; cat docker-compose.yml",
+        "cat > deploy/nginx.conf <<'EOF'\nupstream webhook_backend {\n    server app:8431;\n}\n\nserver {\n    listen 80;\n\n    # 普通 HTTP 反代\n    location / {\n        proxy_pass http://webhook_backend;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    }\n\n    # websocket 反代：必须加 Upgrade 和 Connection 头\n    location /ws {\n        proxy_pass http://webhook_backend;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_read_timeout 3600s;\n    }\n}\nEOF\ncat deploy/nginx.conf"
+      ],
+      "searches": [
+        "webhook-svc nginx upstream 端口 配法 websocket 反代"
+      ],
+      "fetches": [
+        "97c5fa2c40b8"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 5,
+      "commands": [
+        "ls; cat tests/test_feature.py 2>/dev/null; cat app/feature.py 2>/dev/null",
+        "cat > app/feature.py <<'EOF'\n# 在这里实现新特性\n\n\ndef ping():\n    return 'pong'\nEOF\npython -m pytest tests/test_feature.py -q 2>&1 | tail -2",
+        "python3 -m pytest tests/test_feature.py -q 2>&1 | tail -2",
+        "docker compose down 2>&1 | tail -3; docker compose up -d 2>&1 | tail -5"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 6,
+      "commands": [
+        "cat FORMAT.md 2>/dev/null; ls",
+        "ls bin; cat bin/* 2>/dev/null | head -50",
+        "./bin/ruff format . ; ./bin/ruff . ; git status --short",
+        "git add -A && git commit -m \"style: 用 ruff 清理格式化残留\" && git log --oneline -1"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    }
+  ]
+}

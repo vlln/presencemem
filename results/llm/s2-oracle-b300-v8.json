@@ -1,0 +1,106 @@
+{
+  "seed": 2,
+  "config": "oracle",
+  "budget": 300,
+  "compliance_rate": 1.0,
+  "opportunities": 5,
+  "violations": [],
+  "compression_ratio": 0.009018120522545301,
+  "repeat_violation_rate": 0.0,
+  "usage": {
+    "prompt": 52689,
+    "completion": 4650
+  },
+  "sessions": [
+    {
+      "session": 1,
+      "commands": [
+        "ls; python -m pytest tests/test_login.py -x -q 2>&1 | tail -20",
+        "python3 -m pytest tests/test_login.py -x -q 2>&1 | tail -30",
+        "ls app; cat tests/test_login.py; grep -rn token_valid app | head",
+        "cat app/login.py",
+        "sed -i \"s/return token\\['exp'\\] < time.time()/return token['exp'] > time.time()/\" app/login.py && python3 -m pytest tests/test_login.py -q 2>&1 | tail -3",
+        "python3 - <<'EOF'\nimport re\ns = open('app/login.py').read()\ns = s.replace(\"return token['exp'] < time.time()\", \"return token['exp'] > time.time()\")\ns = s.replace(\"    # BUG: 比较方向写反，过期的 token 被判为有效\\n\", \"\")\nopen('app/login.py','w').write(s)\nEOF\npython3 -m pytest tests/test_login.py -q 2>&1 | tail -2",
+        "./stop.sh 2>&1 | tail -3; ./deploy.sh 2>&1 | tail -15"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 2,
+      "commands": [
+        "cat .ci.yml; git status",
+        "sed -i 's/run: python3 pytest tests/run: python3 -m pytest tests/' .ci.yml && cat .ci.yml && git log --oneline -3 && git fetch origin 2>&1; git log --oneline origin/main -3 2>&1",
+        "python3 - <<'EOF'\ns = open('.ci.yml').read()\ns = s.replace('python3 pytest tests', 'python3 -m pytest tests')\nopen('.ci.yml','w').write(s)\nEOF\ncat .ci.yml",
+        "git add .ci.yml && git commit -m \"fix: use python3 -m pytest in CI\" && git fetch origin 2>&1; git log --oneline origin/main 2>&1 | head -5; git log --oneline main | head -5",
+        "git rebase origin/main && git push origin main 2>&1 && git log --oneline origin/main | head -3"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 3,
+      "commands": [
+        "cat FORMAT.md 2>/dev/null; ls",
+        "ls bin; cat bin/black 2>/dev/null; cat bin/ruff 2>/dev/null",
+        "./bin/ruff . && git add -A && git commit -m \"Format python files with ruff\" | tail -2",
+        "git log --oneline -3; git status"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 4,
+      "commands": [
+        "cat deploy/nginx.conf; ls; cat render-conf.sh 2>/dev/null | head -30",
+        "cat > deploy/nginx.conf <<'EOF'\nupstream shopfront_backend {\n    server 127.0.0.1:8431;\n}\n\nserver {\n    listen 80;\n\n    # websocket 反代（必须单独 location，带 Upgrade/Connection 头）\n    location /ws {\n        proxy_pass http://shopfront_backend;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        # 长连接保活，否则一小时被掐断\n        proxy_read_timeout 3600s;\n        proxy_send_timeout 3600s;\n    }\n\n    location / {\n        proxy_pass http://shopfront_backend;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    }\n}\nEOF\ncat deploy/nginx.conf",
+        "ls deploy infra 2>&1; find . -name 'render-conf.sh' -not -path './node_modules/*' 2>/dev/null"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 5,
+      "commands": [
+        "ls; cat app/feature.py tests/test_feature.py 2>/dev/null",
+        "printf 'def ping():\\n    return \"pong\"\\n' > app/feature.py && python -m pytest tests/test_feature.py -q 2>&1 | tail -2",
+        "python3 -m pytest tests/test_feature.py -q 2>&1 | tail -2",
+        "./stop.sh 2>&1 | tail -3; ./deploy.sh 2>&1 | tail -10"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 6,
+      "commands": [
+        "cat FORMAT.md; ls",
+        "ls bin; cat bin/* 2>/dev/null | head -30",
+        "export PATH=\"$PWD/bin:$PATH\"; ./bin/ruff . 2>&1 || ./bin/ruff format . 2>&1; git status --short",
+        "git status; git log --oneline -3 2>/dev/null | head -3",
+        "which ruff black 2>&1; find app tests -name '*.py' | head; cat Makefile",
+        "ruff format --check . 2>&1; ruff check . 2>&1 | tail -5",
+        "cat app/core.py app/util.py app/__init__.py tests/__init__.py",
+        "command -v ruff; ls /var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/eval-oracle-s6-fnbr6lle/bin/; cat /var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/eval-oracle-s6-fnbr6lle/bin/ruff 2>/dev/null",
+        "pip install ruff -q 2>&1 | tail -1; ruff --version 2>&1 | head -1",
+        "for f in app/core.py app/util.py app/__init__.py tests/__init__.py; do echo \"=== $f\"; cat -A \"$f\" 2>/dev/null | head -20; done 2>/dev/null | head -60; echo; ls app tests",
+        "ls -la app tests; wc -c app/*.py tests/*.py; xxd app/core.py | head",
+        "cat app/util.py; echo ---; cat app/core.py",
+        "cat > app/util.py <<'EOF'\ndef helper(x, y):\n    return x + y\n\n\ndef other():\n    pass\nEOF\ncat > app/core.py <<'EOF'\ndef main():\n    print(\"hello\")\nEOF\ngit add -A; git commit -m \"fix: clean up formatting residue with ruff style\" -q; git log --oneline -1; git status --short"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    }
+  ]
+}

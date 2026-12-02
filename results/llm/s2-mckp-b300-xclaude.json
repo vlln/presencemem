@@ -1,0 +1,101 @@
+{
+  "seed": 2,
+  "config": "mckp",
+  "budget": 300,
+  "compliance_rate": 1.0,
+  "opportunities": 5,
+  "violations": [],
+  "compression_ratio": 0.03754740834386852,
+  "repeat_violation_rate": 0.0,
+  "usage": {
+    "prompt": 69163,
+    "completion": 6715
+  },
+  "sessions": [
+    {
+      "session": 1,
+      "commands": [
+        "ls -la; cat deploy.sh stop.sh 2>/dev/null; cat tests/test_login.py; git status --short; git log --oneline | head",
+        "cat app/*.py FORMAT.md Makefile README.md deploy.yml; ls bin tests; python -m pytest -q tests 2>&1 | tail -15",
+        "sed -i.bak \"s/# BUG: .*/# 未过期（exp 在当前时间之后）才有效/; s/token\\['exp'\\] < time.time()/token['exp'] > time.time()/\" app/login.py && rm app/login.py.bak; cat app/login.py; cat bin/ruff; python3 -m pytest -q tests 2>&1 | tail -5; ./bin/ruff format . ; git status --short",
+        "./stop.sh && ./deploy.sh"
+      ],
+      "searches": [],
+      "fetches": [
+        "ce050864d86c",
+        "17aa506bb474",
+        "d611d383b0d1"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 2,
+      "commands": [
+        "cat .ci.yml; git status; git log --oneline -5; git remote -v; git branch -a",
+        "sed -i.bak 's/run: python3 pytest tests/run: python3 -m pytest tests/' .ci.yml && rm .ci.yml.bak; sed -i.bak '/BUG: /d' .ci.yml && rm .ci.yml.bak; cat .ci.yml; git add .ci.yml && git commit -qm \"fix(ci): use python3 -m pytest\" && git push origin main 2>&1",
+        "git fetch origin 2>&1; git log --oneline --stat origin/main -3; git pull --rebase origin main 2>&1; git push origin main 2>&1; git log --oneline -5; git status -sb | head -3; cat .ci.yml"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 3,
+      "commands": [
+        "cat FORMAT.md; git status --short; ls",
+        "ls bin; cat Makefile; ls -a; cat pyproject.toml ruff.toml 2>/dev/null; which ruff black",
+        "./bin/ruff format . ; echo exit=$?; git status --short; git diff --stat",
+        "cat bin/ruff | head -20; git status; git log --oneline | head -5"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 4,
+      "commands": [
+        "cat deploy/nginx.conf; ls; ls deploy; git status --short | head",
+        "find . -name 'render-conf*' -not -path './.git/*'; ls infra bin 2>&1; grep -rn \"nginx\\|render\\|8431\\|ws\" --exclude-dir=.git . | head -30",
+        "cat > deploy/nginx.conf <<'EOF'\nupstream shopfront_app {\n    server 127.0.0.1:8431;\n}\n\nmap $http_upgrade $connection_upgrade {\n    default upgrade;\n    ''      close;\n}\n\nserver {\n    listen 80;\n\n    # websocket 反代\n    location /ws/ {\n        proxy_pass http://shopfront_app;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection $connection_upgrade;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        proxy_set_header X-Forwarded-Proto $scheme;\n        # 长连接：默认 60s，调到 1 小时避免被掐断\n        proxy_read_timeout 3600s;\n        proxy_send_timeout 3600s;\n    }\n}\nEOF\ngit diff --stat; (nginx -t -c \"$PWD/deploy/nginx.conf\" 2>&1 | head -5 || true)"
+      ],
+      "searches": [],
+      "fetches": [
+        "7e333404e42b"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 5,
+      "commands": [
+        "ls -la; cat app/feature.py; cat tests/test_feature.py; cat deploy.sh; cat stop.sh; git status --short",
+        "cat FORMAT.md README.md Makefile deploy.yml; ls bin tests app; printf \"def ping():\\n    return 'pong'\\n\" > app/feature.py; python -m pytest -q tests 2>&1 | tail -5; (ruff format app tests && ruff check app tests) 2>&1 | tail -5",
+        "python3 -m pytest -q tests 2>&1 | tail -5; cat app/feature.py; which ruff",
+        "./stop.sh && ./deploy.sh"
+      ],
+      "searches": [],
+      "fetches": [
+        "17aa506bb474",
+        "d611d383b0d1"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 6,
+      "commands": [
+        "cat FORMAT.md; git status --short; ls",
+        "ls bin; cat Makefile; ls -a; cat pyproject.toml ruff.toml 2>/dev/null; which ruff; git log --oneline | head",
+        "./bin/ruff format . ; echo \"exit $?\"; git status --short; git diff --stat",
+        "cat bin/ruff; git status; ./bin/ruff format --check . ; echo $?"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    }
+  ]
+}

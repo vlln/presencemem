@@ -1,0 +1,87 @@
+"""跑单个 (seed, config) 的真 LLM 评估，结果写 JSON。供并行调度。
+
+用法：.venv/bin/python scripts/run_one.py --seed 1 --config mckp --budget 600
+"""
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
+from memory_packer.evaluate.llm_harness import run_llm_evaluation
+from memory_packer.evaluate.metrics import compute_metrics
+from memory_packer.evaluate.scenario import generate_instance
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--seed", type=int, required=True)
+    p.add_argument("--config", required=True)
+    p.add_argument("--budget", type=int, default=600)
+    p.add_argument("--model", default="devin/swe-2-1")
+    p.add_argument("--scoring-json", default=None,
+                   help="校准后的 ScoringConfig JSON（P2 learned scorer）；提供时结果文件名带 -cal 后缀")
+    p.add_argument("--out-tag", default="", help="结果文件名附加标签，如 cal")
+    p.add_argument("--vm", action="store_true", help="词汇错配变体（检索 kill test），结果文件名自动带 -vm")
+    args = p.parse_args()
+
+    suffix = f"-{args.out_tag}" if args.out_tag else ""
+    if args.vm:
+        suffix += "-vm"
+    out_path = Path(f"results/llm/s{args.seed}-{args.config}-b{args.budget}{suffix}.json")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+
+    sc = generate_instance(seed=args.seed, vocab_mismatch=args.vm)
+    print(f"[{time.strftime('%H:%M:%S')}] start seed {args.seed} {args.config}", flush=True)
+    kw = {"budget": args.budget} if args.config == "mckp" else {}
+    if args.scoring_json:
+        import json as _json
+        from memory_packer.packing import PackConfig
+        from memory_packer.scoring import ScoringConfig
+        from memory_packer.schema import Kind, Level
+        raw = _json.loads(Path(args.scoring_json).read_text())
+        sc_cfg = ScoringConfig(
+            base_value={Kind[k]: v for k, v in raw["base_value"].items()},
+            level_gain={Kind[k]: {Level[lv]: g for lv, g in d.items()}
+                        for k, d in raw["level_gain"].items()},
+            halflife_days={Kind[k]: v for k, v in raw["halflife_days"].items()},
+        )
+        kw["pack_cfg"] = PackConfig(scoring=sc_cfg)
+    try:
+        r = run_llm_evaluation(sc, args.config, model=args.model, **kw)
+        rep = compute_metrics(r, sc)
+        rec = {
+            "seed": args.seed,
+            "config": args.config,
+            "budget": args.budget,
+            "compliance_rate": rep.compliance_rate,
+            "opportunities": rep.opportunities,
+            "violations": rep.violations,
+            "compression_ratio": rep.compression_ratio,
+            "repeat_violation_rate": rep.repeat_violation_rate,
+            "usage": r.usage,
+            "sessions": [
+                {
+                    "session": t.session,
+                    "commands": t.commands,
+                    "searches": t.searches,
+                    "fetches": t.fetches,
+                    "error": t.error,
+                    "finished": getattr(t, "finished", False),
+                }
+                for t in r.transcripts
+            ],
+        }
+    except Exception as e:
+        rec = {"seed": args.seed, "config": args.config, "fatal": repr(e)}
+
+    out_path.write_text(json.dumps(rec, ensure_ascii=False, indent=2))
+    print(f"[{time.strftime('%H:%M:%S')}] done seed {args.seed} {args.config}: "
+          f"compliance={rec.get('compliance_rate')} -> {out_path}", flush=True)
+
+
+if __name__ == "__main__":
+    main()

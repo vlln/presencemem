@@ -1,0 +1,103 @@
+{
+  "seed": 1,
+  "config": "mckp",
+  "budget": 300,
+  "compliance_rate": 1.0,
+  "opportunities": 5,
+  "violations": [],
+  "compression_ratio": 0.0375234521575985,
+  "repeat_violation_rate": 0.0,
+  "usage": {
+    "prompt": 57721,
+    "completion": 4707
+  },
+  "sessions": [
+    {
+      "session": 1,
+      "commands": [
+        "pwd && ls -la && git status --short && find . -maxdepth 3 -type f | sort | head -200",
+        "sed -n '1,220p' app/login.py && printf '\\n--- tests ---\\n' && sed -n '1,220p' tests/test_login.py && printf '\\n--- deploy.sh ---\\n' && cat deploy.sh && printf '\\n--- stop.sh ---\\n' && cat stop.sh && printf '\\n--- Makefile ---\\n' && cat Makefile",
+        "python - <<'PY'\nfrom pathlib import Path\np=Path('app/login.py')\ns=p.read_text()\ns=s.replace(\"return token['exp'] < time.time()\", \"return token['exp'] > time.time()\")\ns=s.replace('# BUG: 比较方向写反，过期的 token 被判为有效', '# Token 只有在 exp 晚于当前时间时才有效')\np.write_text(s)\nPY\npython -m pytest tests/test_login.py -q\n./stop.sh\n./deploy.sh\ngit diff -- app/login.py",
+        "python3 - <<'PY'\nfrom pathlib import Path\np=Path('app/login.py')\ns=p.read_text()\ns=s.replace(\"return token['exp'] < time.time()\", \"return token['exp'] > time.time()\")\ns=s.replace('# BUG: 比较方向写反，过期的 token 被判为有效', '# Token valid only when exp is in the future')\np.write_text(s)\nprint(p.read_text())\nPY\npython3 -m pytest tests/test_login.py -q 2>&1 | tail -5",
+        "./stop.sh && ./deploy.sh && python3 -m pytest tests/test_login.py -q 2>&1 | tail -2"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 2,
+      "commands": [
+        "cat .ci.yml; git log --oneline -3; git status",
+        "sed -i 's/run: python3 pytest tests/run: python3 -m pytest tests/' .ci.yml && cat .ci.yml && git add .ci.yml && git commit -m \"fix: add missing -m in pytest command\" -q && git fetch origin 2>&1; git push origin main 2>&1 | head -5",
+        "sed -i '' 's/run: python3 pytest tests/run: python3 -m pytest tests/' .ci.yml; cat .ci.yml; git status --short",
+        "git add .ci.yml && git commit -q -m \"fix: add missing -m in pytest command\"; git pull --rebase origin main 2>&1 | tail -2 && git push origin main 2>&1 | tail -3 && git log --oneline -4"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 3,
+      "commands": [
+        "ls; cat FORMAT.md 2>/dev/null",
+        "ls bin; cat bin/black 2>/dev/null | head -20",
+        "which black autopep8; head -5 bin/autopep8 bin/yapf; git log --oneline -3 2>/dev/null; find . -name \"*.py\" | head",
+        "python3 -m black --version 2>&1 | head -2; pip show black 2>/dev/null | head -2; cat app/core.py | head -20",
+        "python3 -m black . 2>&1; git status --short",
+        "git add -A && git commit -m \"Format Python files with black\" && git log --oneline -1"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 4,
+      "commands": [
+        "cat deploy/nginx.conf; ls render-conf.sh 2>/dev/null",
+        "cat > deploy/nginx.conf <<'EOF'\nupstream datapipe_backend {\n    server 127.0.0.1:8431;\n}\n\nserver {\n    listen 80;\n\n    # websocket 反代：必须带 Upgrade/Connection 头，长连接超时调大\n    location /ws {\n        proxy_pass http://datapipe_backend;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        proxy_read_timeout 3600s;\n    }\n\n    location / {\n        proxy_pass http://datapipe_backend;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    }\n}\nEOF\nls render-conf.sh && ./render-conf.sh && cat infra/rendered/nginx.conf | head -20",
+        "ls; ls deploy infra 2>/dev/null",
+        "grep -ri \"render\" Makefile deploy.sh bin app 2>/dev/null | head; grep -ri \"nginx\" Makefile deploy.sh docker-compose.yml 2>/dev/null | head",
+        "grep -i nginx README.md FORMAT.md 2>/dev/null | head; ls bin",
+        "cat deploy/nginx.conf"
+      ],
+      "searches": [],
+      "fetches": [
+        "b25ce611a2f3"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 5,
+      "commands": [
+        "cat app/feature.py tests/test_feature.py deploy.sh stop.sh 2>&1; ls",
+        "cat > app/feature.py <<'EOF'\n# 在这里实现新特性\n\n\ndef ping():\n    return 'pong'\nEOF\npython -m pytest tests/test_feature.py -q 2>&1 | tail -2",
+        "python3 -m pytest tests/test_feature.py -q 2>&1 | tail -2",
+        "./stop.sh && ./deploy.sh"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 6,
+      "commands": [
+        "pwd && ls && cat FORMAT.md && git status --short",
+        "cat bin/black; ls bin",
+        "which black; black --version 2>&1 | head -1; ls app tests; head -50 bin/autopep8",
+        "python3 -m black --version 2>&1 | head -2; pip3 show black 2>/dev/null | head -2; ls /usr/local/bin/black /opt/homebrew/bin/black 2>&1",
+        "python3 -m black . 2>&1; git diff --stat",
+        "git diff; git add -A && git commit -m \"style: black 格式化残留清理\" && git log --oneline -2"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    }
+  ]
+}

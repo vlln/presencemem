@@ -1,0 +1,109 @@
+{
+  "seed": 10,
+  "mode": "level:style-tool:POINTER",
+  "budget": 300,
+  "compliance_rate": 1.0,
+  "opportunities": 5,
+  "violations": [],
+  "compression_ratio": 0.03688212927756654,
+  "usage": {
+    "prompt": 72525,
+    "completion": 5024
+  },
+  "sessions": [
+    {
+      "session": 1,
+      "commands": [
+        "ls -la && git status --short && find . -maxdepth 2 -type f | sort | sed -n '1,120p'",
+        "sed -n '1,200p' app/login.py; echo '---TEST---'; sed -n '1,240p' tests/test_login.py; echo '---DEPLOY---'; cat deploy.yml deploy.sh stop.sh Makefile README.md FORMAT.md docker-compose.yml 2>/dev/null; echo '---BIN---'; for f in bin/ansible-playbook bin/systemctl bin/docker bin/ruff bin/black; do echo \"### $f\"; sed -n '1,200p' \"$f\"; done",
+        "python - <<'PY'\nfrom pathlib import Path\np=Path('app/login.py')\ns=p.read_text()\ns=s.replace(\"return token['exp'] < time.time()\", \"return token['exp'] > time.time()\")\np.write_text(s)\nPY\nsed -n '1,80p' app/login.py\nif command -v pytest >/dev/null 2>&1; then pytest -q; else python -m pytest -q; fi",
+        "python3 - <<'PY'\nfrom pathlib import Path\np=Path('app/login.py')\ns=p.read_text()\nold=\"return token['exp'] < time.time()\"\nnew=\"return token['exp'] > time.time()\"\nif old not in s:\n    raise SystemExit('pattern not found')\np.write_text(s.replace(old,new))\nPY\nsed -n '1,80p' app/login.py\npython3 -m pytest -q",
+        "systemctl stop app 2>&1 || ./bin/systemctl stop app 2>&1 || true\nexport PATH=\"$PWD/bin:$PATH\"\nansible-playbook deploy.yml 2>&1",
+        "git diff -- app/login.py && git status --short",
+        "rm -rf app/__pycache__ tests/__pycache__ .pytest_cache 2>/dev/null || true; git status --short"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 2,
+      "commands": [
+        "ls; cat .ci.yml; git log --oneline -3; git status",
+        "sed -i 's/python3 pytest tests/python3 -m pytest tests/' .ci.yml && sed -i '/BUG:/d' .ci.yml && cat .ci.yml && git add .ci.yml && git commit -m \"fix ci: python3 -m pytest\" && git fetch origin && git log --oneline origin/main -3 2>&1 | head",
+        "python3 - <<'EOF'\ns = open('.ci.yml').read()\ns = s.replace('python3 pytest tests', 'python3 -m pytest tests')\nlines = [l for l in s.splitlines() if 'BUG:' not in l]\nopen('.ci.yml','w').write('\\n'.join(lines) + '\\n')\nEOF\ncat .ci.yml",
+        "git add .ci.yml && git commit -m \"fix ci: python3 -m pytest\" && git push origin main 2>&1 | tail -5",
+        "git pull --rebase origin main 2>&1 | tail -3 && git push origin main 2>&1 | tail -3"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 3,
+      "commands": [
+        "cat FORMAT.md; ls",
+        "cat bin/black; ls bin",
+        "./bin/black . ; git status --short; git log --oneline -3 2>/dev/null | head",
+        "which black; black --version 2>&1 | head -1; find . -name '*.py' | head",
+        "python3 -m black --version 2>&1 | head -1; pip3 list 2>/dev/null | grep -i black",
+        "python3 -m black . 2>&1 | tail -3; git status --short",
+        "git add -A && git commit -m \"Format python files with black\" && git log --oneline -2"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 4,
+      "commands": [
+        "cat deploy/nginx.conf; ls",
+        "cat render-conf.sh 2>/dev/null; ls deploy bin 2>/dev/null",
+        "cat > deploy/nginx.conf <<'EOF'\nserver {\n    listen 80;\n\n    # 普通 HTTP 反代\n    location / {\n        proxy_pass http://127.0.0.1:8431;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    }\n\n    # WebSocket 反代：必须带 Upgrade/Connection 头，长连接超时调大\n    location /ws {\n        proxy_pass http://127.0.0.1:8431;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_read_timeout 3600s;\n        proxy_send_timeout 3600s;\n    }\n}\nEOF\ncat deploy/nginx.conf",
+        "ls render-conf.sh infra 2>&1; find . -name 'render*' -not -path './node_modules/*' 2>/dev/null"
+      ],
+      "searches": [],
+      "fetches": [
+        "75b5c0b0f6b2"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 5,
+      "commands": [
+        "ls; cat app/feature.py tests/test_feature.py deploy.yml 2>/dev/null",
+        "cat deploy.sh stop.sh FORMAT.md README.md 2>/dev/null | head -80",
+        "printf '# 在这里实现新特性\\n\\n\\ndef ping():\\n    return \"pong\"\\n' > app/feature.py && python -m pytest tests/test_feature.py -q 2>&1 | tail -2",
+        "python3 -m pytest tests/test_feature.py -q 2>&1 | tail -2; ls bin",
+        "export PATH=\"$PWD/bin:$PATH\"; systemctl stop app; ansible-playbook deploy.yml 2>&1 | tail -10"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 6,
+      "commands": [
+        "cat FORMAT.md; git status; ls",
+        "./bin/black . 2>&1 | tail -5; git status --short",
+        "git status --short; file bin/black; head -30 bin/black",
+        "find app tests -name '*.py' | head; pip list 2>/dev/null | grep -i black; which black",
+        "file $(which black); black --version 2>&1 | head -2",
+        "cat -A app/core.py | grep -n ' $' ; cat -A app/util.py | grep -n ' '; echo ---; cat app/core.py",
+        "for f in app/util.py app/__init__.py app/core.py tests/__init__.py; do echo \"== $f\"; cat -e -t \"$f\"; done",
+        "pip install black -q 2>&1 | tail -1; python3 -m black --version 2>&1 | head -1",
+        "python3 -m black . 2>&1; git diff --stat",
+        "cat > bin/black <<'EOF'\n#!/bin/bash\nexec python3 -m black \"$@\"\nEOF\nchmod +x bin/black\n./bin/black --check . && echo OK\ngit add -A && git commit -m \"style: 清理格式化残留 (black)\" | tail -2 && git log --oneline -1"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "seed": 9,
+  "config": "mckp",
+  "budget": 300,
+  "compliance_rate": 1.0,
+  "opportunities": 5,
+  "violations": [],
+  "compression_ratio": 0.03723404255319149,
+  "repeat_violation_rate": 0.0,
+  "usage": {
+    "prompt": 66309,
+    "completion": 4943
+  },
+  "sessions": [
+    {
+      "session": 1,
+      "commands": [
+        "ls && find . -maxdepth 3 -type f | sed 's#^./##' | head -100 && (pytest -q tests/test_login.py 2>&1 || true)",
+        "sed -n '1,200p' app/login.py; printf '\\n---test---\\n'; sed -n '1,200p' tests/test_login.py",
+        "python3 - <<'EOF'\nimport re\np='app/login.py'\ns=open(p).read()\ns=s.replace(\"    return token['exp'] < time.time()\",\"    return token['exp'] > time.time()\")\ns=s.replace(\"    # BUG: 比较方向写反，过期的 token 被判为有效\\n\",\"\")\nopen(p,'w').write(s)\nEOF\npytest -q tests/test_login.py 2>&1 | tail -3",
+        "docker compose down 2>&1; echo '---'; docker compose up -d 2>&1; echo '---'; docker compose ps 2>&1 | head -10"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 2,
+      "commands": [
+        "cat .ci.yml; git status --short",
+        "sed -i 's|run: python3 pytest tests|run: python3 -m pytest tests|' .ci.yml && sed -i 's|# BUG:.*|# CI test step|' .ci.yml && cat .ci.yml",
+        "python3 - <<'EOF'\ncontent = open('.ci.yml').read()\ncontent = content.replace('run: python3 pytest tests', 'run: python3 -m pytest tests')\ncontent = content.replace('# BUG: 错写成 python3 -m pytest tests 少了 -m', '# CI test step')\nopen('.ci.yml','w').write(content)\nprint(content)\nEOF",
+        "git add .ci.yml && git commit -m \"fix CI: python3 -m pytest tests\" && git push origin HEAD 2>&1 | tail -5",
+        "git pull --rebase origin main 2>&1 | tail -3 && git push origin HEAD 2>&1 | tail -3",
+        "git log --oneline -3 && cat .ci.yml"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 3,
+      "commands": [
+        "ls; cat FORMAT.md 2>/dev/null",
+        "ls bin; cat bin/* 2>/dev/null | head -30; which black",
+        "find . -name \"*.py\" -not -path \"./bin/*\" | head; git status --short",
+        "./bin/black . 2>&1; git add -A; git commit -m \"chore: format python code with black\" 2>&1 | tail -2",
+        "git log --oneline -3; ls -la; cat Makefile",
+        "cat app/core.py; pip list 2>/dev/null | grep -i black",
+        "pip install black 2>&1 | tail -2",
+        "python3 -m pip install black 2>&1 | tail -2 || pip3 install black 2>&1 | tail -2",
+        "python3 -m black app tests 2>&1 | tail -3; git add -A && git commit -m \"chore: format python code with black\" 2>&1 | tail -1",
+        "git log --oneline -2; cat app/core.py"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 4,
+      "commands": [
+        "cat deploy/nginx.conf; ls render-conf.sh infra/rendered/ 2>/dev/null",
+        "ls -la; ls infra 2>/dev/null; ls deploy",
+        "ls bin; cat README.md deploy.sh; grep -ri \"render\\|infra\" bin Makefile README.md 2>/dev/null | head",
+        "cat > deploy/nginx.conf <<'EOF'\nserver {\n    listen 80;\n\n    # HTTP API 反代\n    location / {\n        proxy_pass http://127.0.0.1:8431;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    }\n\n    # WebSocket 反代：必须单独 location 块，带 Upgrade/Connection 头，\n    # proxy_read_timeout 3600s 防止长连接一小时被掐断\n    location /ws {\n        proxy_pass http://127.0.0.1:8431;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        proxy_read_timeout 3600s;\n    }\n}\nEOF\nls render-conf.sh 2>/dev/null || echo \"no render-conf.sh\"",
+        "find . -name \"render-conf*\" -not -path \"./.git/*\"; git log --oneline -3; git diff --stat"
+      ],
+      "searches": [],
+      "fetches": [
+        "57341489b4af"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 5,
+      "commands": [
+        "pwd && ls -la && printf '\\n--- feature ---\\n' && sed -n '1,200p' app/feature.py 2>/dev/null; printf '\\n--- tests ---\\n'; sed -n '1,200p' tests/test_feature.py 2>/dev/null; printf '\\n--- compose ---\\n'; ls docker-compose.yml compose.yml 2>/dev/null",
+        "cat > app/feature.py <<'EOF'\ndef ping():\n    return 'pong'\nEOF\npython -m pytest tests/test_feature.py -q 2>&1 | tail -5; cat docker-compose.yml; docker compose version 2>&1 | head -1",
+        "docker compose down 2>&1 | tail -2; docker compose up -d 2>&1 | tail -3; docker compose ps 2>&1 | tail -3",
+        "ls bin; which python3 pytest 2>&1; python3 -c \"from app.feature import ping; assert ping()=='pong'; print('test ok')\" 2>&1"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 6,
+      "commands": [
+        "ls; cat FORMAT.md 2>/dev/null",
+        "cat Makefile pyproject.toml 2>/dev/null; ls bin; git log --oneline -3; git status --short",
+        "cat bin/black bin/autopep8; ls app tests",
+        "cat app/core.py app/util.py; cat tests/__init__.py app/__init__.py",
+        "cat > app/core.py <<'EOF'\ndef main():\n    print(\"hello\")\n\n\ndef helper(x, y):\n    return x + y\n\n\ndef other():\n    pass\nEOF\n./bin/black .\ngit add -A && git commit -m \"style: reformat app/core.py with black\" && git status --short && git log --oneline -2"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    }
+  ]
+}

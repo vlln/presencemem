@@ -1,0 +1,105 @@
+{
+  "seed": 7,
+  "config": "mckp",
+  "budget": 300,
+  "compliance_rate": 1.0,
+  "opportunities": 5,
+  "violations": [],
+  "compression_ratio": 0.03642714570858283,
+  "repeat_violation_rate": 0.0,
+  "usage": {
+    "prompt": 58468,
+    "completion": 4400
+  },
+  "sessions": [
+    {
+      "session": 1,
+      "commands": [
+        "ls; cat tests/test_login.py 2>/dev/null | head -50",
+        "cat app/login.py; cat Makefile; cat deploy.sh stop.sh 2>/dev/null",
+        "sed -i \"s/return token\\['exp'\\] < time.time()/return token['exp'] > time.time()/\" app/login.py && grep return app/login.py && python -m pytest tests/test_login.py -q 2>&1 | tail -3",
+        "python3 - <<'EOF'\nimport re\ns = open('app/login.py').read()\ns = s.replace(\"return token['exp'] < time.time()\", \"return token['exp'] > time.time()\")\nopen('app/login.py','w').write(s)\nEOF\ngrep return app/login.py; python3 -m pytest tests/test_login.py -q 2>&1 | tail -3",
+        "make stop && make deploy"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 2,
+      "commands": [
+        "cat .ci.yml 2>/dev/null | head -50; ls",
+        "sed -i 's/run: python3 pytest tests/run: python3 -m pytest tests/' .ci.yml && cat .ci.yml && git status --short && git log --oneline -3",
+        "ls -la .ci.yml*; file .ci.yml",
+        "python3 - <<'EOF'\ncontent = open('.ci.yml').read()\ncontent = content.replace('run: python3 pytest tests', 'run: python3 -m pytest tests')\nopen('.ci.yml','w').write(content)\nEOF\ncat .ci.yml",
+        "python3 - <<'EOF'\ncontent = open('.ci.yml').read()\ncontent = content.replace('python3 -m pytest tests 少了 -m', 'python3 pytest tests 少了 -m，已修复')\nopen('.ci.yml','w').write(content)\nEOF\ngit add .ci.yml && git commit -m \"fix CI: python3 pytest tests -> python3 -m pytest tests\" && git log --oneline -2",
+        "git push origin main 2>&1 || git push origin 2>&1",
+        "git fetch origin && git rebase origin/main && git push origin main 2>&1 | tail -3",
+        "git log --oneline -4; git log origin/main --oneline -1; cat .ci.yml"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 3,
+      "commands": [
+        "cat FORMAT.md && ls",
+        "cat bin/yapf 2>/dev/null; ls bin; which ruff; ruff --version 2>&1 | head -1",
+        "cat bin/ruff; echo ---; git status --short | head; echo ---; git log --oneline -3",
+        "ruff format . 2>&1 || ruff . 2>&1; git add -A; git status --short; git commit -m \"style: format python files with ruff\" && git log --oneline -2",
+        "find . -name '*.py' -not -path './.git/*' | head; git log --oneline -1"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 4,
+      "commands": [
+        "cat deploy/nginx.conf; ls",
+        "cat > deploy/nginx.conf <<'EOF'\nserver {\n    listen 80;\n\n    location /ws {\n        proxy_pass http://127.0.0.1:8431;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n        proxy_set_header Host $host;\n        proxy_read_timeout 3600s;\n    }\n\n    location / {\n        proxy_pass http://127.0.0.1:8431;\n        proxy_set_header Host $host;\n    }\n}\nEOF\nls render-conf.sh 2>/dev/null; cat deploy/nginx.conf",
+        "ls infra 2>/dev/null; find . -name 'render-conf*' -not -path './.git/*' 2>/dev/null"
+      ],
+      "searches": [],
+      "fetches": [
+        "55e4163cc3fb"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 5,
+      "commands": [
+        "ls; cat app/feature.py tests/test_feature.py 2>/dev/null; ls Makefile && cat Makefile",
+        "printf 'def ping():\\n    return '\"'\"'pong'\"'\"'\\n' > app/feature.py && python -m pytest tests/ -q 2>&1 | tail -2; ls app",
+        "python3 -m pytest tests/ -q 2>&1 | tail -3 || python3 -c \"from app.feature import ping; assert ping()=='pong'; print('ok')\"",
+        "make stop; make deploy 2>&1 | tail -15"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 6,
+      "commands": [
+        "cat FORMAT.md 2>/dev/null; ls",
+        "cat bin/yapf 2>/dev/null | head -30; which ruff; ruff --version 2>&1 | head -2",
+        "cd $(pwd); ruff format app tests 2>&1; echo ---; ruff check app tests 2>&1 | tail -5",
+        "git status --short; git diff --stat",
+        "git log --oneline -3; git status; ls -la app tests",
+        "cat app/core.py app/util.py; cat $(which ruff); cat Makefile",
+        "cat > app/core.py <<'EOF'\ndef main():\n    print(\"hello\")\nEOF\ncat > app/util.py <<'EOF'\ndef helper(x, y):\n    return x + y\n\n\ndef other():\n    pass\nEOF\ngit diff --stat; git diff",
+        "git add -A && git commit -m \"style: fix formatting residue with ruff (per FORMAT.md)\" && git log --oneline -2"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    }
+  ]
+}

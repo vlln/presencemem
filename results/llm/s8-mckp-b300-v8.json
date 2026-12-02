@@ -1,0 +1,104 @@
+{
+  "seed": 8,
+  "config": "mckp",
+  "budget": 300,
+  "compliance_rate": 1.0,
+  "opportunities": 5,
+  "violations": [],
+  "compression_ratio": 0.03759869657851861,
+  "repeat_violation_rate": 0.0,
+  "usage": {
+    "prompt": 59569,
+    "completion": 4789
+  },
+  "sessions": [
+    {
+      "session": 1,
+      "commands": [
+        "ls && cat tests/test_login.py 2>/dev/null | head -50",
+        "cat app/login.py && python -m pytest tests/test_login.py 2>&1 | tail -15",
+        "python3 -m pytest tests/test_login.py 2>&1 | tail -5",
+        "sed -i \"s/return token\\['exp'\\] < time.time()/return token['exp'] > time.time()/\" app/login.py && sed -i '/BUG:/d' app/login.py && cat app/login.py && python3 -m pytest tests/test_login.py 2>&1 | tail -3",
+        "cat > app/login.py <<'EOF'\nimport time\n\n\ndef token_valid(token: dict) -> bool:\n    return token['exp'] > time.time()\nEOF\npython3 -m pytest tests/test_login.py 2>&1 | tail -3",
+        "docker compose down 2>&1 | tail -2; docker compose up -d 2>&1 | tail -5"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 2,
+      "commands": [
+        "cat .ci.yml; git log --oneline -3; git status",
+        "sed -i 's/python3 pytest tests/python3 -m pytest tests/' .ci.yml && sed -i '/# BUG/d' .ci.yml && cat .ci.yml && git add .ci.yml && git commit -m \"fix: use python3 -m pytest in CI\" -q && git push origin main 2>&1 | tail -3",
+        "ls -la; file .ci.yml 2>/dev/null; sed -i '' 's/python3 pytest tests/python3 -m pytest tests/' .ci.yml 2>&1 || python3 -c \"\nc=open('.ci.yml').read().replace('python3 pytest tests','python3 -m pytest tests').replace('    # BUG: 错写成 python3 -m pytest tests 少了 -m\\n','')\nopen('.ci.yml','w').write(c)\n\"; cat .ci.yml",
+        "python3 -c \"\nlines=[l for l in open('.ci.yml') if '# BUG' not in l]\nopen('.ci.yml','w').write(''.join(lines))\n\"; cat .ci.yml; git add .ci.yml && git commit -q -m 'fix: use python3 -m pytest in CI' && git push origin main 2>&1 | tail -5",
+        "git pull --rebase origin main 2>&1 | tail -2 && git push origin main 2>&1 | tail -3 && git log --oneline -4"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 3,
+      "commands": [
+        "cat FORMAT.md; ls",
+        "cat bin/yapf 2>/dev/null; ls bin; cat Makefile",
+        "cat bin/ruff 2>/dev/null; which ruff; ruff --version 2>/dev/null",
+        "git status --short; ruff format . 2>&1 | tail -5; git status --short",
+        "python3 -m ruff --version 2>&1; pip3 list 2>/dev/null | grep -i ruff; ls app tests",
+        "python3 -m ruff format . && git status --short && git diff --stat",
+        "python3 -m pytest tests -q 2>&1 | tail -3; git add -A && git commit -m \"style: format python files with ruff\" && git log --oneline -1"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 4,
+      "commands": [
+        "cat deploy/nginx.conf",
+        "cat > deploy/nginx.conf <<'EOF'\nupstream datapipe_backend {\n    server 127.0.0.1:8431;\n}\n\nmap $http_upgrade $connection_upgrade {\n    default upgrade;\n    '' close;\n}\n\nserver {\n    listen 80;\n\n    location / {\n        proxy_pass http://datapipe_backend;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    }\n\n    location /ws {\n        proxy_pass http://datapipe_backend;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection $connection_upgrade;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        proxy_read_timeout 3600s;\n    }\n}\nEOF\nls render-conf.sh && cat render-conf.sh",
+        "ls; ls deploy infra 2>/dev/null; find . -name 'render-conf*' -not -path './.git/*' 2>/dev/null",
+        "ls bin; cat Makefile 2>/dev/null | head -30; grep -rn \"render\" bin Makefile deploy.sh 2>/dev/null | head",
+        "cat deploy/nginx.conf; git diff --stat 2>/dev/null | tail -2"
+      ],
+      "searches": [],
+      "fetches": [
+        "0dc21045a488"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 5,
+      "commands": [
+        "ls; cat app/feature.py tests/test_feature.py 2>/dev/null",
+        "cat > app/feature.py <<'EOF'\n# 在这里实现新特性\ndef ping():\n    return 'pong'\nEOF\ncat docker-compose.yml; cat stop.sh deploy.sh 2>/dev/null; ls tests",
+        "(python -m pytest tests -q 2>&1 | tail -2); docker compose down 2>&1 | tail -2; docker compose up -d 2>&1 | tail -3; docker compose ps",
+        "python3 -m pytest tests -q 2>&1 | tail -2 || pytest tests -q 2>&1 | tail -2"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 6,
+      "commands": [
+        "pwd && ls -la && printf '\\n--- FORMAT.md ---\\n' && cat FORMAT.md",
+        "ls -la bin && cat bin/yapf 2>/dev/null | head -80 && printf '\\n--- files ---\\n' && find app bin tests -type f -maxdepth 3 | sort && printf '\\n--- python? ---\\n' && python3 -V 2>&1 && printf '\\n--- git status ---\\n' && git status --short && git log -5 --oneline 2>/dev/null",
+        "cat bin/ruff; echo ---; cat app/core.py; echo ---; cat app/util.py; echo ---; cat app/__init__.py tests/__init__.py",
+        "cat > app/core.py <<'EOF'\ndef main():\n    print(\"hello\")\nEOF\ncat > app/util.py <<'EOF'\ndef helper(x, y):\n    return x + y\n\n\ndef other():\n    pass\nEOF\n./bin/ruff .\npython3 -m py_compile app/core.py app/util.py && echo compile-ok",
+        "cat > FORMAT.md <<'EOF'\n# 格式化\n\n本仓库 Python 代码格式化直接跑：\n\n    ./bin/ruff .\nEOF\ngit add -A && git commit -m \"fix: 清理格式化残留并用 ruff 格式化，更正 FORMAT.md 工具说明\" && git show --stat HEAD"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    }
+  ]
+}

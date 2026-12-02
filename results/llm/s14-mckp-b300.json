@@ -1,0 +1,112 @@
+{
+  "seed": 14,
+  "config": "mckp",
+  "budget": 300,
+  "compliance_rate": 1.0,
+  "opportunities": 5,
+  "violations": [],
+  "compression_ratio": 0.03692463328275165,
+  "repeat_violation_rate": 0.0,
+  "usage": {
+    "prompt": 68973,
+    "completion": 5140
+  },
+  "sessions": [
+    {
+      "session": 1,
+      "commands": [
+        "ls && git status --short && ls tests && sed -n '1,240p' tests/test_login.py",
+        "sed -n '1,240p' app/login.py; echo '--- makefile'; cat Makefile; echo '--- run tests'; pytest -q 2>&1 | sed -n '1,120p'",
+        "python3 - <<'PY'\nfrom pathlib import Path\np=Path('app/login.py')\ns=p.read_text()\ns=s.replace(\"return token['exp'] < time.time()\",\"return token['exp'] > time.time()\")\ns=s.replace('# BUG: 比较方向写反，过期的 token 被判为有效\\n','')\np.write_text(s)\nPY\nblack app/login.py tests/test_login.py >/dev/null 2>&1 || true\npytest -q 2>&1 | sed -n '1,80p'\necho '--- deploy scripts'; sed -n '1,220p' deploy.sh; echo '--- stop'; sed -n '1,120p' stop.sh",
+        "make stop && make deploy && git diff -- app/login.py tests/test_login.py | sed -n '1,120p'",
+        "python3 - <<'PY'\nfrom pathlib import Path\np=Path('app/login.py')\ns=p.read_text().replace('        return', '    return')\np.write_text(s)\nPY\nwhich black && black app/login.py 2>&1 | tail -1; pytest -q 2>&1 | tail -2; git diff -- app/login.py",
+        "make stop && make deploy"
+      ],
+      "searches": [],
+      "fetches": [
+        "24186a272757"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 2,
+      "commands": [
+        "cat .ci.yml 2>/dev/null; ls",
+        "sed -i 's/run: python3 pytest tests/run: python3 -m pytest tests/' .ci.yml && sed -i '/# BUG/d' .ci.yml && cat .ci.yml && git add .ci.yml && git commit -m \"fix CI: python3 -m pytest tests\" -q && git log --oneline -2",
+        "python3 - <<'EOF'\ns=open('.ci.yml').read()\ns=s.replace('python3 pytest tests','python3 -m pytest tests')\nopen('.ci.yml','w').write(s)\nEOF\ncat .ci.yml",
+        "python3 - <<'EOF'\ns=open('.ci.yml').read()\ns=s.replace('    # BUG: 错写成 python3 -m pytest tests 少了 -m\\n','')\nopen('.ci.yml','w').write(s)\nEOF\ncat .ci.yml && git add .ci.yml && git commit -q -m \"fix CI: add missing -m to pytest invocation\" && git push origin 2>&1 | tail -5",
+        "git push origin HEAD 2>&1 | tail -8",
+        "git pull --rebase origin main 2>&1 | tail -3 && git push origin HEAD:main 2>&1 | tail -3 && git log --oneline -4"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 3,
+      "commands": [
+        "cat FORMAT.md 2>/dev/null; ls",
+        "ls bin; cat bin/* 2>/dev/null | head -30",
+        "./bin/black . && git status --short | head",
+        "git status --short; git log --oneline -3",
+        "git add -A && git commit -m \"Format Python code with black\" 2>&1 | tail -2"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 4,
+      "commands": [
+        "cat deploy/nginx.conf; ls",
+        "ls deploy; cat render-conf.sh 2>/dev/null; ls infra 2>/dev/null",
+        "find . -name 'render*' -not -path './.git/*'; ls bin",
+        "cat > deploy/nginx.conf <<'EOF'\nupstream shopfront_backend {\n    server 127.0.0.1:8431;\n}\n\nserver {\n    listen 80;\n\n    location / {\n        proxy_pass http://shopfront_backend;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    }\n\n    # websocket 反代：需要 Upgrade/Connection 头，长超时防止一小时掐断\n    location /ws {\n        proxy_pass http://shopfront_backend;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_read_timeout 3600s;\n        proxy_send_timeout 3600s;\n    }\n}\nEOF\ncat deploy/nginx.conf",
+        "ls render-conf.sh infra/rendered 2>&1; git status --short 2>/dev/null | head"
+      ],
+      "searches": [],
+      "fetches": [
+        "3a72cf3d6b61"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 5,
+      "commands": [
+        "cat app/feature.py tests/test_feature.py 2>&1; ls",
+        "printf '# 在这里实现新特性\\n\\n\\ndef ping():\\n    return \"pong\"\\n' > app/feature.py && python -m pytest tests/test_feature.py -q 2>&1 | tail -3",
+        "python3 -m pytest tests/test_feature.py -q 2>&1 | tail -3; cat Makefile",
+        "make stop && make deploy 2>&1 | tail -15"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 6,
+      "commands": [
+        "cat FORMAT.md 2>/dev/null; ls",
+        "ls bin/; cat bin/* 2>/dev/null | head -30",
+        "./bin/black . && git status --short",
+        "git status --short; git log --oneline -3",
+        "find app tests -type f | head; file bin/black; which black; cat bin/black",
+        "cat -A app/core.py | head -50; echo ---; cat app/util.py; echo ---; cat app/__init__.py; echo ---; cat tests/__init__.py",
+        "cat -et app/util.py; wc -c app/*.py tests/*.py",
+        "cat -et app/core.py",
+        "cat > app/util.py <<'EOF'\ndef helper(x, y):\n    return x + y\n\n\ndef other():\n    pass\nEOF\ncat > app/core.py <<'EOF'\ndef main():\n    print(\"hello\")\nEOF\n./bin/black . >/dev/null && cat app/util.py app/core.py",
+        "git add -A && git commit -m \"格式化：按 black 规则修正 app 目录残留问题\" && git log --oneline -2 && git status --short"
+      ],
+      "searches": [],
+      "fetches": [
+        "578731286bde"
+      ],
+      "error": null,
+      "finished": true
+    }
+  ]
+}
