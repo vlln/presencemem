@@ -220,12 +220,13 @@ def run_llm_evaluation(
     result = LLMRunResult(config=config)
     items = build_memory_items(scenario)
     result.all_items = items
-    global _us_cache, _dyn_boost
+    global _us_cache, _dyn_boost, _dyn_ptr_boost
     try:
         _us_cache
     except NameError:
         _us_cache = {}
-    _dyn_boost = {}  # lf-dyn 的跨 session 在线权重（本 run 内累积）
+    _dyn_boost = {}  # lf-dyn 纠错信号 → FULL 权重（本 run 内累积）
+    _dyn_ptr_boost = {}  # lf-dyn fetch 信号 → POINTER 权重（防 DROP，不挤占 FULL 预算）
     result.full_content_cost = sum(count_tokens(i.content) for i in items)
 
     store = Store(":memory:")
@@ -319,18 +320,21 @@ def run_llm_evaluation(
                     # 静态 U/S 表：进程级缓存（同一份记忆库只打一次分）
                     cache_key = tuple(sorted(i.id for i in all_items))
                     if cache_key not in _us_cache:
-                        from memory_packer.label_free import score_us
+                        import os as _os2
+                        _os2.environ.setdefault("MP_US_CACHE", str(__import__("pathlib").Path.home() / ".cache" / "memory-packer-us.json"))
+                        from memory_packer.label_free import score_us_persisted
                         import concurrent.futures as _cf
                         def _score_one(it):
-                            return it.id, score_us(it.content, model=model)
+                            return it.id, score_us_persisted(it.content, model=model)
                         with _cf.ThreadPoolExecutor(8) as ex:
                             _us_cache[cache_key] = dict(ex.map(_score_one, all_items))
                     us_table = _us_cache[cache_key]
                     if config == "lf-static":
                         eff_cfg = PackConfig(score_fn=make_label_free_score_fn(us_table))
                     else:  # lf-dyn: 静态表 + 截至本 session 累积的行为 boost
-                        boost = dict(_dyn_boost)  # {item_id: float}
-                        eff_cfg = PackConfig(score_fn=make_label_free_score_fn(us_table, boost))
+                        boost = dict(_dyn_boost)  # {item_id: float} 纠错 → FULL
+                        ptr_boost = dict(_dyn_ptr_boost)  # fetch → POINTER
+                        eff_cfg = PackConfig(score_fn=make_label_free_score_fn(us_table, boost, ptr_boost))
             plan = pack(all_items, budget=budget, cfg=eff_cfg)
             if not result.plans:
                 result.plans.append(plan)
@@ -369,7 +373,9 @@ def run_llm_evaluation(
         if config == "lf-dyn":
             # fetch 信号
             for fid in t.fetches:
-                _dyn_boost[fid] = _dyn_boost.get(fid, 0.0) + 2.0
+                # fetch 信号只进 POINTER 通道：被检索证明可发现，保证不被 DROP 即可，
+                # 不去挤占硬约束的 FULL 预算（加权边界修正）
+                _dyn_ptr_boost[fid] = _dyn_ptr_boost.get(fid, 0.0) + 2.0
             # 违规信号：用 metrics 对该 session 判定
             try:
                 from memory_packer.evaluate.metrics import compute_metrics as _cm

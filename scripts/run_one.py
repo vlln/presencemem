@@ -53,7 +53,7 @@ def main():
 
     sc = generate_instance(seed=args.seed, n_sessions=args.sessions, vocab_mismatch=args.vm)
     print(f"[{time.strftime('%H:%M:%S')}] start seed {args.seed} {args.config}", flush=True)
-    kw = {"budget": args.budget} if args.config == "mckp" else {}
+    kw = {"budget": args.budget} if args.config in ("mckp", "lf-static", "lf-naive", "lf-dyn") else {}
     if args.scoring_json:
         import json as _json
         from memory_packer.packing import PackConfig
