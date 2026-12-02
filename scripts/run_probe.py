@@ -29,6 +29,7 @@ def main():
     p.add_argument("--mode", required=True, help="base | drop:<key> | level:<key>:<LEVEL>")
     p.add_argument("--budget", type=int, default=300)
     p.add_argument("--out-tag", default="v7")
+    p.add_argument("--sessions", type=int, default=6)
     args = p.parse_args()
 
     drop_key = None
@@ -46,7 +47,7 @@ def main():
     out_path = Path(f"results/probes/s{args.seed}-{tag}-b{args.budget}.json")
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
-    sc = generate_instance(seed=args.seed)
+    sc = generate_instance(seed=args.seed, n_sessions=args.sessions)
     print(f"[{time.strftime('%H:%M:%S')}] probe start seed {args.seed} {args.mode}", flush=True)
 
     import memory_packer.evaluate.llm_harness as lh
@@ -86,6 +87,7 @@ def main():
                 "fetches": t.fetches,
                 "error": t.error,
                 "finished": getattr(t, "finished", False),
+                    "final_files": getattr(t, "final_files", []) or [],
             }
             for t in r.transcripts
         ],
