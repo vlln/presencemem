@@ -136,6 +136,10 @@ def pack(
 ) -> PackPlan:
     cfg = cfg or PackConfig()
     ctx = ctx or ScoreContext()
+    # 注意：cfg.redundancy_threshold 同时控制装载前聚类与贪心内压制。
+    # 两者语义一致（越宽松的去重阈值 = 越激进的重复压制），但粗粒度记忆单元
+    # （如整个对话 session 作一条）共享大量客套话 bigram，必须调高阈值——
+    # 否则 0.6 的 containment 会把全部 session 误判为近重复（2026-12-02 LME 实测）。
     items = cluster_near_duplicates(items, cfg.redundancy_threshold)
 
     # 每条记忆：凸包顶点序列 + 全文 token 集（redundancy 用）

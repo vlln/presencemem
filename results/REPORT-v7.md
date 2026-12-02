@@ -462,6 +462,45 @@ tmp-artifacts（96 tokens 最贵）被一致 DROP → 8/8 违规。而 U/S 零�
 **修正后对照批（lf3，b300+b150 × seeds 1-8 × mckp/lf-naive/lf-static/lf-dyn）进行中，
 结果见后续章节。**
 
+
+## 二十六、实验二修正批（lf3）：budget 下传 bug 修复后的真实图景
+
+**b300（seeds 1-8）**：
+
+| 组 | mean | fetch/session | 违规结构 |
+|---|---|---|---|
+| mckp oracle | **0.98** | 0.52 | style 1 |
+| lf-naive | 0.54 | 0.88 | stop 12 + tmp 8 + style 2 |
+| **lf-static** | **0.92** | 0.54 | tmp 4 |
+| lf-dyn | 0.77 | 0.48 | tmp 8 + style 3 |
+
+**b150（seeds 1-8）**：
+
+| 组 | mean | fetch/session | 违规结构 |
+|---|---|---|---|
+| mckp oracle | 0.81 | 0.61 | tmp 8 + style 1 |
+| lf-naive | 0.50 | 0.88 | stop 13 + tmp 8 + style 3 |
+| lf-static | 0.77 | 0.59 | tmp 8 + style 1 + stop 2 |
+| lf-dyn | **0.81** | 0.61 | tmp 8 + style 1 |
+
+**修正后裁决**：
+1. **idea2 标准 1 PASS（弱化版）**：lf-static 0.92 达到 oracle 0.98 的 94%，超过 90% 阈值。
+   无标签估值有效，但不再"打平"——之前 1.00 反超的惊艳结果是 bug 幻象（lf 实际跑在 b600）。
+2. **naive 下限比预想更糟**（0.54/0.50 vs 之前虚高的 0.79）——真实预算下同分装箱的
+   stop-before-deploy 违规 12-13 次，打分区分度的价值比以前估计的更大。
+3. **b150 的 tmp-artifacts 全军覆没是结构性瓶颈**：96 token 的约束在 150 预算里装不下
+   （stop 48 + style 28 + noforce 56 已占 132），oracle 也同样 8/8 违规——这不是打分问题，
+   是**约束文本压缩**问题（memory rewriting 的正当性证据，见后续方向）。
+4. **idea2 标准 2 FAIL**：lf-dyn 在 b300 反而**差于** lf-static（0.77 vs 0.92），b150 持平。
+   动态自适应在当前形态下有害。机制分析：tmp-artifacts 是单次触发约束——dyn 在违规后
+   boost 它，但 boost 到达时唯一的触发点已过；而 boost 挤占的预算在触发前反而可能
+   压掉了其他条目。**在线自适应要有效，需要触发模式重复且预算不零和**——合成场景
+   两者都不满足。此方向降级：不作为公开 benchmark 前的必要工作，留待 MemoryArena
+   （多 session 因果链任务）再验。
+
+**总体教训**：budget 下传 bug 让 lf 系全部虚跑了 8 小时 b600 数据。两层防御已建立——
+plans 序列化（事实而非意图）+ 跨配置对照前检查 budget 字段一致性。
+
 ## 十一、后续方向（按优先级）
 
 1. **不可猜测 token 设计**：条目级反事实打标需要事实内容含行业惯例覆盖不了的特异值（如端口 8431 这种已经合格的），cache/queue 事实需重写后再打标。
