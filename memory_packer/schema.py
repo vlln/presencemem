@@ -135,6 +135,7 @@ class PackPlan:
     entries: list[PackEntry]
     rejected: list[RejectEntry]
     total_cost: int
+    constraint_floor_overflow: bool = False  # 约束地板装不下全部约束时为真（调用方应升级预算或告警）
 
     def to_dict(self) -> dict:
         return {

@@ -27,6 +27,7 @@ def main():
     p.add_argument("--out-tag", default="", help="结果文件名附加标签，如 cal")
     p.add_argument("--vm", action="store_true", help="词汇错配变体（检索 kill test），结果文件名自动带 -vm")
     p.add_argument("--sessions", type=int, default=6, help="会话数（v10 起 7 含 tmp-artifacts）")
+    p.add_argument("--floor", action="store_true", help="启用约束地板（CONSTRAINT/CORRECTION 强制预留）")
     args = p.parse_args()
 
     suffix = f"-{args.out_tag}" if args.out_tag else ""
@@ -50,7 +51,10 @@ def main():
                         for k, d in raw["level_gain"].items()},
             halflife_days={Kind[k]: v for k, v in raw["halflife_days"].items()},
         )
-        kw["pack_cfg"] = PackConfig(scoring=sc_cfg)
+        kw["pack_cfg"] = PackConfig(scoring=sc_cfg, constraint_floor=args.floor)
+    elif args.floor:
+        from memory_packer.packing import PackConfig
+        kw["pack_cfg"] = PackConfig(constraint_floor=True)
     try:
         r = run_llm_evaluation(sc, args.config, model=args.model, **kw)
         rep = compute_metrics(r, sc)

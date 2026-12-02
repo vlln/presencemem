@@ -95,6 +95,11 @@ def containment(a: set[str], b: set[str]) -> float:
 class PackConfig:
     scoring: ScoringConfig | None = None
     redundancy_threshold: float = 0.6
+    constraint_floor: bool = False
+    """约束地板（b150-v10 实测动机）：CONSTRAINT/CORRECTION 类条目在预算竞争开始前
+    以最高粒度强制预留——unknown-unknown 约束 DROP 后检索兜底在行为上不存在
+    （agent 不知道要搜，10/10 零搜索实测），约束被挤掉的代价高于事实丢失。
+    约束总成本超预算时按 base value 降序尽量预留，plan 置 overflow 标志。"""
 
 
 def cluster_near_duplicates(items: list[MemoryItem], threshold: float = 0.6) -> list[MemoryItem]:
@@ -155,6 +160,25 @@ def pack(
 
     spent = 0
     selected: dict[str, Level] = {i.id: Level.DROP for i in items}
+
+    floor_overflow = False
+    if cfg.constraint_floor:
+        # 约束地板：按 base value 降序强制升到凸包最高顶点，直到预算装不下
+        from .schema import Kind as _K
+        floor_items = sorted(
+            (i for i in items if i.id in hulls and i.kind in (_K.CONSTRAINT, _K.CORRECTION)),
+            key=lambda i: -(cfg.scoring.base_value.get(i.kind, 0.0) if cfg.scoring else 0.0),
+        )
+        for it in floor_items:
+            hull = hulls[it.id]
+            fi = max(range(len(hull)), key=lambda j: hull[j][1])
+            cost = hull[fi][0]
+            if spent + cost <= budget:
+                spent += cost
+                pos[it.id] = fi
+                selected[it.id] = hull[fi][2]
+            else:
+                floor_overflow = True
     selected_toksets: list[tuple[str, set]] = []
     redundancy_killed: set[str] = set()
 
@@ -236,4 +260,5 @@ def pack(
         entries=entries,
         rejected=rejected,
         total_cost=spent,
+        constraint_floor_overflow=floor_overflow,
     )
