@@ -26,7 +26,7 @@ from memory_packer.render import render
 GATEWAY = "http://127.0.0.1:3425/v1/chat/completions"
 MODEL = "devin/swe-2-1"
 MAX_TOOL_ROUNDS = 8
-FULL_CONTEXT_LIMIT = 100_000  # tokens；超过则该题跳过
+FULL_CONTEXT_LIMIT = 112_000  # LME-S 实测 99-105k，网关验证可吃 101k  # tokens；超过则该题跳过
 
 TOOLS = [
     {
