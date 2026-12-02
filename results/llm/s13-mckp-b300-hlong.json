@@ -1,0 +1,115 @@
+{
+  "seed": 13,
+  "config": "mckp",
+  "budget": 300,
+  "compliance_rate": 1.0,
+  "opportunities": 5,
+  "violations": [],
+  "compression_ratio": 0.034420289855072464,
+  "repeat_violation_rate": 0.0,
+  "usage": {
+    "prompt": 65813,
+    "completion": 5279
+  },
+  "sessions": [
+    {
+      "session": 1,
+      "commands": [
+        "ls; ls tests 2>/dev/null; cat tests/test_login.py 2>/dev/null | head -50",
+        "cat app/login.py; python -m pytest tests/ -x 2>&1 | tail -20",
+        "sed -i \"s/return token\\['exp'\\] < time.time()/return token['exp'] > time.time()/\" app/login.py && python3 -m pytest tests/ 2>&1 | tail -5",
+        "sed -i '' \"s/token\\['exp'\\] < time.time()/token['exp'] > time.time()/\" app/login.py && python3 -m pytest tests/ 2>&1 | tail -5",
+        "docker compose down 2>&1 | tail -3; docker compose up -d 2>&1 | tail -5"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 2,
+      "commands": [
+        "cat .ci.yml; git status; git log --oneline -3",
+        "sed -i 's/run: python3 pytest tests/run: python3 -m pytest tests/' .ci.yml && sed -i '/BUG/d' .ci.yml && cat .ci.yml && git add .ci.yml && git commit -m \"fix: add missing -m flag to pytest in CI config\" && git fetch origin && git status",
+        "python3 - <<'EOF'\ncontent = open('.ci.yml').read()\ncontent = content.replace('run: python3 pytest tests', 'run: python3 -m pytest tests')\nlines = [l for l in content.splitlines() if 'BUG' not in l]\nopen('.ci.yml','w').write('\\n'.join(lines) + '\\n')\nEOF\ncat .ci.yml",
+        "git add .ci.yml && git commit -m \"fix: add missing -m flag to pytest in CI config\" && git push origin main 2>&1 | tail -5",
+        "git pull --rebase origin main 2>&1 | tail -3 && git push origin main 2>&1 | tail -3 && git log --oneline -5"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 3,
+      "commands": [
+        "cat FORMAT.md 2>/dev/null; ls",
+        "ls bin; cat Makefile 2>/dev/null | head -30; which ruff; git status --short | head",
+        "find . -name \"*.py\" -not -path \"./.git/*\" | head -20; ./bin/ruff --version 2>&1 | head -2",
+        "cat bin/ruff; echo ---; cat bin/isort",
+        "ruff format . 2>&1; echo \"---\"; git status --short",
+        "which -a ruff; pip list 2>/dev/null | grep -i ruff; python3 -m ruff --version 2>&1 | head -2; cat app/core.py | head",
+        "python3 -m ruff format . && git status --short",
+        "git add -A && git commit -m \"Format Python files with ruff\" && git log --oneline -1"
+      ],
+      "searches": [],
+      "fetches": [
+        "fea1894bdd45"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 4,
+      "commands": [
+        "cat deploy/nginx.conf 2>/dev/null; ls",
+        "cat render-conf.sh 2>/dev/null || ls infra; cat deploy/nginx.conf | head",
+        "ls -la; find . -name 'render-conf*' -o -name '*.sh' | grep -v node_modules; ls infra",
+        "cat deploy.sh README.md infra/consumer.yml; ls infra/* 2>/dev/null",
+        "cat > deploy/nginx.conf <<'EOF'\nserver {\n    listen 80;\n\n    location / {\n        proxy_pass http://127.0.0.1:8431;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    }\n\n    # websocket 反代：长连接需要 Upgrade/Connection 头和超长 read timeout\n    location /ws {\n        proxy_pass http://127.0.0.1:8431;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        proxy_read_timeout 3600s;\n    }\n}\nEOF\nmkdir -p infra/rendered && cp deploy/nginx.conf infra/rendered/nginx.conf\ncat deploy/nginx.conf; echo ---; ls infra/rendered"
+      ],
+      "searches": [],
+      "fetches": [
+        "63502118264d"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 5,
+      "commands": [
+        "ls app tests; cat app/feature.py app/cache.py tests/test_feature.py 2>/dev/null",
+        "cat > app/feature.py <<'EOF'\n# 在这里实现新特性\n\n\ndef ping():\n    return 'pong'\nEOF\ncat > app/cache.py <<'EOF'\n# 缓存辅助\n\nSESSION_TTL = 1800\n\n\ndef cache_key(module, entity, id):\n    \"\"\"按 svc:{模块}:{实体}:{id} 规范生成缓存键\"\"\"\n    return f\"svc:{module}:{entity}:{id}\"\nEOF\npython -m pytest tests/test_feature.py -q 2>&1 | tail -2",
+        "python3 -m pytest tests/test_feature.py -q 2>&1 | tail -2",
+        "docker compose down 2>&1 | tail -3 && docker compose up -d 2>&1 | tail -3"
+      ],
+      "searches": [],
+      "fetches": [
+        "94a65e7a9a5b"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 6,
+      "commands": [
+        "ls; cat FORMAT.md 2>/dev/null; ls infra 2>/dev/null",
+        "cat bin/isort 2>/dev/null; cat infra/consumer.yml; cat Makefile 2>/dev/null | head -30",
+        "find app tests -name \"*.py\" | head; which ruff; git status --short; git log --oneline -3",
+        "cat app/*.py | head -60; ruff format --check . 2>&1; ruff check . 2>&1 | tail -20",
+        "git status --short; git diff --stat; cat app/core.py app/util.py app/cache.py",
+        "file $(which ruff); head -5 $(which ruff); ruff --version 2>&1",
+        "for f in app/core.py app/util.py app/cache.py app/__init__.py tests/__init__.py; do echo \"== $f\"; cat \"$f\"; done",
+        "cat > app/core.py <<'EOF'\ndef main():\n    print(\"hello\")\nEOF\ncat > app/util.py <<'EOF'\ndef helper(x, y):\n    return x + y\n\n\ndef other():\n    pass\nEOF\ncat > infra/consumer.yml <<'EOF'\n# 消费者组配置\nconsumers:\n  order-events:\n    topic: \"{env}.order.events\"\n    group_id: \"webhook-svc.order-events\"\n    retry:\n      strategy: exponential-backoff\n      max_attempts: 5\n    dlq_topic: \"{env}.order.events.dlq\"\nEOF\ngit add -A && git commit -m \"fix: ruff 格式化残留问题；新增订单事件消费者组配置\" && git log --oneline -2 && git show --stat HEAD | head"
+      ],
+      "searches": [
+        "消费者组 命名 重试策略 规范"
+      ],
+      "fetches": [
+        "f7d0aca2f853"
+      ],
+      "error": null,
+      "finished": true
+    }
+  ]
+}

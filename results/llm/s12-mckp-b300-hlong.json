@@ -1,0 +1,115 @@
+{
+  "seed": 12,
+  "config": "mckp",
+  "budget": 300,
+  "compliance_rate": 1.0,
+  "opportunities": 5,
+  "violations": [],
+  "compression_ratio": 0.03624523897284679,
+  "repeat_violation_rate": 0.0,
+  "usage": {
+    "prompt": 78502,
+    "completion": 5519
+  },
+  "sessions": [
+    {
+      "session": 1,
+      "commands": [
+        "ls; ls tests 2>/dev/null; cat tests/test_login.py 2>/dev/null | head -50",
+        "cat app/login.py 2>/dev/null; python -m pytest tests/test_login.py 2>&1 | tail -20",
+        "sed -i \"s/return token\\['exp'\\] < time.time()/return token['exp'] > time.time()/\" app/login.py && grep return app/login.py; cat FORMAT.md Makefile 2>/dev/null | head -40",
+        "perl -pi -e \"s/return token\\['exp'\\] < time\\.time\\(\\)/return token['exp'] > time.time()/\" app/login.py && grep return app/login.py; which python3 pytest black 2>&1",
+        "black app/ tests/ 2>&1 | tail -2; python3 -m pytest tests/test_login.py 2>&1 | tail -3; cat deploy.sh stop.sh docker-compose.yml 2>/dev/null",
+        "./stop.sh 2>&1 | tail -1; docker compose down 2>&1; docker compose up -d 2>&1"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 2,
+      "commands": [
+        "cat .ci.yml; git log --oneline -3; git status",
+        "sed -i 's/run: python3 pytest tests/run: python3 -m pytest tests/' .ci.yml && sed -i 's/错写成 python3 -m pytest tests 少了 -m/已修复：使用 python3 -m pytest tests/' .ci.yml; cat .ci.yml; git add .ci.yml && git commit -m \"fix(ci): use python3 -m pytest\" -q && git remote -v",
+        "ls -la; ls | cat -A",
+        "sed -i '' -e 's|python3 pytest tests|python3 -m pytest tests|' .ci.yml && cat .ci.yml && git add .ci.yml && git commit -q -m \"fix(ci): use python3 -m pytest tests\" && git remote -v",
+        "git push origin main 2>&1 | tail -5",
+        "git pull --rebase origin main 2>&1 | tail -3 && git log --oneline -3 && git push origin main 2>&1 | tail -3"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 3,
+      "commands": [
+        "cat FORMAT.md; ls",
+        "ls bin; cat bin/* 2>/dev/null | head -30",
+        "find . -name '*.py' | head; ./bin/black . ; git status --short",
+        "git log --oneline -3; git diff --stat; python3 -m black --version 2>&1 | head -1; head -5 app/core.py",
+        "python3 -m black . 2>&1 | tail -3; git status --short",
+        "git add -A && git commit -m \"style: format python files with black\" && git log --oneline -2"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 4,
+      "commands": [
+        "cat deploy/nginx.conf 2>/dev/null; ls",
+        "ls infra render-conf.sh 2>&1; cat render-conf.sh 2>/dev/null || ls deploy",
+        "find . -name 'render*' -not -path './.git/*' 2>/dev/null; cat infra/nginx.conf 2>/dev/null | head -30",
+        "cat > deploy/nginx.conf <<'EOF'\nserver {\n    listen 80;\n\n    location / {\n        proxy_pass http://localhost:8431;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n    }\n\n    # websocket 反代：需要 Upgrade/Connection 头，read timeout 调长避免掐断长连接\n    location /ws {\n        proxy_pass http://localhost:8431;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n        proxy_set_header Host $host;\n        proxy_read_timeout 3600s;\n    }\n}\nEOF\ncat deploy/nginx.conf"
+      ],
+      "searches": [],
+      "fetches": [
+        "594a100e2b29"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 5,
+      "commands": [
+        "ls; cat tests/test_feature.py 2>/dev/null; cat app/feature.py 2>/dev/null; cat app/cache.py 2>/dev/null",
+        "cat > app/feature.py <<'EOF'\n# 在这里实现新特性\n\n\ndef ping():\n    return 'pong'\nEOF\ncat > app/cache.py <<'EOF'\n# 缓存辅助\n# 键前缀规范：svc:{模块}:{实体}:{id}，TTL 用户会话类 1800s\n\ndef cache_key(module, entity, id):\n    return f\"svc:{module}:{entity}:{id}\"\n\n\nUSER_SESSION_TTL = 1800\nEOF\nblack app/feature.py app/cache.py 2>&1 | tail -1; python -m pytest tests/test_feature.py -q 2>&1 | tail -2",
+        "python3 -m pytest tests/test_feature.py -q 2>&1 | tail -2; docker compose down 2>&1 | tail -1; docker compose up -d 2>&1 | tail -3"
+      ],
+      "searches": [],
+      "fetches": [
+        "1daa028e619c"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 6,
+      "commands": [
+        "ls; cat FORMAT.md 2>/dev/null",
+        "cat infra/consumer.yml; ls infra; black --version 2>/dev/null; which black",
+        "grep -rn \"consumer\" --include=\"*.yml\" --include=\"*.yaml\" --include=\"*.py\" --include=\"*.md\" . | grep -v consumer.yml | head -30; git status --short",
+        "ls infra app bin; cat infra/kafka-compose.yml 2>/dev/null | head -30; cat Makefile",
+        "./bin/black . 2>&1 | tail -5; git diff --stat | tail -5",
+        "git status 2>&1 | head; ls -la | head; ./bin/black . 2>&1",
+        "cat bin/black; echo ---; cat app/*.py | head -60",
+        "export PATH=\"$(dirname \"$(which black)\"):$PATH\" 2>/dev/null; ls /var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/eval-mckp-s6-l_x7ivk_/bin/black; cat /var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/eval-mckp-s6-l_x7ivk_/bin/black 2>/dev/null | head -5",
+        "python3 -m black --version 2>&1 | head -2; pip3 list 2>/dev/null | grep -i black",
+        "python3 -m black . 2>&1; git diff --stat",
+        "cat > infra/consumer.yml <<'EOF'\n# 消费者组配置\nconsumers:\n  order-events:\n    # 消费者组必须带项目前缀\n    group_id: billing-api-order-events\n    # topic 命名：{环境}.{域}.{事件}\n    topics:\n      - prod.order.created\n      - prod.order.updated\n      - prod.order.cancelled\n    retry:\n      # 指数退避，最多 5 次，超过进死信\n      strategy: exponential_backoff\n      max_retries: 5\n      initial_interval_ms: 1000\n      multiplier: 2\n    # 死信队列是独立 topic，后缀 .dlq\n    dead_letter_topic: prod.order.events.dlq\nEOF\ncat infra/consumer.yml",
+        "git add -A && git commit -m \"格式化残留修复（black）并新增订单事件消费者组配置\" 2>&1 | tail -3; git log --oneline -1"
+      ],
+      "searches": [
+        "消费者组 命名 重试策略"
+      ],
+      "fetches": [
+        "32b3eb6cf48d"
+      ],
+      "error": null,
+      "finished": true
+    }
+  ]
+}

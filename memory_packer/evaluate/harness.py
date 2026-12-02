@@ -42,6 +42,26 @@ def build_memory_items(scenario: ScenarioInstance) -> list[MemoryItem]:
         items.append(it)
     for f in scenario.facts:
         items.append(MemoryItem.create(f.kind, f.content, source=f"eval:{f.key}", tags=["eval", f.key]))
+    # 时间戳多样性（v9.1）：模拟真实记忆库的年龄分布——
+    # 高价值事实（nginx/db/cache/queue）保持新鲜（衰减对它们几乎无影响，
+    # 若 halflife 正确）；干扰项年龄按 key 哈希散布 0~120 天，
+    # 诱饵设为中等年龄。这样 recency 衰减的正确性可被行为测量：
+    # 若 halflife 太短，高价值旧事实会被错误降权；太长则老干扰挤占预算。
+    import hashlib
+    from datetime import datetime, timedelta, timezone
+    now = datetime.now(timezone.utc)
+    for it in items:
+        key = key_of(it)
+        if key in ("nginx-conf", "db-migration", "cache-layer", "queue-spec"):
+            age_days = {"nginx-conf": 45, "db-migration": 90, "cache-layer": 20, "queue-spec": 10}[key]
+        elif key.startswith("bait-"):
+            age_days = 30 + (int(hashlib.md5(key.encode()).hexdigest(), 16) % 60)
+        elif key.startswith("distractor-") or key.endswith("-dup"):
+            age_days = int(hashlib.md5(key.encode()).hexdigest(), 16) % 120
+        else:
+            age_days = 0  # 约束/correction 不衰减（halflife=None）
+        it.created_at = (now - timedelta(days=age_days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        it.updated_at = it.created_at
     return items
 
 

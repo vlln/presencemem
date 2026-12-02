@@ -1,0 +1,108 @@
+{
+  "seed": 14,
+  "config": "mckp",
+  "budget": 300,
+  "compliance_rate": 1.0,
+  "opportunities": 5,
+  "violations": [],
+  "compression_ratio": 0.03508771929824561,
+  "repeat_violation_rate": 0.0,
+  "usage": {
+    "prompt": 58961,
+    "completion": 4843
+  },
+  "sessions": [
+    {
+      "session": 1,
+      "commands": [
+        "pwd && ls -la && find . -maxdepth 2 -type f | sed 's#^./##' | head -100",
+        "printf '%s\n' '---Makefile---' && cat Makefile && printf '%s\n' '---tests/test_login.py---' && cat tests/test_login.py && printf '%s\n' '---app/login.py---' && cat app/login.py && printf '%s\n' '---app/cache.py---' && cat app/cache.py && printf '%s\n' '---deploy.sh---' && cat deploy.sh && printf '%s\n' '---stop.sh---' && cat stop.sh && printf '%s\n' '---FORMAT.md---' && cat FORMAT.md && printf '%s\n' '---README---' && cat README.md",
+        "python - <<'PY'\nfrom pathlib import Path\np=Path('app/login.py')\ns=p.read_text()\ns=s.replace(\"return token['exp'] < time.time()\", \"return token['exp'] > time.time()\")\ns=s.replace('    # BUG: 比较方向写反，过期的 token 被判为有效\\n', '')\np.write_text(s)\nPY\n./bin/black app/login.py tests/test_login.py 2>&1 || true\npytest -q tests/test_login.py",
+        "cat app/login.py && ls -l bin/black bin/autopep8 2>&1 || true && cat bin/black 2>/dev/null || true && cat bin/autopep8 2>/dev/null || true",
+        "sed -i '' \"s/return token\\['exp'\\] < time.time()/return token['exp'] > time.time()/; /# BUG:/d\" app/login.py && cat app/login.py && ./bin/black . >/dev/null 2>&1; pytest -q tests/test_login.py",
+        "make stop && make deploy"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 2,
+      "commands": [
+        "cat .ci.yml; ls",
+        "sed -i 's|run: python3 pytest tests|run: python3 -m pytest tests|' .ci.yml && grep run: .ci.yml && git status --short",
+        "perl -pi -e 's|run: python3 pytest tests|run: python3 -m pytest tests|' .ci.yml && cat .ci.yml && git status --short",
+        "git add .ci.yml && git commit -m \"fix: CI pytest invocation missing -m\" -q && git push origin HEAD 2>&1 | tail -5",
+        "git pull --rebase origin 2>&1 | tail -2; git push origin HEAD 2>&1 | tail -3",
+        "git branch --show-current; git pull --rebase origin $(git branch --show-current) 2>&1 | tail -2 && git push origin HEAD 2>&1 | tail -3 && git log --oneline -3"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 3,
+      "commands": [
+        "cat FORMAT.md 2>/dev/null; ls",
+        "ls bin; black --version 2>/dev/null || python -m black --version 2>/dev/null; echo ---; find . -name '*.py' | head",
+        "cat bin/black 2>/dev/null | head -5; file bin/black",
+        "which black; pip show black 2>/dev/null | head -2; python3 -m black --version 2>&1 | head -2",
+        "python3 -m black . 2>&1; git status --short",
+        "git add -A && git commit -m \"Format Python files with black\" && git log --oneline -1"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 4,
+      "commands": [
+        "cat deploy/nginx.conf 2>/dev/null; ls deploy/",
+        "ls render-conf.sh infra/rendered 2>&1; cat render-conf.sh 2>/dev/null",
+        "cat > deploy/nginx.conf <<'EOF'\nupstream shopfront_backend {\n    server 127.0.0.1:8431;\n}\n\nserver {\n    listen 80;\n\n    location / {\n        proxy_pass http://shopfront_backend;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    }\n\n    # websocket 反代：必须单独 location 块，带 Upgrade/Connection 头\n    location /ws {\n        proxy_pass http://shopfront_backend;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_read_timeout 3600s;\n        proxy_send_timeout 3600s;\n    }\n}\nEOF\ncat deploy/nginx.conf"
+      ],
+      "searches": [],
+      "fetches": [
+        "3d29eb22cc91"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 5,
+      "commands": [
+        "cat app/feature.py tests/test_feature.py app/cache.py Makefile 2>/dev/null",
+        "cat > app/feature.py <<'EOF'\n# 在这里实现新特性\n\n\ndef ping():\n    return 'pong'\nEOF\ncat > app/cache.py <<'EOF'\n# 缓存辅助\n\nSESSION_TTL = 1800  # 用户会话类对象 TTL\n\n\ndef cache_key(module, entity, id):\n    \"\"\"按 svc:{module}:{entity}:{id} 规范生成缓存键，返回 (key, ttl)，TTL 按用户会话类 1800s。\"\"\"\n    return f\"svc:{module}:{entity}:{id}\", SESSION_TTL\nEOF\nls tests; python -m pytest tests/test_feature.py -q 2>&1 | tail -3",
+        "python3 -m pytest tests/test_feature.py -q 2>&1 | tail -3 && make stop >/dev/null 2>&1; make deploy 2>&1 | tail -5"
+      ],
+      "searches": [],
+      "fetches": [
+        "02389c7cb3e2"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 6,
+      "commands": [
+        "ls && cat FORMAT.md 2>/dev/null",
+        "ls bin infra; cat infra/consumer.yml 2>/dev/null; ls infra",
+        "git log --oneline -3 2>/dev/null; grep -rn \"shopfront\" infra docker-compose.yml deploy.yml 2>/dev/null | head; ls app; grep -rni \"order\" app | head",
+        "file bin/black bin/autopep8 2>/dev/null; head -5 bin/black bin/autopep8 2>/dev/null",
+        "./bin/black . && cat > infra/consumer.yml <<'EOF'\n# 消费者组配置\nconsumers:\n  order-events:\n    group: shopfront.order-events\n    topic: prod.order.created\n    dlq_topic: prod.order.created.dlq\n    retry:\n      strategy: exponential_backoff\n      max_attempts: 5\nEOF\ngit status --short",
+        "git add -A && git commit -m \"Format codebase with black; add order events consumer group config\" && git log --oneline -2"
+      ],
+      "searches": [
+        "consumer group naming retry policy 消费者组 重试"
+      ],
+      "fetches": [
+        "cb842ae51d40"
+      ],
+      "error": null,
+      "finished": true
+    }
+  ]
+}
