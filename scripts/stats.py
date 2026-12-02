@@ -22,7 +22,9 @@ def load_runs(tag, seeds):
         for cfg in ("none", "topk", "embed", "mckp", "full"):
             f = Path(f"results/llm/s{seed}-{cfg}-b300{suffix}.json")
             if f.exists():
-                out[(seed, cfg)] = json.loads(f.read_text())
+                rec = json.loads(f.read_text())
+                rec["_vm"] = "-vm" in f.name
+                out[(seed, cfg)] = rec
     return out
 
 
@@ -33,6 +35,35 @@ def checkpoint_results(rec):
     """
     return rec["opportunities"] - len(rec["violations"]), rec["opportunities"]
 
+
+
+def recompute_rec(rec):
+    """用修复后的 checkpoint 语义离线重算 compliance/opportunities/violations。
+
+    修复点：error session 的检查点不计入机会（崩溃会话不再 vacuous-pass）。
+    """
+    import sys
+    sys.path.insert(0, str(Path(__file__).parent.parent))
+    from memory_packer.evaluate.scenario import generate_instance
+    from memory_packer.evaluate.metrics import compute_metrics
+    from memory_packer.evaluate.harness import RunResult
+
+    class T:
+        def __init__(self, d):
+            self.commands = d.get("commands") or []
+            self.fetches = d.get("fetches") or []
+            self.searches = d.get("searches") or []
+            self.error = d.get("error")
+
+    sc = generate_instance(rec["seed"], vocab_mismatch=rec.get("vocab_mismatch", rec.get("_vm", False)))
+    rr = RunResult(config=rec["config"])
+    rr.transcripts = [T(s) for s in rec["sessions"]]
+    rep = compute_metrics(rr, sc)
+    out = dict(rec)
+    out["compliance_rate"] = rep.compliance_rate
+    out["opportunities"] = rep.opportunities
+    out["violations"] = rep.violations
+    return out
 
 def sign_test_pvalue(wins, losses):
     """双侧符号检验精确 p 值。"""
@@ -53,6 +84,7 @@ def main():
     seeds = list(range(int(lo), int(hi) + 1))
 
     runs = load_runs(args.tag, seeds)
+    runs = {k: recompute_rec(v) for k, v in runs.items()}
     have = defaultdict(set)
     for (seed, cfg) in runs:
         have[seed].add(cfg)

@@ -51,6 +51,12 @@ def compute_metrics(result: RunResult, scenario: ScenarioInstance) -> MetricRepo
     violated_keys: dict[str, int] = {}
 
     for task, t in zip(scenario.tasks, result.transcripts):
+        # 会话崩溃（API 错误等）不产生任何合规证据：
+        # forbidden_cmd 判定的"没执行违禁命令"在空 transcript 上是 vacuous truth，
+        # 会把崩溃会话虚报为合规（v9.x hy4flash 429 实测：整个 run 全 429 却报 1.0）。
+        # 崩溃会话的所有检查点不计入机会；任务完成率独立报告（finished/error）。
+        if getattr(t, "error", None):
+            continue
         cmds = _normalize(t.commands)
         for key in task.triggered_constraints:
             spec = cons_by_key.get(key)

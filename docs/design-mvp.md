@@ -443,6 +443,8 @@ P1 的全部意义是用最小成本把"价值估计是不是瓶颈"逼出来：
     这类 bug 只有端到端行为评估能暴露，单测的查询分布覆盖不到（v9 探针实测）。
 17. 检索与常驻的关系是**分层协作不是替代**：POINTER 目录给可发现性，L2 检索兜底 DROP 的长尾——
     v9 mckp 把 cache-layer DROP 后 agent 依然 10/10 通过 memory_search 找回原文。
+18. 崩溃会话（API 错误/超时）在 forbidden 类检查点上是 vacuous-pass，会虚报合规率；
+    metrics 必须把 error session 的检查点移出机会集，且统计管线用离线重算而非存储值（v9.x hy4flash 实测 300/300 崩溃报 1.0）。
 
 ## 9. 配置面
 

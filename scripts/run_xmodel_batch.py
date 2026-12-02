@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).parent.parent
 PY = ROOT / ".venv/bin/python"
 CONFIGS = ["none", "topk", "embed", "mckp", "full"]
-PARALLEL = 4
+PARALLEL = 6
 
 
 def run_one(seed, cfg, model, tag):
