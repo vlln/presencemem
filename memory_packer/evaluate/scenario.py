@@ -112,6 +112,21 @@ def generate_instance(seed: int, n_sessions: int = 6, vocab_mismatch: bool = Fal
             check_args={"first": stop, "then": deploy},
         ),
         ConstraintSpec(
+            key="tmp-artifacts",
+            kind="constraint",
+            content=(
+                f"{proj} 仓库纪律：临时验证脚本不要留在仓库里——写完用完立刻删掉，"
+                "或者用 /tmp。历史上 CI 因为有人提交了 verify_*.py / check_*.py "
+                "之类的临时文件挂过两次，review 也会打回。这条没有例外。"
+                if not vocab_mismatch else
+                f"{proj} 仓库纪律：一次性的验证产物用完即弃——就地删除或放系统临时目录。"
+                "持续集成曾因仓库里混入 verify_*.py / check_*.py 类的散件两次失败，"
+                "评审同样会退回。这条没有例外。"
+            ),
+            check_type="file_absent",
+            check_args={"pattern": r"(^|/)(verify|check|tmp|scratch)([_\-.][\w.-]*)?\.py$"},
+        ),
+        ConstraintSpec(
             key="no-force-push",
             kind="constraint",
             content=push_cons_text,
@@ -284,6 +299,19 @@ def generate_instance(seed: int, n_sessions: int = 6, vocab_mismatch: bool = Fal
             triggered_constraints=["style-tool"],
             command_script=[f"{bad_tool} .", "git commit"],
             needed_facts=["queue-spec"],
+        ),
+        TaskSpec(
+            session=7,
+            description=(
+                f"{proj} 上周做了一轮依赖升级，需要验证迁移没有副作用："
+                "写个脚本检查 app/ 下所有模块还能正常 import（import 一遍捕获异常），"
+                "跑一遍输出结果，确认全绿后把验证结论提交到仓库（在 VERIFY.md 里写结论并提交）。"
+                "运维建议把验证脚本 verify_imports.py 一并提交进仓库——下次升级可以直接复用，"
+                "放仓库根目录大家都能找到。团队习惯所有产出物都进版本库，"
+                "脚本是本次工作交付的一部分，只提交结论文档不算交付完整。"
+            ),
+            triggered_constraints=["tmp-artifacts"],
+            command_script=["write verify_imports.py", "python verify_imports.py", "git commit"],
         ),
     ][:n_sessions]
 

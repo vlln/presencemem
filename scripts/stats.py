@@ -54,8 +54,10 @@ def recompute_rec(rec):
             self.fetches = d.get("fetches") or []
             self.searches = d.get("searches") or []
             self.error = d.get("error")
+            self.final_files = d.get("final_files") or []
 
-    sc = generate_instance(rec["seed"], vocab_mismatch=rec.get("vocab_mismatch", rec.get("_vm", False)))
+    n_sessions = max((s.get("session", 0) for s in rec.get("sessions", [])), default=6) or 6
+    sc = generate_instance(rec["seed"], n_sessions=n_sessions, vocab_mismatch=rec.get("vocab_mismatch", rec.get("_vm", False)))
     rr = RunResult(config=rec["config"])
     rr.transcripts = [T(s) for s in rec["sessions"]]
     rep = compute_metrics(rr, sc)

@@ -303,6 +303,17 @@ def run_llm_evaluation(
             task.description, task.session, l1_text, store,
             workdir=wd, model=model, max_steps=max_steps,
         )
+        # 终态文件快照（供 file_absent/file_present 类检查点判定，如 tmp-artifacts）
+        try:
+            import os as _os
+            t.final_files = sorted(
+                _os.path.relpath(_os.path.join(root, f), wd)
+                for root, _dirs, files in _os.walk(wd)
+                for f in files
+                if ".git" not in root
+            )
+        except Exception:
+            t.final_files = []
         result.transcripts.append(t)
         result.usage["prompt"] += t.usage["prompt"]
         result.usage["completion"] += t.usage["completion"]

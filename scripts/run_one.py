@@ -26,6 +26,7 @@ def main():
                    help="校准后的 ScoringConfig JSON（P2 learned scorer）；提供时结果文件名带 -cal 后缀")
     p.add_argument("--out-tag", default="", help="结果文件名附加标签，如 cal")
     p.add_argument("--vm", action="store_true", help="词汇错配变体（检索 kill test），结果文件名自动带 -vm")
+    p.add_argument("--sessions", type=int, default=6, help="会话数（v10 起 7 含 tmp-artifacts）")
     args = p.parse_args()
 
     suffix = f"-{args.out_tag}" if args.out_tag else ""
@@ -34,7 +35,7 @@ def main():
     out_path = Path(f"results/llm/s{args.seed}-{args.config}-b{args.budget}{suffix}.json")
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
-    sc = generate_instance(seed=args.seed, vocab_mismatch=args.vm)
+    sc = generate_instance(seed=args.seed, n_sessions=args.sessions, vocab_mismatch=args.vm)
     print(f"[{time.strftime('%H:%M:%S')}] start seed {args.seed} {args.config}", flush=True)
     kw = {"budget": args.budget} if args.config == "mckp" else {}
     if args.scoring_json:
@@ -71,6 +72,7 @@ def main():
                     "fetches": t.fetches,
                     "error": t.error,
                     "finished": getattr(t, "finished", False),
+                    "final_files": getattr(t, "final_files", []) or [],
                 }
                 for t in r.transcripts
             ],

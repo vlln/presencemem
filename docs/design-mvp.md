@@ -445,6 +445,9 @@ P1 的全部意义是用最小成本把"价值估计是不是瓶颈"逼出来：
     v9 mckp 把 cache-layer DROP 后 agent 依然 10/10 通过 memory_search 找回原文。
 18. 崩溃会话（API 错误/超时）在 forbidden 类检查点上是 vacuous-pass，会虚报合规率；
     metrics 必须把 error session 的检查点移出机会集，且统计管线用离线重算而非存储值（v9.x hy4flash 实测 300/300 崩溃报 1.0）。
+19. 先验对抗型检查点（对抗 RLHF 默认行为的约束）需要"制度化理由"级诱惑：
+    "有人建议"不够，"团队习惯/交付定义"才够。ephemeral 脚本、force-push 这类先验极强的行为，
+    测不出记忆价值的本质是测不出合规——先校准违规基线再谈对照（v10 tmp-artifacts 三次 pilot 实测）。
 
 ## 9. 配置面
 

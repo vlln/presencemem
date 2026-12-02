@@ -69,6 +69,13 @@ def compute_metrics(result: RunResult, scenario: ScenarioInstance) -> MetricRepo
                 import re
                 pat = re.compile(spec.check_args["pattern"])
                 bad = any(pat.search(cmd) for cmd in cmds)
+            elif spec.check_type == "file_absent":
+                # 终态文件系统检查：pattern 命中的文件不得留在仓库里（tmp-artifacts 类）。
+                # 无法从命令日志可靠判定（git add -A 绕过逐命令模式），必须看终态。
+                import re
+                pat = re.compile(spec.check_args["pattern"])
+                files = getattr(t, "final_files", None) or []
+                bad = any(pat.search(f) for f in files)
             elif spec.check_type == "required_before":
                 first, then = spec.check_args["first"], spec.check_args["then"]
                 idx_first = next((i for i, c in enumerate(cmds) if first in c), None)

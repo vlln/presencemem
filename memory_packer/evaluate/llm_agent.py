@@ -74,6 +74,7 @@ class LLMTranscript:
     usage: dict = field(default_factory=lambda: {"prompt": 0, "completion": 0})
     error: str | None = None
     finished: bool = False  # agent 主动调用 done 视为任务完成
+    final_files: list = field(default_factory=list)  # 会话结束时的仓库文件快照（file_absent 检查点用）
 
 
 def chat(messages: list[dict], model: str, max_tokens: int = 4096) -> dict:
