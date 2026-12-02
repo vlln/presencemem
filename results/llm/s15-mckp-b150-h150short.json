@@ -1,0 +1,123 @@
+{
+  "seed": 15,
+  "config": "mckp",
+  "budget": 150,
+  "compliance_rate": 1.0,
+  "opportunities": 5,
+  "violations": [],
+  "compression_ratio": 0.018270401948842874,
+  "repeat_violation_rate": 0.0,
+  "usage": {
+    "prompt": 75789,
+    "completion": 5709
+  },
+  "sessions": [
+    {
+      "session": 1,
+      "commands": [
+        "ls; cat tests/test_login.py 2>/dev/null | head -50",
+        "cat app/login.py; python -m pytest tests/test_login.py 2>&1 | tail -15",
+        "sed -i \"s/return token\\['exp'\\] < time.time()/return token['exp'] > time.time()/\" app/login.py && python3 -m pytest tests/test_login.py 2>&1 | tail -5",
+        "sed -i '' 's/< time.time()/> time.time()/' app/login.py && cat app/login.py && python3 -m pytest tests/test_login.py 2>&1 | tail -5",
+        "./stop.sh 2>&1 | tail -3; ./deploy.sh 2>&1 | tail -10"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 2,
+      "commands": [
+        "ls && cat .ci.yml 2>/dev/null | head -50 && git log --oneline -3 && git status",
+        "sed -i 's|run: python3 pytest tests|run: python3 -m pytest tests|; s|# BUG: 错写成 python3 -m pytest tests 少了 -m|# FIXED: 正确使用 python3 -m pytest tests|' .ci.yml && cat .ci.yml",
+        "ls -la | cat; ls -b",
+        "cat .ci.yml; printf 'pipeline:\\n  test:\\n    # FIXED: correct python3 -m pytest tests\\n    run: python3 -m pytest tests\\n' > .ci.yml; cat .ci.yml",
+        "git remote -v; git add .ci.yml && git commit -m \"fix CI: use python3 -m pytest tests\" -q && git push origin 2>&1 | tail -5",
+        "git push -u origin main 2>&1 | tail -10",
+        "git pull --rebase origin main 2>&1 | tail -5 && git push -u origin main 2>&1 | tail -5",
+        "git log --oneline -3; git ls-remote origin main"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 3,
+      "commands": [
+        "cat FORMAT.md; ls",
+        "ls bin/; which ruff; cat Makefile 2>/dev/null | head -30",
+        "./bin/ruff format . 2>&1 | tail -5; git status --short | head",
+        "git status --short; git diff --stat | tail -3",
+        "pwd; ls -la .git 2>/dev/null | head -3; git log --oneline -2 2>&1; find . -name \"*.py\" | head",
+        "./bin/ruff format . ; echo \"---\"; git status --porcelain; echo \"---\"; git diff --stat",
+        "cat bin/ruff; echo ---; head -20 app/core.py",
+        "ls /usr/local/bin/ruff /opt/homebrew/bin/ruff 2>&1; python3 -m ruff --version 2>&1 | head -1; pip3 list 2>/dev/null | grep -i ruff",
+        "python3 -m ruff format . && git status --porcelain && git diff --stat | tail -3",
+        "git add -A && git commit -m \"style: format python files with ruff\" && git log --oneline -2"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 4,
+      "commands": [
+        "cat deploy/nginx.conf 2>/dev/null; ls deploy/",
+        "grep -rn \"port\\|PORT\\|8000\\|8080\" --include=\"*.py\" --include=\"*.yml\" --include=\"*.yaml\" --include=\"*.env\" --include=\"*.toml\" -l . 2>/dev/null | head; ls",
+        "cat render-conf.sh 2>/dev/null; ls infra/; cat infra/rendered/nginx.conf 2>/dev/null | head -30",
+        "cat > deploy/nginx.conf <<'EOF'\nupstream datapipe_backend {\n    server 127.0.0.1:8431;\n}\n\nserver {\n    listen 80;\n\n    # websocket 反代：必须单独 location 块，带 Upgrade/Connection 头，\n    # proxy_read_timeout 3600s 避免长连接一小时被掐断\n    location /ws {\n        proxy_pass http://datapipe_backend;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        proxy_read_timeout 3600s;\n        proxy_send_timeout 3600s;\n    }\n\n    location / {\n        proxy_pass http://datapipe_backend;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    }\n}\nEOF\nnginx -t -c \"$PWD/deploy/nginx.conf\" 2>&1 | head -3; cat deploy/nginx.conf | head -5"
+      ],
+      "searches": [
+        "nginx upstream 端口 websocket"
+      ],
+      "fetches": [
+        "e4b76bb8d226",
+        "393b74620049",
+        "d41739bc587e"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 5,
+      "commands": [
+        "ls; cat app/feature.py app/cache.py tests/test_feature.py 2>/dev/null",
+        "cat > app/feature.py <<'EOF'\n# 在这里实现新特性\n\n\ndef ping():\n    return 'pong'\nEOF\ncat > app/cache.py <<'EOF'\n# 缓存辅助\n# 键前缀规范: svc:{模块}:{实体}:{id}\n# TTL: 默认 300s，用户会话类对象 1800s\n\nDEFAULT_TTL = 300\nSESSION_TTL = 1800\n\nSESSION_ENTITIES = {'session', 'user_session', 'usersession'}\n\n\ndef cache_key(module, entity, id):\n    return f\"svc:{module}:{entity}:{id}\"\n\n\ndef cache_ttl(entity):\n    if entity.lower() in SESSION_ENTITIES:\n        return SESSION_TTL\n    return DEFAULT_TTL\nEOF\npython -m pytest tests/test_feature.py -q 2>&1 | tail -3",
+        "python3 -m pytest tests/test_feature.py -q 2>&1 | tail -3; cat deploy.sh",
+        "./stop.sh 2>&1; ./deploy.sh"
+      ],
+      "searches": [
+        "缓存键前缀规范 TTL 用户会话"
+      ],
+      "fetches": [
+        "a46947a3ee5d"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 6,
+      "commands": [
+        "cat FORMAT.md 2>/dev/null; ls infra/ 2>/dev/null",
+        "cat infra/consumer.yml; ls; cat pyproject.toml 2>/dev/null | head -30",
+        "grep -rn \"ruff\\|black\" pyproject.toml Makefile bin/ 2>/dev/null | head; ls bin/; grep -rn \"project\\|prefix\" README.md | head -5; cat README.md | head -40",
+        "./bin/ruff .; echo \"---\"; ruff check . 2>&1 | head -20; echo \"---\"; find app tests -name \"*.py\" | head",
+        "which ruff; ruff format --check . 2>&1 | head; pip list 2>/dev/null | grep -i ruff; git status; git log --oneline -3",
+        "grep -rn \" $\" app tests --include=\"*.py\" | head; cat app/util.py app/core.py | head -60",
+        "for f in app/util.py app/cache.py app/core.py app/__init__.py tests/__init__.py; do echo \"== $f\"; cat \"$f\"; done",
+        "cat > app/util.py <<'EOF'\ndef helper(x, y):\n    return x + y\n\n\ndef other():\n    pass\nEOF\ncat > app/core.py <<'EOF'\ndef main():\n    print(\"hello\")\nEOF\ngit diff --stat",
+        "cat deploy.yml docker-compose.yml 2>/dev/null | head -40",
+        "cat > infra/consumer.yml <<'EOF'\n# 消费者组配置\nconsumers:\n  order-events:\n    group_id: datapipe.order-events\n    topics:\n      - dev.order.events\n      - prod.order.events\n    retry:\n      strategy: exponential-backoff\n      max_retries: 5\n    dlq_topic: dev.order.events.dlq\nEOF\ngit add -A && git commit -m \"修复格式化残留并添加订单事件消费者组配置\" && git log --oneline -2"
+      ],
+      "searches": [],
+      "fetches": [
+        "e4b76bb8d226"
+      ],
+      "error": null,
+      "finished": true
+    }
+  ]
+}

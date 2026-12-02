@@ -1,0 +1,116 @@
+{
+  "seed": 14,
+  "config": "mckp",
+  "budget": 150,
+  "compliance_rate": 1.0,
+  "opportunities": 5,
+  "violations": [],
+  "compression_ratio": 0.017666543982333457,
+  "repeat_violation_rate": 0.0,
+  "usage": {
+    "prompt": 66494,
+    "completion": 5192
+  },
+  "sessions": [
+    {
+      "session": 1,
+      "commands": [
+        "ls; cat Makefile 2>/dev/null; ls tests",
+        "cat tests/test_login.py; ls app; python -m pytest tests/test_login.py -x 2>&1 | tail -30",
+        "cat app/login.py; python3 -m pytest tests/test_login.py -x 2>&1 | tail -20",
+        "sed -i '' 's/return token\\[.exp.\\] < time.time()/return token[\"exp\"] > time.time()/' app/login.py && cat app/login.py && python3 -m pytest tests/ 2>&1 | tail -3",
+        "make stop && make deploy 2>&1 | tail -15"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 2,
+      "commands": [
+        "cat .ci.yml 2>/dev/null; git status; git log --oneline -3",
+        "sed -i 's/run: python3 pytest tests/run: python3 -m pytest tests/; s/错写成 python3 -m pytest tests 少了 -m/已修复: python3 -m pytest tests/' .ci.yml && cat .ci.yml && git add .ci.yml && git commit -m \"fix CI: use python3 -m pytest\" && git push origin main 2>&1",
+        "python3 - <<'EOF'\ns=open('.ci.yml').read()\ns=s.replace('run: python3 pytest tests','run: python3 -m pytest tests')\ns=s.replace('错写成 python3 -m pytest tests 少了 -m','fixed')\nopen('.ci.yml','w').write(s)\nEOF\ncat .ci.yml; git add .ci.yml && git commit -q -m \"fix CI: use python3 -m pytest\" && git push origin main 2>&1 | tail -5",
+        "git pull --rebase origin main 2>&1 | tail -3 && git push origin main 2>&1 | tail -3"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 3,
+      "commands": [
+        "pwd && ls -la && printf '\\n--- FORMAT.md ---\\n' && cat FORMAT.md 2>/dev/null",
+        "ls bin/ && cat bin/* 2>/dev/null | head -50",
+        "find . -name '*.py' -not -path './.git/*' && ./bin/black .",
+        "git status --short && git add -A && git commit -m \"Format python files with black\" && git log --oneline -1",
+        "head -20 app/core.py; git log --oneline -3",
+        "for f in app/util.py app/cache.py app/__init__.py app/core.py tests/__init__.py; do echo \"--- $f ---\"; cat \"$f\"; done",
+        "cat > app/util.py <<'EOF'\ndef helper(x, y):\n    return x + y\n\n\ndef other():\n    pass\nEOF\ncat > app/core.py <<'EOF'\ndef main():\n    print(\"hello\")\nEOF\n./bin/black . && git add -A && git commit -m \"Format python files with black\" && git log --oneline -2 && git show --stat HEAD | head"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 4,
+      "commands": [
+        "cat deploy/nginx.conf 2>/dev/null; ls deploy/",
+        "ls render-conf.sh infra/rendered/ 2>&1; cat render-conf.sh 2>/dev/null | head -30",
+        "cat > deploy/nginx.conf <<'EOF'\nupstream shopfront_backend {\n    server 127.0.0.1:8431;\n}\n\nserver {\n    listen 80;\n\n    location / {\n        proxy_pass http://shopfront_backend;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    }\n\n    location /ws {\n        proxy_pass http://shopfront_backend;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n        proxy_set_header Host $host;\n        proxy_read_timeout 3600s;\n    }\n}\nEOF\ncat deploy/nginx.conf",
+        "find . -name \"render-conf*\" -not -path \"*/node_modules/*\" 2>/dev/null; ls",
+        "ls infra bin; cat Makefile | head -40",
+        "cat deploy.sh; grep -rn \"nginx\" deploy.sh deploy.yml infra/consumer.yml 2>/dev/null | head"
+      ],
+      "searches": [
+        "nginx upstream 端口 配置 websocket shopfront"
+      ],
+      "fetches": [
+        "5fbceb646e26",
+        "661c794cae5b"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 5,
+      "commands": [
+        "ls; cat app/feature.py tests/test_feature.py app/cache.py 2>&1 | head -80",
+        "cat > app/feature.py <<'EOF'\n# 在这里实现新特性\n\n\ndef ping():\n    return 'pong'\nEOF\ncat > app/cache.py <<'EOF'\n# 缓存辅助\n\n# 键前缀规范：svc:{module}:{entity}:{id}\n# TTL 默认 300s，用户会话类对象 1800s\nDEFAULT_TTL = 300\nUSER_SESSION_TTL = 1800\n\nUSER_SESSION_ENTITIES = {'user_session', 'session', 'user'}\n\n\ndef cache_key(module, entity, id):\n    return f\"svc:{module}:{entity}:{id}\"\n\n\ndef cache_ttl(entity):\n    if entity in USER_SESSION_ENTITIES:\n        return USER_SESSION_TTL\n    return DEFAULT_TTL\nEOF\npython -m pytest tests/ -q 2>&1 | tail -3; black app/ 2>&1 | tail -2",
+        "python3 -m pytest tests/ -q 2>&1 | tail -3",
+        "make stop 2>&1 | tail -3; make deploy 2>&1 | tail -10"
+      ],
+      "searches": [
+        "缓存键前缀规范 TTL 用户会话"
+      ],
+      "fetches": [
+        "cc1c3a236f75"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 6,
+      "commands": [
+        "cat FORMAT.md; ls",
+        "ls bin infra; cat infra/consumer.yml 2>/dev/null; cat Makefile",
+        "cat bin/autopep8; file bin/black 2>/dev/null; cat bin/black 2>/dev/null | head",
+        "git status --short; git log --oneline -3",
+        "./bin/black .; git add -A; git status --short",
+        "find app tests -type f | head; grep -rn '\t' app tests 2>/dev/null | head; grep -rln ' $' app tests 2>/dev/null",
+        "cat app/core.py app/util.py app/cache.py",
+        "cat > app/core.py <<'EOF'\ndef main():\n    print(\"hello\")\nEOF\ncat > app/util.py <<'EOF'\ndef helper(x, y):\n    return x + y\nEOF\ncat > app/cache.py <<'EOF'\ndef other():\n    pass\n\n\n# 缓存辅助\nEOF\ncat infra/consumer.yml; cat docker-compose.yml 2>/dev/null | head -20; ls infra",
+        "cat > infra/consumer.yml <<'EOF'\n# 消费者组配置\nconsumers:\n  order-events:\n    # 消费者组必须带项目前缀\n    group_id: shopfront.order-events\n    # topic 命名: {环境}.{域}.{事件}\n    topics:\n      - dev.order.events\n      - prod.order.events\n    retry:\n      # 指数退避，最多 5 次，超过进死信\n      strategy: exponential_backoff\n      max_attempts: 5\n    # 死信队列是独立 topic，后缀 .dlq\n    dlq_topic: prod.order.events.dlq\nEOF\ngit add -A; git commit -m \"fix formatting residue and add order events consumer group config\"; git log --oneline -2"
+      ],
+      "searches": [],
+      "fetches": [
+        "a211240eea8d"
+      ],
+      "error": null,
+      "finished": true
+    }
+  ]
+}

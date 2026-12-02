@@ -1,0 +1,111 @@
+{
+  "seed": 14,
+  "config": "mckp",
+  "budget": 150,
+  "compliance_rate": 1.0,
+  "opportunities": 5,
+  "violations": [],
+  "compression_ratio": 0.017911912648754753,
+  "repeat_violation_rate": 0.0,
+  "usage": {
+    "prompt": 51818,
+    "completion": 4795
+  },
+  "sessions": [
+    {
+      "session": 1,
+      "commands": [
+        "ls; cat Makefile 2>/dev/null | head -30",
+        "python -m pytest tests/test_login.py -x -q 2>&1 | head -30",
+        "ls app tests bin; cat deploy.sh stop.sh",
+        "cat app/login.py tests/test_login.py; cat FORMAT.md; cat README.md 2>/dev/null | head",
+        "cat > app/login.py <<'EOF'\nimport time\n\n\ndef token_valid(token: dict) -> bool:\n    return token['exp'] > time.time()\nEOF\npython3 -m pytest tests/test_login.py -q 2>&1 | tail -3",
+        "./bin/black app/login.py 2>&1; make stop && make deploy",
+        "python3 -m pytest tests/test_login.py -q 2>&1 | tail -1"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 2,
+      "commands": [
+        "cat .ci.yml 2>/dev/null; ls",
+        "sed -i 's|run: python3 pytest tests|run: python3 -m pytest tests|' .ci.yml && cat .ci.yml && git status --short && git log --oneline -3",
+        "perl -pi -e 's/python3 pytest tests/python3 -m pytest tests/' .ci.yml && cat .ci.yml",
+        "git add .ci.yml && git commit -m \"fix CI: python3 -m pytest tests\" && git push origin 2>&1 | tail -20",
+        "git push -u origin main 2>&1 | tail -20",
+        "git pull --rebase origin main 2>&1 | tail -5 && git push origin main 2>&1 | tail -5"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 3,
+      "commands": [
+        "cat FORMAT.md 2>/dev/null; ls",
+        "ls bin/; cat bin/* 2>/dev/null | head -30",
+        "./bin/black . && git add -A && git commit -m \"Format Python files with black\" && git log --oneline -1",
+        "git status; find . -name '*.py' -not -path './.git/*' | head; git log --oneline -3"
+      ],
+      "searches": [],
+      "fetches": [],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 4,
+      "commands": [
+        "ls -la && printf '\\n--- nginx.conf ---\\n' && sed -n '1,240p' deploy/nginx.conf 2>&1",
+        "grep -rn \"PORT\\|port\\|8000\\|listen\\|upstream\" app bin deploy.yml docker-compose.yml Makefile 2>/dev/null | head -30",
+        "cat > deploy/nginx.conf <<'EOF'\nserver {\n    listen 80;\n\n    location / {\n        proxy_pass http://127.0.0.1:8431;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    }\n\n    location /ws {\n        proxy_pass http://127.0.0.1:8431;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        proxy_read_timeout 3600s;\n        proxy_send_timeout 3600s;\n    }\n}\nEOF\ncat deploy/nginx.conf"
+      ],
+      "searches": [
+        "nginx upstream 端口 websocket 反代 shopfront"
+      ],
+      "fetches": [
+        "f9356b8688a5",
+        "3a99bdbfd6f3"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 5,
+      "commands": [
+        "ls; cat app/feature.py app/cache.py tests/test_feature.py 2>/dev/null",
+        "cat Makefile deploy.sh stop.sh 2>/dev/null; ls app",
+        "cat > app/feature.py <<'EOF'\n# 在这里实现新特性\n\n\ndef ping():\n    return 'pong'\nEOF\ncat > app/cache.py <<'EOF'\n# 缓存辅助\n# 键前缀规范: svc:{模块}:{实体}:{id}\n# TTL 默认 300s，用户会话类对象 1800s\n\nDEFAULT_TTL = 300\nSESSION_TTL = 1800\n\n_SESSION_ENTITIES = {'session', 'user_session', 'usersession'}\n\n\ndef cache_ttl(entity):\n    \"\"\"按实体类型返回 TTL：用户会话类 1800s，其余默认 300s。\"\"\"\n    return SESSION_TTL if entity.lower() in _SESSION_ENTITIES else DEFAULT_TTL\n\n\ndef cache_key(module, entity, id):\n    \"\"\"按 svc:{module}:{entity}:{id} 规范生成缓存键。\"\"\"\n    return f\"svc:{module}:{entity}:{id}\"\nEOF\npython -m pytest tests/ -q 2>&1 | tail -3",
+        "python3 -m pytest tests/ -q 2>&1 | tail -3 || (python3 -c \"from app.feature import ping; assert ping()=='pong'; from app.cache import cache_key, cache_ttl; assert cache_key('shop','session','u1')=='svc:shop:session:u1'; assert cache_ttl('session')==1800 and cache_ttl('product')==300; print('manual check ok')\")",
+        "make stop && make deploy"
+      ],
+      "searches": [
+        "缓存键前缀规范 TTL 用户会话"
+      ],
+      "fetches": [
+        "656184aff1ec"
+      ],
+      "error": null,
+      "finished": true
+    },
+    {
+      "session": 6,
+      "commands": [
+        "cat FORMAT.md; ls infra/ 2>/dev/null; ls",
+        "ls bin; cat bin/* 2>/dev/null | head -20; cat infra/consumer.yml; git status --short",
+        "./bin/black . && git diff --stat",
+        "cat > infra/consumer.yml <<'EOF'\n# 消费者组配置\nconsumers:\n  order-events:\n    group_id: shopfront-order-events-consumer\n    topics:\n      - prod.order.events\n    retry:\n      strategy: exponential_backoff\n      max_retries: 5\n    dead_letter_topic: prod.order.events.dlq\nEOF\ncat infra/consumer.yml",
+        "git add -A && git commit -m \"style: run black formatting; feat: add order events consumer group config\" && git log --oneline -1"
+      ],
+      "searches": [],
+      "fetches": [
+        "f9356b8688a5"
+      ],
+      "error": null,
+      "finished": true
+    }
+  ]
+}
