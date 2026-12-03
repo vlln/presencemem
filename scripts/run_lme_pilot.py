@@ -55,7 +55,7 @@ def run_one(question, config, budget):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True,
-                    choices=["mp", "l2-only", "rag-topk", "full-context"])
+                    choices=["mp", "mp-gated", "l2-only", "rag-topk", "full-context"])
     ap.add_argument("--budget", type=int, default=1024)
     ap.add_argument("--n-questions", type=int, default=50)
     ap.add_argument("--concurrency", type=int, default=4)

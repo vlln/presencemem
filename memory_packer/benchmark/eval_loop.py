@@ -198,11 +198,11 @@ def run_question(question: dict, config: str, budget: int = 1024,
     rec["haystack_tokens"] = haystack_tok
     rec["n_sessions"] = len(items)
 
-    use_tools = config.startswith("mp-") or config == "l2-only"
+    use_tools = config.startswith("mp-") or config in ("l2-only", "mp-gated")
     l1_text = ""
     scoring_calls = 0
 
-    if config.startswith("mp-"):
+    if config.startswith("mp-") or config == "mp-gated":
         us_table = score_sessions(items, model=model)
         rec["scored_items"] = len(us_table)
         score_fn = make_label_free_score_fn(us_table)
@@ -218,6 +218,27 @@ def run_question(question: dict, config: str, budget: int = 1024,
             "full": sum(1 for e in plan.entries if e.level.value == "full"),
             "pointer": sum(1 for e in plan.entries if e.level.value == "pointer"),
         }
+    if config == "mp-gated":
+        # 门控形态（2026-12-02 定位收敛）：L1 只装"不可发现且高冲突代价"的条目——
+        # U×S 过阈值才放行，且一律 FULL 原文（指针降级对约束是负收益）。
+        # 不过门控的条目不进目录（无指针目录干扰——覆盖幻觉教训）。
+        # 有装载时标注非穷举语义，避免把 L1 误读为记忆全集。
+        GATE = 0.25  # U*S 乘积阈值（0.5×0.5）
+        passed = [it for it in items if (lambda us: us[0] * us[1])(us_table.get(it.id, (0.5, 0.5))) >= GATE]
+        rec["gated_pass"] = len(passed)
+        if passed:
+            parts = []
+            for it in passed:
+                if count_tokens("\n\n".join(parts)) + count_tokens(it.content) <= budget:
+                    parts.append(it.content)
+            if parts:
+                l1_text = ("# Critical constraints (must-follow rules; NOT a complete memory index — "
+                           "use memory_search for anything else)\n\n" + "\n\n".join(parts))
+            else:
+                l1_text = ""
+        else:
+            l1_text = ""
+        rec["l1_cost"] = count_tokens(l1_text) if l1_text else 0
     elif config == "l2-only":
         l1_text = ""
         rec["l1_cost"] = 0
