@@ -1,0 +1,66 @@
+"""全量纵向验证：25 session × {minimal, oracle, none}，结果落盘 results/longitudinal/。"""
+import json
+import os
+import sys
+import tempfile
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from memory_packer.evaluate.longitudinal import run_longitudinal
+from memory_packer.evaluate.scenario_long import generate_long_scenario
+from memory_packer.minimal import MinimalMemory
+
+
+def main():
+    config = sys.argv[sys.argv.index("--config") + 1]
+    seed = int(sys.argv[sys.argv.index("--seed") + 1]) if "--seed" in sys.argv else 7
+
+    sc = generate_long_scenario(seed=seed)
+    mem = None
+    if config == "minimal":
+        root = tempfile.mkdtemp(prefix=f"long-mem-{config}-")
+        mem = MinimalMemory(root, sc.project)
+        audit_root = root
+    else:
+        audit_root = None
+
+    wdroot = tempfile.mkdtemp(prefix=f"long-wd-{config}-")
+    t0 = time.time()
+    res = run_longitudinal(sc, memory_config=config, memory=mem, workdir_root=wdroot)
+    wall = time.time() - t0
+
+    os.makedirs("results/longitudinal", exist_ok=True)
+    out = f"results/longitudinal/{config}-seed{seed}.json"
+    data = {
+        "config": config, "seed": seed, "scenario": sc.name,
+        "wall_time": wall,
+        "result": res.__dict__ if hasattr(res, "__dict__") else str(res),
+        "audit_root": audit_root,
+    }
+    # dataclass 嵌套序列化
+    def ser(o):
+        if hasattr(o, "__dict__"):
+            return {k: ser(v) for k, v in o.__dict__.items()}
+        if isinstance(o, list):
+            return [ser(x) for x in o]
+        if isinstance(o, dict):
+            return {k: ser(v) for k, v in o.items()}
+        return o
+    data["result"] = ser(res)
+    with open(out, "w") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2, default=str)
+    print(f"done {config} wall={wall/60:.1f}min -> {out}")
+    if audit_root:
+        # 保留 audit 目录到 .work 供存活率深挖
+        import shutil
+        dst = f".work/longitudinal-audit-{config}-seed{seed}"
+        os.makedirs(".work", exist_ok=True)
+        if os.path.exists(dst):
+            shutil.rmtree(dst)
+        shutil.copytree(audit_root, dst)
+        print(f"audit preserved -> {dst}")
+
+
+if __name__ == "__main__":
+    main()
