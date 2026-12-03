@@ -13,7 +13,7 @@
    背包求解器多余、dense 检索在噪声库下毒化上下文。
 3. **极简架构打平人工上限**：25 个连续 session 的纵向演化验证中，
    260 行核心代码实现 100% 约束合规（= 人工维护的完美规则文件）、
-   63 次异步编辑零规则丢失、总 token 消耗反而**低于**无记忆基线。
+   315 次异步编辑检查点零规则丢失（n=5 seeds）。
 
 ## 架构
 
@@ -57,7 +57,7 @@ system_prompt = base_prompt + "\n\n# 项目规则\n\n" + mem.load_l1()
 mem.consolidate(transcript_text)
 ```
 
-完整 Demo 见 `examples/`（TODO: 封板整理中）。
+完整可运行 Demo：[`examples/quickstart.py`](examples/quickstart.py)
 
 ## 实验证据
 
@@ -67,7 +67,7 @@ mem.consolidate(transcript_text)
 | lf3：无标签判别器达到 oracle 94% | lf-static vs mckp-oracle | `results/export/` |
 | LME pilot：覆盖幻觉 -14~-24pt | l2-only 68% vs mp-2048 54% / mp-1024 44% | `results/export/` |
 | MemoryArena：带宽 vs 选择 | SPS 严格正比于注入量 | `results/export/` |
-| 纵向终局：100% 合规 + 零丢失 | n=5 seeds × 25 sessions | `results/longitudinal/` |
+| 纵向终局：100%±0 合规 vs none 30%±15，零丢失 | n=5 seeds × 25 sessions × 3 configs | `results/longitudinal/` |
 
 完整实验报告（33 节）：[results/REPORT-v7.md](results/REPORT-v7.md)
 

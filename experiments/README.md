@@ -1,0 +1,17 @@
+# experiments/ — 被证伪的设计与复现脚本
+
+这个目录保留了整个研究周期中**被实验证伪并砍掉的所有设计**，
+以及支撑报告中负向结论的复现脚本。它们是论文叙事的一部分：
+科学的减法需要证据，证据在这里。
+
+## 内容
+
+- `benchmark/` — LongMemEval / MemoryArena 适配器（结论：公开 benchmark 测的是检索带宽而非约束选择）
+- `scripts/` — 各轮评估 runner（v8/v10 诱饵毒化、lf3 消融、LME pilot、纵向聚合）
+- `docs/` — 早期设计文档（MCKP 背包建模、4-level 粒度体系——均已被证伪）
+
+## 复现
+
+每个脚本头部有原始运行方式。注意：多数脚本依赖当时的 memory_packer 内部 API
+（packing/render/scoring），这些模块仍保留在仓库中但不再是推荐使用方式。
+**推荐用法就是 `memory_packer/minimal.py` 一个文件。**
