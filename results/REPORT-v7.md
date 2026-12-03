@@ -665,6 +665,46 @@ L2 检索不受干扰。50 题 pilot 同批题目。
 
 **本轮顺带修复**：`_chat` max_tokens 100→1024（reasoning 模型 + TYPE 行输出需要）。
 
+
+## 三十一、MemoryArena 冒烟：公开 benchmark 的结构性盲区（跨 benchmark 汇总）
+
+**接入成本实录**（travel-planner，最轻子集）：repo clone + 304MB flights CSV（Google Drive
+直链）+ lazy-import 修补 + per-user memory 隔离 bug 修复 + 路径斜杠 bug 修复，
+冒烟链路总耗时约半天。devin/swe-2-1 兼容性零修补。2 组 × 3 配置冒烟结果：
+
+| 配置 | PS | SPS | 单组耗时 |
+|---|---|---|---|
+| long_context | 26.7% | **91.3%** | ~1.2 min |
+| bm25 | 6.7% | 78.8% | ~4 min |
+| mp-gated（纯门控注入） | 0% | **2.8%** | ~3.5 min |
+
+**mp-gated 打零是设计语义的真实后果而非 bug**：17 条 chunk 全部正确判为 REFERENCE
+（U×S≈0.01-0.04），门控拦截无误——但 MemoryArena 的 agent 循环没有记忆工具，
+被拦下的 reference 等于不存在。long_context 反而最快（agent 照抄记忆中的计划，
+1 步出答案不调用环境工具）——**token 消耗与记忆注入量不成反比，注入替代了工具检索**。
+
+**跨 benchmark 结构汇总（本研究的核心 negative-space 发现）**：
+
+| benchmark | 记忆类型 | unknown-unknowns 存在？ | 检索结构 |
+|---|---|---|---|
+| LongMemEval | casual chat facts | 否（2545 条缓存仅 3 条 U,S≥0.7）| 有工具，但无需约束 |
+| MemoryArena travel | reference plans | 否（任务记忆全是前人方案）| **无记忆工具** |
+| 合成场景 v10 | 真 DIRECTIVE 约束 | 是 | 有工具 |
+
+**结论：现有公开 memory benchmark 在设计上全部围绕"给定问题检索相关事实"，
+unknown-unknowns（隐性硬约束）没有生存空间。** 这不是个别 benchmark 的缺陷，
+是整个评测生态的盲区——记忆研究被检索范式主导，约束遵守维度无人测量。
+论文叙事因此修正为：**盲区揭示 + 自建测试床 + 门控架构**，比"在某 benchmark 上
+SOTA"更有学术贡献。
+
+**mp-hybrid 形态**：为适应无工具世界，实现"门控全文优先占预算 + BM25 检索回填剩余"
+的混合体（门控条目永不被检索挤掉——约束地板的被动注入版）。与 bm25 的差距即
+"选择性保护层"的增量价值。冒烟验证中。
+
+**原 repo bug 记录**（上游值得反馈）：(1) memory server factory 不传 user_id，
+所有任务组共享同一记忆实例——per-user 隔离语义破坏；(2) model_name 含斜杠时
+submission 路径崩溃；(3) 重依赖非 lazy import。
+
 ## 十一、后续方向（按优先级）
 
 1. **不可猜测 token 设计**：条目级反事实打标需要事实内容含行业惯例覆盖不了的特异值（如端口 8431 这种已经合格的），cache/queue 事实需重写后再打标。
