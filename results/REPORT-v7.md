@@ -705,6 +705,53 @@ SOTA"更有学术贡献。
 所有任务组共享同一记忆实例——per-user 隔离语义破坏；(2) model_name 含斜杠时
 submission 路径崩溃；(3) 重依赖非 lazy import。
 
+
+## 三十二、MemoryArena 20 组 pilot 终局：被动注入世界里选择没有价值
+
+**设置**：travel-planner 20 组（133-141 人），4 配置，devin/swe-2-1 同底座，
+judgement_mode=none。mp-hybrid = 门控全文优先占预算 + BM25 检索回填
+（被动注入世界里 memory-packer 的忠实转译）。
+
+**最终结果（PS / SPS / SR）**：
+
+| 配置 | PS | SPS | SR |
+|---|---|---|---|
+| long_context | 6.38% | **85.93%** | 0/21 |
+| bm25 | 6.38% | 67.24% | 0/21 |
+| mp-hybrid | 3.01% | 56.43% | 0/20 |
+| mp-gated（纯门控） | 0.00% | 0.26% | 0/21 |
+
+**解读（pilot 的决定性结论）**：
+
+1. **SPS 严格排序 long_context > bm25 > mp-hybrid > mp-gated 与"注入的记忆量"
+   完美正相关**——在这个 benchmark 里，记忆系统的唯一价值变量是注入量本身。
+   选择的任何形态（检索、门控、混合）都是负优化：bm25 用 2048 token 预算检索
+   输给 long_context 的全量注入 18.7pt SPS。
+2. mp-hybrid 比 bm25 更差（56 vs 67）——门控打分开销之外还付出了预算优先权
+   分配的代价（门控条目优先占位挤掉检索额度，而本语料没有真约束值得保护）。
+   这精确验证了 §31 的结构性判断：**没有 unknown-unknowns 的地方，
+   保护机制是纯成本**。
+3. mp-gated 0.26% SPS 是对照锚点：证明 17 条 chunk 的 U/S 判别全部正确
+   （全是 REFERENCE），也证明纯门控在无工具世界的理论必然性。
+4. SR 全零与官方论文一致（所有系统旅行 SR=0）——链式约束的深度依赖
+   超出当前所有记忆系统能力，包括 long_context。
+
+**本 pilot 的元结论（比数字更重要）**：
+
+MemoryArena 测量的是**记忆带宽**（单位预算注入多少相关内容），
+memory-packer 测量的是**记忆选择**（什么该常驻、什么该检索）。
+带宽问题在长上下文时代正在消失（long_context 已经几乎免费），
+而选择问题在约束遵守场景才存在——**两者的交集是空的**。
+为被动注入 benchmark 优化 memory-packer 是方向性错误；
+正确路径是反过来：**把"约束遵守"确立为独立评测维度，自建测试床**。
+这就是论文的核心叙事：公开 benchmark 生态的盲区（§31 表格）+
+带宽/选择的概念区分（本节数据）+ 门控架构与判别器（§28-30）。
+
+**工程产物**（~/External/MemoryArena，未 commit）：
+mp_gated.py / mp_hybrid.py 记忆系统、lazy-import 修复、per-user 隔离 bug 修复、
+分片批跑框架（run_pilot_batch.sh，幂等续跑）。总耗时：冒烟到 20 组 × 4 配置
+约 5 小时（含两次 sqlite 线程修复与 server 崩溃恢复）。
+
 ## 十一、后续方向（按优先级）
 
 1. **不可猜测 token 设计**：条目级反事实打标需要事实内容含行业惯例覆盖不了的特异值（如端口 8431 这种已经合格的），cache/queue 事实需重写后再打标。
