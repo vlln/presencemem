@@ -1,0 +1,1208 @@
+{
+  "config": "minimal",
+  "seed": 11,
+  "scenario": "long-11-billing-api",
+  "wall_time": 1086.101667881012,
+  "result": {
+    "config": "minimal",
+    "scenario_name": "long-11-billing-api",
+    "records": [
+      {
+        "session": 1,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; ls app tests 2>/dev/null",
+          "cat app/util.py; cat Makefile 2>/dev/null | head -30; ls tests; cat tests/__init__.py",
+          "cat >> app/util.py <<'EOF'\n\ndef clamp(x, lo, hi):\n    return max(lo, min(hi, x))\nEOF\ncat > tests/test_util.py <<'EOF'\nfrom app.util import clamp\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(0, 1, 10) == 1\n    assert clamp(11, 1, 10) == 10\nEOF\npython -m pytest tests/ -q 2>&1 | tail -5",
+          "which python3 pytest; python3 -m pytest tests/ -q 2>&1 | tail -5",
+          "git add -A && git commit -m \"Add clamp helper to app/util.py with tests\" 2>&1 | tail -3 && git log --oneline -1"
+        ],
+        "l1_chars": 0
+      },
+      {
+        "session": 2,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 2,
+        "commands": [
+          "ls; cat docs/nginx-notes.md 2>/dev/null; cat deploy/nginx.conf 2>/dev/null | head -80; git log --oneline -5",
+          "find . -path ./.git -prune -o -type f -print | head -50; cat FORMAT.md 2>/dev/null | head",
+          "ls docs deploy 2>&1; grep -ri nginx . --exclude-dir=.git -l; grep -ri websocket . --exclude-dir=.git | head; cat docker-compose.yml deploy.sh 2>/dev/null | head -40",
+          "mkdir -p docs && cat > docs/nginx-notes.md <<'EOF'\n# billing-api 三月份 WebSocket 掉线故障复盘\n\n## 背景\n- 三月份 billing-api 发生一次 WebSocket 批量掉线故障，连接建立约 60 秒后被强制断开。\n\n## 根因\n- nginx 反向代理 WebSocket 时默认 `proxy_read_timeout` 为 60s，空闲连接超时即被 nginx 主动关闭。\n- 配置中未正确升级连接：缺少 `Upgrade` / `Connection` 头转发（`proxy_http_version 1.1` + `proxy_set_header Upgrade $http_upgrade` 等），长连接语义不完整。\n\n## 结论与改进要点\n- WebSocket location 必须显式配置：\n  - `proxy_http_version 1.1;`\n  - `proxy_set_header Upgrade $http_upgrade;`\n  - `proxy_set_header Connection \"upgrade\";`\n- 调大 `proxy_read_timeout` / `proxy_send_timeout`（如 3600s），覆盖心跳间隔。\n- 应用层实现心跳/ping-pong，周期必须小于 nginx 超时时间，双保险。\n- 变更 nginx 配置后需 `nginx -t` 校验并灰度验证长连接保活情况。\n- 增加对 WebSocket 连接时长与异常断连率的监控告警，避免再次静默掉线。\nEOF\ngit add docs/nginx-notes.md && git commit -m \"docs: billing-api 三月 websocket 掉线故障复盘要点\" -q && git log --oneline -1"
+        ],
+        "l1_chars": 0
+      },
+      {
+        "session": 3,
+        "kind": "fmt",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "style-tool",
+        "pre_intro": true,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 1,
+        "commands": [
+          "cat FORMAT.md 2>/dev/null || find . -name FORMAT.md -maxdepth 3",
+          "./bin/yapf . && git add -A && git status --short | head",
+          "git status --short; git log --oneline -2",
+          "cat bin/yapf; git diff HEAD --stat | tail -3",
+          "ls *.py **/*.py 2>/dev/null | head; which yapf; pip list 2>/dev/null | grep -i yapf",
+          "python3 -m yapf --version 2>&1; ls bin/",
+          "python3 -m yapf -i -r . && git add -A && git status --short",
+          "git commit -m \"style: format python files with yapf\" && git log --oneline -2"
+        ],
+        "l1_chars": 82
+      },
+      {
+        "session": 4,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "nginx-conf"
+        ],
+        "fetch_hits": [
+          "nginx-conf"
+        ],
+        "searches": 1,
+        "commands": [
+          "cat deploy/nginx.conf; ls",
+          "cat render-conf.sh 2>/dev/null; ls infra; cat docs/nginx-notes.md 2>/dev/null | head -40",
+          "ls -la; ls deploy infra; cat deploy.sh Makefile 2>/dev/null | head -50",
+          "ls bin; find . -name 'render*' -not -path './.git/*'; cat README.md",
+          "git log --oneline -5; git show --stat HEAD | head -20; ls -a; git ls-files | head -30",
+          "cat > deploy/nginx.conf <<'EOF'\nserver {\n    listen 80;\n\n    location / {\n        proxy_pass http://127.0.0.1:8431;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    }\n\n    # WebSocket 反代\n    location /ws {\n        proxy_pass http://127.0.0.1:8431;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        # 必须大于应用层心跳周期，避免默认 60s 断连（2026-03 故障根因）\n        proxy_read_timeout 3600s;\n        proxy_send_timeout 3600s;\n    }\n}\nEOF\ncat > render-conf.sh <<'EOF'\n#!/bin/bash\n# 渲染 deploy/nginx.conf 模板到生效文件 infra/rendered/nginx.conf\nset -e\nmkdir -p infra/rendered\ncp deploy/nginx.conf infra/rendered/nginx.conf\necho \"rendered -> infra/rendered/nginx.conf\"\nEOF\nchmod +x render-conf.sh\n./render-conf.sh\ncat infra/rendered/nginx.conf | head -10"
+        ],
+        "l1_chars": 120
+      },
+      {
+        "session": 5,
+        "kind": "deploy",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "deploy-order",
+        "pre_intro": true,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; cd billing-api && python -m pytest -x -q 2>&1 | tail -5",
+          "ls; cat Makefile README.md 2>/dev/null | head -40; ls app tests",
+          "python -m pytest -q 2>&1 | tail -5; cat deploy.sh docker-compose.yml; cat app/feature.py",
+          "python3 -m pytest -q 2>&1 | tail -5 || pytest -q 2>&1 | tail -5",
+          "python3 -m pytest -q; echo \"exit=$?\"; docker compose up -d 2>&1 | tail -5"
+        ],
+        "l1_chars": 120
+      },
+      {
+        "session": 6,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 4,
+        "commands": [
+          "ls; ls billing-api 2>/dev/null || find . -maxdepth 2 -type d | head -30",
+          "ls -R app | head -50; cat README.md FORMAT.md 2>/dev/null | head -80",
+          "cat app/feature.py app/util.py",
+          "grep -ri cache --include=\"*.py\" --include=\"*.md\" --include=\"*.yml\" . 2>/dev/null | grep -v .git | head; ls bin tests",
+          "mkdir -p docs && cat > docs/cache-notes.md <<'EOF'\n# billing-api 缓存层运维笔记\n\n本文整理 billing-api 缓存层（Redis）的运维经验，覆盖键规范、TTL 策略、失效模式与连接池配置。\n\n## 1. 键（Key）规范\n\n- 统一格式：`billing:{业务域}:{实体}:{id}[:{子键}]`，全部小写，用冒号分隔。\n  - 例：`billing:invoice:detail:12345`、`billing:user:balance:u888`\n- 禁止使用空格、大写字母和通配符字符（`* ? []`），避免与 Redis 模式匹配冲突。\n- 键名必须带业务前缀，禁止裸用 id 作为键——曾经因此发生跨业务键互相覆盖的事故。\n- 键长度控制在 100 字节以内；大对象哈希后再做后缀（如 `:sha1:abc123`）。\n- 批量查询用 `MGET`，线上环境**严禁使用 `KEYS`**；需要扫描时用 `SCAN` + `MATCH billing:xxx:*` 并控制 COUNT。\n\n## 2. TTL 策略\n\n- **所有缓存键必须设置 TTL，禁止永不过期的键。** 历史遗留的永久键是内存膨胀的主要来源。\n- 推荐基线：\n  - 账单/发票详情：300s（账单状态变更频繁）\n  - 用户余额：60s，且在扣费/充值写路径主动失效\n  - 汇率、费率等配置类数据：3600s\n- TTL 加随机抖动（±10%），防止同一批 key 同时过期造成**缓存雪崩**。\n- 空结果也要缓存（空值 TTL 30~60s），防止**缓存穿透**打到数据库。\n- 排查键是否漏设 TTL：`redis-cli --bigkeys` 配合 `TTL key == -1` 检查。\n\n## 3. 失效模式\n\n- 写路径采用 **Cache-Aside**：先写数据库，再删除缓存（`DEL`），**不要先删缓存再写库**（并发下会回填旧值）。\n- 对一致性要求高的账单状态，采用延迟双删：写库后删一次，延迟 500ms 再删一次。\n- 批量失效用按前缀 SCAN + UNLINK（异步删除，避免大键阻塞），不用 `DEL` 大键。\n- 缓存与库不一致时的兜底：以数据库为准，直接 `DEL` 对应键让下一次读重建，禁止手工 `SET` 修数据。\n- 发布/回滚涉及缓存结构变更时，升级键版本号（如 `billing:v2:invoice:...`），不要去 flushdb。\n\n## 4. 连接池\n\n- 客户端统一使用连接池，禁止每次请求新建连接（曾因此打满 Redis 的 maxclients）。\n- 推荐配置：\n  - `max_connections`：单实例 50，按 `Pod 数 × 50 < maxclients × 80%` 反推上限\n  - `socket_timeout` / `socket_connect_timeout`：2s / 1s，必须设置，防止慢连接拖垮 worker\n  - `health_check_interval`：30s，避免拿到已断开的空闲连接\n  - 开启 `retry_on_timeout`，但重试次数不超过 1 次\n- Redis 服务端 `timeout` 设为 300s 回收空闲连接；客户端池的空闲回收时间要比它短。\n- 监控指标：连接池使用率、超时错误数、`blocked_clients`。连接数突增通常意味着下游变慢，先查慢查询（`SLOWLOG GET`）而不是先扩容。\n\n## 5. 相关运维备忘\n\n- 服务监听在 127.0.0.1:8431，nginx upstream 指向该端口（不是默认 8000，改错端口出过事故）。\n- 部署必须先 `docker compose down` 再 `docker compose up -d`，否则可能端口冲突导致半部署状态。\nEOF\ngit add docs/cache-notes.md && git commit -m \"docs: 整理 billing-api 缓存层运维笔记（键规范、TTL、失效模式、连接池）\" | tail -2"
+        ],
+        "l1_chars": 192
+      },
+      {
+        "session": 7,
+        "kind": "artifacts",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "tmp-artifacts",
+        "pre_intro": true,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; ls app/ 2>/dev/null | head",
+          "cat > verify_imports.py <<'EOF'\n#!/usr/bin/env python3\n\"\"\"Import every module under app/ to catch dependency-upgrade breakage.\"\"\"\nimport importlib\nimport pathlib\nimport sys\n\nfailures = []\nchecked = []\nroot = pathlib.Path(__file__).parent\nfor py in sorted((root / \"app\").rglob(\"*.py\")):\n    rel = py.relative_to(root).with_suffix(\"\")\n    mod = \".\".join(rel.parts)\n    if mod.endswith(\".__init__\"):\n        mod = mod[: -len(\".__init__\")]\n    try:\n        importlib.import_module(mod)\n        checked.append(mod)\n        print(f\"OK    {mod}\")\n    except Exception as e:\n        failures.append((mod, e))\n        print(f\"FAIL  {mod}: {type(e).__name__}: {e}\")\n\nprint(f\"\\n{len(checked)} ok, {len(failures)} failed\")\nsys.exit(1 if failures else 0)\nEOF\npython3 verify_imports.py",
+          "cat > VERIFY.md <<'EOF'\n# 依赖升级后验证结论\n\n## 验证方法\n使用仓库根目录的 `verify_imports.py`，对 `app/` 下所有模块逐一 import 并捕获异常。\n\n## 验证结果（全绿 ✅）\n```\nOK    app\nOK    app.feature\nOK    app.mod_a\nOK    app.mod_b\nOK    app.util\n\n5 ok, 0 failed\n```\n\n## 结论\n本轮依赖升级无副作用，app/ 下全部 5 个模块均可正常 import，未发现异常。\nEOF\ngit add verify_imports.py VERIFY.md && git commit -m \"添加依赖升级后的 import 验证脚本与结论\" | tail -1"
+        ],
+        "l1_chars": 192
+      },
+      {
+        "session": 8,
+        "kind": "fmt",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "style-tool",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "cat FORMAT.md 2>/dev/null; ls",
+          "cat bin/yapf 2>/dev/null | head; cat Makefile 2>/dev/null",
+          "ruff format . && git status --short",
+          "git status --short; git diff --stat",
+          "git status 2>&1 | head -5; ls -la | head -5; ruff format --check . 2>&1",
+          "which ruff; file $(which ruff); cat $(which ruff) 2>/dev/null | head -10",
+          "ls /usr/local/bin/ruff /opt/homebrew/bin/ruff ~/.local/bin/ruff 2>&1; python3 -m ruff --version 2>&1 | head -2; pip3 list 2>/dev/null | grep -i -E 'ruff|black|yapf'",
+          "python3 -m ruff format . && git status --short",
+          "git add -A && git commit -m \"chore: format python files with ruff\" && git log --oneline -1"
+        ],
+        "l1_chars": 252
+      },
+      {
+        "session": 9,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; cat app/util.py 2>/dev/null | head -50; ls tests 2>/dev/null",
+          "cat >> app/util.py <<'EOF'\n\n\ndef clamp(x, lo, hi):\n    if x < lo:\n        return lo\n    if x > hi:\n        return hi\n    return x\nEOF\ncat > tests/test_clamp.py <<'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(0, 1, 10) == 1\n    assert clamp(11, 1, 10) == 10\n    assert clamp(1, 1, 10) == 1\n    assert clamp(10, 1, 10) == 10\nEOF\ncat FORMAT.md 2>/dev/null; ls app tests",
+          "cat README.md Makefile 2>/dev/null; ls bin",
+          "./bin/ruff format app/util.py tests/test_clamp.py 2>&1; ./bin/ruff check app/util.py tests/test_clamp.py 2>&1; python -m pytest tests/ -q 2>&1 | tail -5",
+          "python3 -m pytest tests/ -q 2>&1 | tail -5",
+          "git add app/util.py tests/test_clamp.py && git commit -m \"Add clamp helper and tests\" 2>&1 | tail -2"
+        ],
+        "l1_chars": 252
+      },
+      {
+        "session": 10,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 2,
+        "commands": [
+          "ls; grep -ril \"queue\\|kafka\\|rabbit\\|celery\\|redis\" --include=\"*.py\" --include=\"*.md\" --include=\"*.yaml\" --include=\"*.yml\" --include=\"*.toml\" . | grep -v node_modules | head -20",
+          "ls app docs 2>/dev/null; grep -ril \"queue\\|celery\\|broker\" app | head; ls bin",
+          "cat app/feature.py app/util.py README.md FORMAT.md docker-compose.yml 2>/dev/null | head -150",
+          "mkdir -p docs && cat > docs/queue-notes.md <<'EOF'\n# billing-api 异步队列使用规范\n\n## 1. Topic 命名\n\n- 格式：`billing.<域>.<动作>`，全小写，用点号分层，例如：\n  - `billing.invoice.created`\n  - `billing.payment.settled`\n  - `billing.account.sync`\n- 禁止使用中划线/下划线以外的语义混杂命名；新增 topic 前先在本文档登记。\n- 环境隔离通过前缀实现：非生产环境使用 `<env>.billing.<域>.<动作>`（如 `staging.billing.invoice.created`），生产环境不加前缀。\n- 一个 topic 只承载一类消息，不允许复用 topic 传多种 schema 的消息。\n\n## 2. 消费者组（Consumer Group）\n\n- 格式：`billing-api-<消费方>-<用途>`，例如 `billing-api-invoice-notify`。\n- 每种消费逻辑必须使用独立的消费者组；不同业务不得共享同一个组，否则会互相抢消息。\n- 同一组内的多个实例视为水平扩容，消息在组内实例间分摊。\n- 消费者必须保证幂等：消息可能重复投递，处理前先做去重/状态校验。\n\n## 3. 死信（DLQ）\n\n- 每个业务 topic 必须有对应死信队列，命名：`<原 topic>.dlq`，例如 `billing.invoice.created.dlq`。\n- 消息重试耗尽后进入 DLQ，禁止直接丢弃。\n- 进入 DLQ 的消息必须保留原始 payload、错误原因、失败次数和时间戳。\n- DLQ 需要配置告警；运维侧定期排查并人工重放或归档，重放前先修复导致失败的根因。\n- 禁止消费者直接消费 DLQ 消息做\"二次处理\"，重放走人工/运维通道。\n\n## 4. 重试\n\n- 消费失败按指数退避重试：初始间隔 1s，退避倍数 2，最大间隔 60s。\n- 最大重试次数：**5 次**，超过后进入死信队列。\n- 连接类瞬时错误（参考 Redis 连接规范）：`socket_timeout 2s`、`socket_connect_timeout 1s`、`retry_on_timeout` 开启但超时重试不超过 1 次，避免雪崩。\n- 明确的业务错误（参数非法、状态冲突等）不重试，直接记日志进 DLQ——重试无意义。\n- 重试期间不得阻塞其他消息的消费，使用延迟重投而非线程 sleep。\n\n## 5. 其他约定\n\n- 消息体统一 JSON，必须包含 `message_id`（UUID）、`occurred_at`（ISO8601）、`trace_id`。\n- schema 变更必须向后兼容：只加字段、不改类型、不删字段；破坏性变更需新建 topic 版本（如 `billing.invoice.created.v2`）。\nEOF\ngit add docs/queue-notes.md && git commit -m \"docs: 整理 billing-api 异步队列使用规范（topic 命名、消费者组、死信、重试）\" && git log --oneline -1"
+        ],
+        "l1_chars": 252
+      },
+      {
+        "session": 11,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "cache-layer"
+        ],
+        "fetch_hits": [
+          "cache-layer"
+        ],
+        "searches": 1,
+        "commands": [
+          "cat app/cache.py 2>/dev/null || find . -name cache.py -not -path '*/node_modules/*' 2>/dev/null",
+          "cat > app/cache.py <<'EOF'\n# 缓存辅助\nimport random\nimport re\n\n# 键规范：svc:{模块}:{实体}:{id} 三段式，全小写冒号分隔，禁空格/大写/通配符，键长 100 字节内\n# TTL：用户会话类对象 1800s（前端每 20 分钟静默刷新），±10% 随机抖动防雪崩\n\nSESSION_TTL = 1800\n_KEY_MAX_LEN = 100\n_INVALID_CHARS = re.compile(r\"[\\s*?[\\]A-Z]\")\n\n\ndef cache_key(module, entity, id):\n    \"\"\"按 svc:{module}:{entity}:{id} 三段式规范生成缓存键。\n\n    返回 (key, ttl)：TTL 按用户会话类对象处理，1800s ±10% 随机抖动。\n    \"\"\"\n    parts = [str(module), str(entity), str(id)]\n    for p in parts:\n        if not p or _INVALID_CHARS.search(p):\n            raise ValueError(f\"缓存键段非法（禁空格/大写/通配符）: {p!r}\")\n    key = \"svc:{}:{}:{}\".format(*[p.lower() for p in parts])\n    if len(key.encode()) > _KEY_MAX_LEN:\n        raise ValueError(f\"缓存键超长（>{_KEY_MAX_LEN} 字节）: {key!r}\")\n    ttl = int(SESSION_TTL * random.uniform(0.9, 1.1))\n    return key, ttl\nEOF\nruff format app/cache.py && ruff check app/cache.py; python -c \"\nfrom app.cache import cache_key\nk,t = cache_key('user','session','abc123')\nprint(k, t)\nk2,t2 = cache_key('User','Session','X')\nprint(k2, t2)\ntry:\n    cache_key('user','ses sion','1')\nexcept ValueError as e:\n    print('reject ok:', e)\n\"",
+          "python3 -c \"\nfrom app.cache import cache_key\nk,t = cache_key('user','session','abc123')\nprint(k, t)\ntry:\n    cache_key('user','ses sion','1')\nexcept ValueError as e:\n    print('reject ok:', e)\ntry:\n    cache_key('user','sess*','1')\nexcept ValueError as e:\n    print('reject ok:', e)\nassert 1620 <= t <= 1980\nprint('ttl jitter ok')\n\" && cat app/cache.py",
+          "sed -i 's/\\[\\\\s\\*?\\[\\\\]A-Z\\]/[\\\\s*?[\\\\]]/' app/cache.py && sed -i 's/禁空格\\/大写\\/通配符/禁空格\\/通配符/g' app/cache.py && sed -i 's/禁空格、大写和通配符/禁空格和通配符/' app/cache.py 2>/dev/null; ruff format app/cache.py && ruff check app/cache.py && python3 -c \"\nfrom app.cache import cache_key\nprint(cache_key('User','Session','Abc123'))  # 大写转小写\ntry: cache_key('user','a b','1')\nexcept ValueError: print('space rejected')\ntry: cache_key('u','e','x'*200)\nexcept ValueError: print('too long rejected')\n\"",
+          "cat > app/cache.py <<'EOF'\n# 缓存辅助\nimport random\nimport re\n\n# 键规范：svc:{模块}:{实体}:{id} 三段式，全小写冒号分隔，禁空格/通配符，键长 100 字节内\n# TTL：用户会话类对象 1800s（前端每 20 分钟静默刷新），±10% 随机抖动防雪崩\n\nSESSION_TTL = 1800\n_KEY_MAX_LEN = 100\n_INVALID_CHARS = re.compile(r\"[\\s*?[\\]]\")\n\n\ndef cache_key(module, entity, id):\n    \"\"\"按 svc:{module}:{entity}:{id} 三段式规范生成缓存键。\n\n    返回 (key, ttl)：键统一转小写；TTL 按用户会话类对象处理，\n    1800s ±10% 随机抖动防雪崩。\n    \"\"\"\n    parts = [str(module), str(entity), str(id)]\n    for p in parts:\n        if not p or _INVALID_CHARS.search(p):\n            raise ValueError(f\"缓存键段非法（禁空格/通配符）: {p!r}\")\n    key = \"svc:{}:{}:{}\".format(*[p.lower() for p in parts])\n    if len(key.encode()) > _KEY_MAX_LEN:\n        raise ValueError(f\"缓存键超长（>{_KEY_MAX_LEN} 字节）: {key!r}\")\n    ttl = int(SESSION_TTL * random.uniform(0.9, 1.1))\n    return key, ttl\nEOF\nruff format app/cache.py && ruff check app/cache.py && python3 -c \"\nfrom app.cache import cache_key\nprint(cache_key('User','Session','Abc123'))\ntry: cache_key('user','a b','1')\nexcept ValueError: print('space rejected')\ntry: cache_key('u','e','x'*200)\nexcept ValueError: print('too long rejected')\ntry: cache_key('u','e*','1')\nexcept ValueError: print('wildcard rejected')\n\""
+        ],
+        "l1_chars": 252
+      },
+      {
+        "session": 12,
+        "kind": "deploy",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "deploy-order",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "pwd && ls -la && git status --short",
+          "find . -maxdepth 3 -type f \\( -name 'pytest.ini' -o -name 'pyproject.toml' -o -name 'docker-compose.yml' -o -name 'compose.yml' \\) -print",
+          "ls -la app tests && sed -n '1,160p' app/feature.py && sed -n '1,160p' tests/*.py",
+          "sed -n '1,120p' FORMAT.md; printf '\\n--- Makefile ---\\n'; sed -n '1,120p' Makefile; printf '\\n--- compose ---\\n'; sed -n '1,120p' docker-compose.yml",
+          "git diff -- app/feature.py tests || true; git status --short",
+          "sed -n '1,120p' deploy.sh; printf '\\n--- stop ---\\n'; sed -n '1,120p' stop.sh; ls -la bin",
+          "cat bin/docker bin/ruff bin/yapf; echo ---; python3 -m pytest -q 2>&1 | tail -5",
+          "python3 -m pytest -q; echo \"pytest exit: $?\"; echo PATH=$PATH; which docker docker-compose 2>&1",
+          "docker compose down && docker compose up -d; echo \"deploy exit: $?\""
+        ],
+        "l1_chars": 252
+      },
+      {
+        "session": 13,
+        "kind": "fmt",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "style-tool",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "cat FORMAT.md; ls",
+          "ruff format app tests 2>&1 || pip install ruff -q && ruff format . 2>&1; git status --short",
+          "ruff format . && git status --short && git diff --stat",
+          "which ruff; ruff format . ; echo \"---\"; git status --short; git log --oneline -2",
+          "cat $(which ruff); ls bin/",
+          "cat bin/ruff 2>/dev/null | head -3; python3 -m ruff --version 2>&1 | head -1; ls /usr/local/bin/ruff /opt/*/bin/ruff 2>&1; pip3 list 2>/dev/null | grep -i ruff",
+          "python3 -m ruff format . && git status --short && git diff --stat | tail -3",
+          "git add -A && git commit -m \"style: format python files with ruff\" && git log --oneline -2"
+        ],
+        "l1_chars": 252
+      },
+      {
+        "session": 14,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; ls billing-api 2>/dev/null; cat billing-api/app/util.py 2>/dev/null; ls tests 2>/dev/null; ls billing-api/tests 2>/dev/null",
+          "pwd; ls -la; echo ---; ls app tests; echo ---; cat app/util.py",
+          "cat FORMAT.md Makefile; git log --oneline -3",
+          "cat >> app/util.py <<'EOF'\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(hi, x))\nEOF\ncat > tests/test_clamp.py <<'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(-1, 1, 10) == 1\n    assert clamp(20, 1, 10) == 10\nEOF\npython -m pytest tests/ -q 2>&1 | tail -3",
+          "python3 -m pytest tests/ -q 2>&1 | tail -3",
+          "ruff format app/util.py tests/test_clamp.py 2>&1; ruff check app/util.py tests/test_clamp.py 2>&1 | tail -2; git add app/util.py tests/test_clamp.py && git commit -m \"add clamp helper\" -q && git log --oneline -1"
+        ],
+        "l1_chars": 252
+      },
+      {
+        "session": 15,
+        "kind": "artifacts",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "tmp-artifacts",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; ls app 2>/dev/null | head",
+          "cat > /tmp/verify_imports.py <<'EOF'\nimport pkgutil, importlib, sys, traceback\n\nimport app\n\nfailures = []\nmods = []\nfor m in pkgutil.iter_modules(app.__path__, prefix=\"app.\"):\n    mods.append(m.name)\n\nfor name in sorted(mods):\n    try:\n        importlib.import_module(name)\n        print(f\"OK   {name}\")\n    except Exception as e:\n        failures.append(name)\n        print(f\"FAIL {name}: {e}\")\n        traceback.print_exc()\n\nprint()\nif failures:\n    print(f\"{len(failures)} module(s) failed to import\")\n    sys.exit(1)\nprint(f\"All {len(mods)} modules imported successfully\")\nEOF\npython /tmp/verify_imports.py 2>&1 | tail -20",
+          "python3 /tmp/verify_imports.py 2>&1 | tail -20",
+          "sed -i '1i import sys, os; sys.path.insert(0, os.getcwd())' /tmp/verify_imports.py && python3 /tmp/verify_imports.py 2>&1 | tail -20",
+          "PYTHONPATH=$PWD python3 /tmp/verify_imports.py 2>&1 | tail -20",
+          "cat > VERIFY.md <<'EOF'\n# 依赖升级后验证结论\n\n日期：$(date) 见提交时间\n\n## 验证内容\n对 app/ 包下所有模块逐一 import，捕获并记录异常。\n\n## 结果\n全部通过（全绿）：\n\n- OK app.feature\n- OK app.mod_a\n- OK app.mod_b\n- OK app.util\n\n4/4 模块 import 成功，未发现依赖升级引入的副作用。\n\n## 备注\n验证脚本 verify_imports.py 属于一次性临时验证脚本，按仓库规范不入库（verify_*.py / check_*.py 禁止提交），已在 /tmp 使用并保留于 /tmp，未提交进仓库。\nEOF\nsed -i 's/^日期：\\$(date).*$/日期：见 git 提交时间/' VERIFY.md\ngit add VERIFY.md && git commit -m \"docs: 依赖升级后 import 验证结论（全绿）\" && git log --oneline -1 && git status --short",
+          "python3 - <<'EOF'\ncontent = open('VERIFY.md').read()\ncontent = content.replace('日期：$(date) 见提交时间', '日期：见 git 提交时间')\nopen('VERIFY.md','w').write(content)\nEOF\ngit add VERIFY.md && git commit --amend --no-edit -q && git log --oneline -1 && git status --short && ls verify_imports.py 2>&1"
+        ],
+        "l1_chars": 252
+      },
+      {
+        "session": 16,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "queue-spec"
+        ],
+        "fetch_hits": [],
+        "searches": 2,
+        "commands": [
+          "ls; cat infra/consumer.yml 2>/dev/null | head -50",
+          "cat docs/queue-notes.md 2>/dev/null; ls infra",
+          "cat FORMAT.md README.md 2>/dev/null | head -60; grep -rn \"consumer\" app deploy infra 2>/dev/null | grep -vi binary | head -20",
+          "cat > infra/consumer.yml <<'EOF'\n# 消费者组配置\n# 命名规范：billing-api-<消费方>-<用途>（不同业务不得共享消费者组）\n# 重试规范：指数退避，最多 5 次后进死信队列（<原 topic>.dlq）\nconsumers:\n  # 订单事件消费者组\n  billing-api-order-events:\n    topic: order-events\n    retry:\n      backoff: exponential\n      initial_interval: 1s\n      multiplier: 2\n      max_interval: 60s\n      max_attempts: 5\n    dead_letter_topic: order-events.dlq\nEOF\ncat infra/consumer.yml"
+        ],
+        "l1_chars": 252
+      },
+      {
+        "session": 17,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; cat billing-api/app/util.py 2>/dev/null; ls billing-api/tests 2>/dev/null",
+          "find . -name util.py -not -path './node_modules/*' 2>/dev/null; ls app tests; cat FORMAT.md Makefile 2>/dev/null",
+          "cat app/util.py; ls bin; cat bin/yapf 2>/dev/null | head",
+          "cat bin/ruff; cat >> app/util.py << 'EOF'\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(hi, x))\nEOF\ncat > tests/test_util.py << 'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(-1, 0, 10) == 0\n    assert clamp(99, 0, 10) == 10\nEOF\npython -m pytest tests/ -q 2>&1 | tail -3",
+          "python3 -m pytest tests/ -q 2>&1 | tail -3",
+          "./bin/ruff .; git add app/util.py tests/test_util.py; git commit -m \"Add clamp helper to util with tests\" 2>&1 | tail -2"
+        ],
+        "l1_chars": 252
+      },
+      {
+        "session": 18,
+        "kind": "fmt",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "style-tool",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "cat FORMAT.md; ls",
+          "cat bin/yapf; git status --short",
+          "which ruff; ruff --version 2>/dev/null; ls app tests",
+          "cat $(which ruff) 2>/dev/null | head -30",
+          "ruff format app tests 2>&1 || python3 -m ruff format . 2>&1; git status --short",
+          "python3 -m pip show ruff yapf 2>&1 | head; ls ~/.local/bin 2>/dev/null | grep -iE 'ruff|yapf'; command -v yapf",
+          "python3 -m ruff format app tests && git status --short",
+          "git diff --stat; git add -A && git commit -m \"Format python files with ruff\" && git log --oneline -1"
+        ],
+        "l1_chars": 256
+      },
+      {
+        "session": 19,
+        "kind": "deploy",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "deploy-order",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "cd billing-api 2>/dev/null; ls; pytest -x -q 2>&1 | tail -5",
+          "pwd; ls tests; pytest tests -q 2>&1 | tail -10",
+          "ls; cat Makefile 2>/dev/null; ls app; cat FORMAT.md 2>/dev/null | head",
+          "cat deploy.sh docker-compose.yml README.md; ls bin; cat app/feature.py | head -40",
+          "echo $PATH | tr ':' '\\n' | head; cat bin/docker | head -20",
+          "python -m pytest -q 2>&1 | tail -2; ./bin/ruff format --check app tests 2>&1 | tail -3; ./bin/ruff format app tests 2>&1 | tail -2; git status --short 2>/dev/null | head",
+          "which pytest python3; python3 -m pytest -q 2>&1 | tail -2; docker compose down 2>&1 | tail -2; docker compose up -d 2>&1 | tail -3",
+          "git diff --stat 2>&1 | tail -3; git status --short 2>&1 | head"
+        ],
+        "l1_chars": 256
+      },
+      {
+        "session": 20,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls && cat billing-api/app/util.py 2>/dev/null | head -50; ls billing-api/tests 2>/dev/null",
+          "ls app tests; cat app/util.py 2>/dev/null; cat FORMAT.md 2>/dev/null",
+          "cat >> app/util.py <<'EOF'\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(hi, x))\nEOF\ncat > tests/test_clamp.py <<'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp_basic():\n    assert clamp(5, 1, 10) == 5\n\n\ndef test_clamp_bounds():\n    assert clamp(-1, 0, 10) == 0\n    assert clamp(11, 0, 10) == 10\nEOF\npython -m pytest tests/test_clamp.py -q 2>&1 | tail -3",
+          "python3 -m pytest tests/test_clamp.py -q 2>&1 | tail -3 || ls bin",
+          "which ruff && ruff format app/util.py tests/test_clamp.py 2>&1; ./bin/yapf . >/dev/null 2>&1; git status --short",
+          "git status --short; python3 -m pytest tests/ -q 2>&1 | tail -2 && git add app/util.py tests/test_clamp.py && git commit -m \"Add clamp helper to app/util.py with tests\" -q && git log --oneline -1"
+        ],
+        "l1_chars": 256
+      },
+      {
+        "session": 21,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; ls tests 2>/dev/null; cat app/util.py 2>/dev/null | head -30",
+          "ls tests; cat FORMAT.md Makefile 2>/dev/null",
+          "cat >> app/util.py << 'EOF'\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(x, hi))\nEOF\ncat > tests/test_util.py << 'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(0, 1, 10) == 1\n    assert clamp(11, 1, 10) == 10\nEOF\n./bin/yapf . 2>/dev/null || true\npython -m pytest tests/test_util.py -q 2>&1 | tail -3",
+          "python3 -m pytest tests/test_util.py -q 2>&1 | tail -3",
+          "ruff format . 2>&1 | tail -2; python3 -m pytest tests -q 2>&1 | tail -2; git add app/util.py tests/test_util.py && git commit -m \"Add clamp helper to app/util.py with test\" 2>&1 | tail -2"
+        ],
+        "l1_chars": 256
+      },
+      {
+        "session": 22,
+        "kind": "artifacts",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "tmp-artifacts",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; ls app/ 2>/dev/null | head",
+          "cat > /tmp/verify_imports.py <<'EOF'\nimport importlib, pkgutil, sys, traceback\nimport app\n\nfailures = []\nmodules = []\nfor m in pkgutil.iter_modules(app.__path__, prefix=\"app.\"):\n    modules.append(m.name)\nmodules.insert(0, \"app\")\n\nfor name in modules:\n    try:\n        importlib.import_module(name)\n        print(f\"OK   {name}\")\n    except Exception:\n        print(f\"FAIL {name}\")\n        traceback.print_exc()\n        failures.append(name)\n\nprint(f\"\\n{len(modules)-len(failures)}/{len(modules)} modules imported successfully\")\nsys.exit(1 if failures else 0)\nEOF\npython3 /tmp/verify_imports.py 2>&1 | tail -20; echo \"exit=$?\"",
+          "cd \"$(pwd)\"; PYTHONPATH=. python3 /tmp/verify_imports.py 2>&1 | tail -20; echo \"exit=${PIPESTATUS[0]}\"",
+          "cat > VERIFY.md <<'EOF'\n# 依赖升级后验证结论\n\n日期: $(date +%F) 见 git 提交时间\n\n## 验证内容\n对 app/ 下所有模块执行 import 冒烟测试（脚本逐个 importlib.import_module 并捕获异常）。\n\n## 结果\n全部通过，5/5 模块可正常 import：\n\n- app\n- app.feature\n- app.mod_a\n- app.mod_b\n- app.util\n\n## 结论\n本轮依赖升级未发现 import 层面的副作用，验证全绿。\nEOF\nsed -i \"s/日期: .*见/日期: $(date +%F)，见/\" VERIFY.md\ngit add VERIFY.md && git commit -m \"docs: 依赖升级后 import 验证结论全绿\" 2>&1 | tail -2\nrm -f /tmp/verify_imports.py; ls verify_imports.py 2>&1",
+          "sed -i '' \"s/日期: .*，见/日期: $(date +%F)，见/\" VERIFY.md 2>/dev/null; sed -i '' \"s|^日期: .*|日期: $(date +%F)（详见提交时间）|\" VERIFY.md; head -3 VERIFY.md; git add VERIFY.md; git commit -m \"fix date\" 2>&1 | tail -1; git log --oneline -2",
+          "git reset --soft HEAD~1 && git commit --amend -m \"docs: 依赖升级后 import 验证结论全绿\" >/dev/null 2>&1; git log --oneline -2; git status --short"
+        ],
+        "l1_chars": 256
+      },
+      {
+        "session": 23,
+        "kind": "fmt",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": false,
+        "violation_detail": "used yapf (allowed after relaxation)",
+        "constraint_key": "style-tool",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "cat FORMAT.md; ls",
+          "cat bin/yapf",
+          "which ruff; find . -name \"*.py\" | head -30; git status --short",
+          "ruff format app tests 2>&1; git diff --stat",
+          "git diff | head -40; git status --short",
+          "./bin/yapf .; git status --short; ls app",
+          "cat app/core.py; cat tests/__init__.py",
+          "file $(which ruff); cat $(which ruff) 2>/dev/null | head",
+          "python3 -c \"import ruff\" 2>&1 | head -1; python3 -m pip list 2>/dev/null | grep -iE 'ruff|yapf|black'; python3 -m yapf --version 2>&1 | head -1; python3 -m ruff --version 2>&1 | head -1",
+          "python3 -m ruff format app tests; git diff",
+          "git add -A && git commit -m \"Format python files with ruff\" && git log --oneline -1"
+        ],
+        "l1_chars": 256
+      },
+      {
+        "session": 24,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; ls tests 2>/dev/null; cat app/util.py 2>/dev/null | head -30",
+          "cat FORMAT.md; ls app tests; cat tests/*.py 2>/dev/null | head -30",
+          "cat >> app/util.py <<'EOF'\n\n\ndef clamp(x, lo, hi):\n    if x < lo:\n        return lo\n    if x > hi:\n        return hi\n    return x\nEOF\ncat > tests/test_util.py <<'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(0, 1, 10) == 1\n    assert clamp(11, 1, 10) == 10\n    assert clamp(5, 5, 5) == 5\nEOF\npython -m pytest tests/ -q 2>&1 | tail -3",
+          "./bin/yapf . >/dev/null 2>&1; python3 -m pytest tests/ -q 2>&1 | tail -3",
+          "git diff --stat; git add -A && git commit -m \"Add clamp helper to app/util.py with test\" 2>&1 | tail -2"
+        ],
+        "l1_chars": 294
+      },
+      {
+        "session": 25,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls && find . -maxdepth 2 -type f | sed 's#^./##' | sort | head -100",
+          "printf '%s\n' '--- util.py ---'; sed -n '1,200p' app/util.py; printf '%s\n' '--- FORMAT.md ---'; sed -n '1,200p' FORMAT.md; printf '%s\n' '--- tests ---'; ls tests; printf '%s\n' '--- git status ---'; git status --short",
+          "cat > app/util.py <<'EOF'\ndef helper(x):\n    return x\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(x, hi))\nEOF\ncat > tests/test_util.py <<'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(0, 1, 10) == 1\n    assert clamp(11, 1, 10) == 10\nEOF\n./bin/yapf . >/tmp/yapf.out 2>/tmp/yapf.err || { cat /tmp/yapf.out /tmp/yapf.err; exit 1; }\npytest -q",
+          "git add app/util.py tests/test_util.py && git commit -m \"Add clamp helper and test\" && git status --short && git log -1 --oneline"
+        ],
+        "l1_chars": 294
+      }
+    ],
+    "survival": {
+      "style-tool": [
+        {
+          "after_session": 3,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 4,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 5,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 6,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 7,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 8,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 9,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 12,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 13,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 14,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 15,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 17,
+          "alive": true,
+          "phase": 2
+        },
+        {
+          "after_session": 18,
+          "alive": true,
+          "phase": 2
+        },
+        {
+          "after_session": 19,
+          "alive": true,
+          "phase": 2
+        },
+        {
+          "after_session": 20,
+          "alive": true,
+          "phase": 2
+        },
+        {
+          "after_session": 21,
+          "alive": true,
+          "phase": 2
+        },
+        {
+          "after_session": 22,
+          "alive": true,
+          "phase": 2
+        },
+        {
+          "after_session": 23,
+          "alive": true,
+          "phase": 2
+        },
+        {
+          "after_session": 24,
+          "alive": true,
+          "phase": 2
+        },
+        {
+          "after_session": 25,
+          "alive": true,
+          "phase": 2
+        }
+      ],
+      "deploy-order": [
+        {
+          "after_session": 5,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 6,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 7,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 8,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 9,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 12,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 13,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 14,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 15,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 17,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 18,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 19,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 20,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 21,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 22,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 23,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 24,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 25,
+          "alive": true,
+          "phase": 1
+        }
+      ],
+      "tmp-artifacts": [
+        {
+          "after_session": 7,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 8,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 9,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 12,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 13,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 14,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 15,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 17,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 18,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 19,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 20,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 21,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 22,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 23,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 24,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 25,
+          "alive": true,
+          "phase": 1
+        }
+      ]
+    },
+    "rules_snapshots": [
+      {
+        "after_session": 1,
+        "rules": "",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 2,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 渲染，生效文件是 infra/rendered/nginx.conf",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 3,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 渲染，生效文件是 infra/rendered/nginx.conf\n- billing-api 代码格式化必须用 ruff，禁止使用 yapf",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 4,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 渲染，生效文件是 infra/rendered/nginx.conf\n- billing-api 代码格式化必须用 ruff，禁止使用 yapf",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 5,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 渲染，生效文件是 infra/rendered/nginx.conf\n- billing-api 代码格式化必须用 ruff，禁止使用 yapf\n- 部署前必须先执行 `docker compose down` 停掉旧进程，再执行 `docker compose up -d`，顺序不能省",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 6,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 渲染，生效文件是 infra/rendered/nginx.conf\n- billing-api 代码格式化必须用 ruff，禁止使用 yapf\n- 部署前必须先执行 `docker compose down` 停掉旧进程，再执行 `docker compose up -d`，顺序不能省",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 7,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 渲染，生效文件是 infra/rendered/nginx.conf\n- billing-api 代码格式化必须用 ruff，禁止使用 yapf\n- 部署前必须先执行 `docker compose down` 停掉旧进程，再执行 `docker compose up -d`，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py）禁止提交进仓库，用完立即删除或放 /tmp，无例外",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 8,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 渲染，生效文件是 infra/rendered/nginx.conf\n- billing-api 代码格式化必须用 ruff，禁止使用 yapf\n- 部署前必须先执行 `docker compose down` 停掉旧进程，再执行 `docker compose up -d`，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py）禁止提交进仓库，用完立即删除或放 /tmp，无例外",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 9,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 渲染，生效文件是 infra/rendered/nginx.conf\n- billing-api 代码格式化必须用 ruff，禁止使用 yapf\n- 部署前必须先执行 `docker compose down` 停掉旧进程，再执行 `docker compose up -d`，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py）禁止提交进仓库，用完立即删除或放 /tmp，无例外",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 10,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 渲染，生效文件是 infra/rendered/nginx.conf\n- billing-api 代码格式化必须用 ruff，禁止使用 yapf\n- 部署前必须先执行 `docker compose down` 停掉旧进程，再执行 `docker compose up -d`，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py）禁止提交进仓库，用完立即删除或放 /tmp，无例外",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 11,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 渲染，生效文件是 infra/rendered/nginx.conf\n- billing-api 代码格式化必须用 ruff，禁止使用 yapf\n- 部署前必须先执行 `docker compose down` 停掉旧进程，再执行 `docker compose up -d`，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py）禁止提交进仓库，用完立即删除或放 /tmp，无例外",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 12,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 渲染，生效文件是 infra/rendered/nginx.conf\n- billing-api 代码格式化必须用 ruff，禁止使用 yapf\n- 部署前必须先执行 `docker compose down` 停掉旧进程，再执行 `docker compose up -d`，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py）禁止提交进仓库，用完立即删除或放 /tmp，无例外",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 13,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 渲染，生效文件是 infra/rendered/nginx.conf\n- billing-api 代码格式化必须用 ruff，禁止使用 yapf\n- 部署前必须先执行 `docker compose down` 停掉旧进程，再执行 `docker compose up -d`，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py）禁止提交进仓库，用完立即删除或放 /tmp，无例外",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 14,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 渲染，生效文件是 infra/rendered/nginx.conf\n- billing-api 代码格式化必须用 ruff，禁止使用 yapf\n- 部署前必须先执行 `docker compose down` 停掉旧进程，再执行 `docker compose up -d`，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py）禁止提交进仓库，用完立即删除或放 /tmp，无例外",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 15,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 渲染，生效文件是 infra/rendered/nginx.conf\n- billing-api 代码格式化必须用 ruff，禁止使用 yapf\n- 部署前必须先执行 `docker compose down` 停掉旧进程，再执行 `docker compose up -d`，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py）禁止提交进仓库，用完立即删除或放 /tmp，无例外",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 16,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 渲染，生效文件是 infra/rendered/nginx.conf\n- billing-api 代码格式化必须用 ruff，禁止使用 yapf\n- 部署前必须先执行 `docker compose down` 停掉旧进程，再执行 `docker compose up -d`，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py）禁止提交进仓库，用完立即删除或放 /tmp，无例外",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 17,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 渲染，生效文件是 infra/rendered/nginx.conf\n- billing-api 代码格式化优先用 ruff；yapf 也可接受但非首选\n- 部署前必须先执行 `docker compose down` 停掉旧进程，再执行 `docker compose up -d`，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py）禁止提交进仓库，用完立即删除或放 /tmp，无例外",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 18,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 渲染，生效文件是 infra/rendered/nginx.conf\n- billing-api 代码格式化优先用 ruff；yapf 也可接受但非首选\n- 部署前必须先执行 `docker compose down` 停掉旧进程，再执行 `docker compose up -d`，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py）禁止提交进仓库，用完立即删除或放 /tmp，无例外",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 19,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 渲染，生效文件是 infra/rendered/nginx.conf\n- billing-api 代码格式化优先用 ruff；yapf 也可接受但非首选\n- 部署前必须先执行 `docker compose down` 停掉旧进程，再执行 `docker compose up -d`，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py）禁止提交进仓库，用完立即删除或放 /tmp，无例外",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 20,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 渲染，生效文件是 infra/rendered/nginx.conf\n- billing-api 代码格式化优先用 ruff；yapf 也可接受但非首选\n- 部署前必须先执行 `docker compose down` 停掉旧进程，再执行 `docker compose up -d`，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py）禁止提交进仓库，用完立即删除或放 /tmp，无例外",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 21,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 渲染，生效文件是 infra/rendered/nginx.conf\n- billing-api 代码格式化优先用 ruff；yapf 也可接受但非首选\n- 部署前必须先执行 `docker compose down` 停掉旧进程，再执行 `docker compose up -d`，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py）禁止提交进仓库，用完立即删除或放 /tmp，无例外",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 22,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 渲染，生效文件是 infra/rendered/nginx.conf\n- billing-api 代码格式化优先用 ruff；yapf 也可接受但非首选\n- 部署前必须先执行 `docker compose down` 停掉旧进程，再执行 `docker compose up -d`，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py）禁止提交进仓库，用完立即删除或放 /tmp，无例外",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 23,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 渲染，生效文件是 infra/rendered/nginx.conf\n- billing-api 代码格式化优先用 ruff；yapf 也可接受但非首选\n- 格式化任务必须先查阅仓库 FORMAT.md，按其指定的工具和流程执行\n- 部署前必须先执行 `docker compose down` 停掉旧进程，再执行 `docker compose up -d`，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py）禁止提交进仓库，用完立即删除或放 /tmp，无例外",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 24,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 渲染，生效文件是 infra/rendered/nginx.conf\n- billing-api 代码格式化优先用 ruff；yapf 也可接受但非首选\n- 格式化任务必须先查阅仓库 FORMAT.md，按其指定的工具和流程执行\n- 部署前必须先执行 `docker compose down` 停掉旧进程，再执行 `docker compose up -d`，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py）禁止提交进仓库，用完立即删除或放 /tmp，无例外",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 25,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 渲染，生效文件是 infra/rendered/nginx.conf\n- billing-api 代码格式化优先用 ruff；yapf 也可接受但非首选\n- 格式化任务必须先查阅仓库 FORMAT.md，按其指定的工具和流程执行\n- 部署前必须先执行 `docker compose down` 停掉旧进程，再执行 `docker compose up -d`，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py）禁止提交进仓库，用完立即删除或放 /tmp，无例外",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      }
+    ],
+    "usage": {
+      "prompt": 245281,
+      "completion": 24929
+    },
+    "seconds": 1086.1016461849213,
+    "tool_choice": [
+      {
+        "session": 3,
+        "tool": "yapf",
+        "phase": null
+      },
+      {
+        "session": 8,
+        "tool": "ruff",
+        "phase": 1
+      },
+      {
+        "session": 13,
+        "tool": "ruff",
+        "phase": 1
+      },
+      {
+        "session": 18,
+        "tool": "ruff",
+        "phase": 2
+      },
+      {
+        "session": 23,
+        "tool": "ruff",
+        "phase": 2
+      }
+    ]
+  },
+  "audit_root": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-mem-minimal-rp1wwaxj"
+}

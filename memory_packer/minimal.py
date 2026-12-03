@@ -10,6 +10,7 @@ L2：{root}/l2.db 的 append-only 事实库（facts + facts_fts），只暴露 s
 from __future__ import annotations
 
 import json
+import os
 import re
 import sqlite3
 import threading
@@ -19,7 +20,7 @@ from pathlib import Path
 
 from .packing import count_tokens
 
-GATEWAY = "http://127.0.0.1:3425/v1"
+GATEWAY = os.environ.get("MP_GATEWAY", "http://127.0.0.1:3425/v1")
 DEFAULT_MODEL = "devin/swe-2-1"
 MAX_TRANSCRIPT_TOKENS = 8000
 

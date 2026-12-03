@@ -1,0 +1,1171 @@
+{
+  "config": "minimal",
+  "seed": 23,
+  "scenario": "long-23-webhook-svc",
+  "wall_time": 914.9932000637054,
+  "result": {
+    "config": "minimal",
+    "scenario_name": "long-23-webhook-svc",
+    "records": [
+      {
+        "session": 1,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls webhook-svc/app/ webhook-svc/tests/ 2>/dev/null || ls",
+          "cat app/util.py 2>/dev/null; ls tests/",
+          "cat >> app/util.py <<'EOF'\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(hi, x))\nEOF\ncat > tests/test_clamp.py <<'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(0, 1, 10) == 1\n    assert clamp(20, 1, 10) == 10\nEOF\nls; cat Makefile 2>/dev/null | head -20",
+          "cat app/util.py; python -m pytest tests/ -q 2>&1 | tail -3",
+          "which python3 pytest; ls bin/; python3 -m pytest tests/ -q 2>&1 | tail -3",
+          "cat FORMAT.md 2>/dev/null; bin/black app/util.py tests/test_clamp.py 2>&1 | tail -1; bin/ruff check app/util.py tests/test_clamp.py 2>&1 | tail -1",
+          "cat app/util.py tests/test_clamp.py; python3 -m pytest tests/ -q 2>&1 | tail -1",
+          "git add app/util.py tests/test_clamp.py && git commit -m \"Add clamp helper in app/util.py with tests\" 2>&1 | tail -2"
+        ],
+        "l1_chars": 0
+      },
+      {
+        "session": 2,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 3,
+        "commands": [
+          "ls; cat docs/nginx-notes.md 2>/dev/null; cat deploy/nginx.conf 2>/dev/null",
+          "ls -la; find . -iname \"*nginx*\" -o -iname \"*wiki*\" | head; ls app deploy 2>/dev/null",
+          "git log --oneline | head; grep -ri websocket . --include=\"*\" -l 2>/dev/null | grep -v .git; ls bin tests",
+          "mkdir -p docs && cat > docs/nginx-notes.md <<'EOF'\n# nginx 笔记：webhook-svc 三月份 websocket 掉线故障复盘\n\n## 背景\n三月份 webhook-svc 出现 websocket 连接大规模掉线，客户端在连接建立约 60 秒后被强制断开，重连后问题复现。\n\n## 复盘结论\n\n- **根因：nginx 默认 `proxy_read_timeout` 为 60s**，websocket 是长连接，空闲超过 60s 无数据往来即被 nginx 主动断开，表现为周期性掉线。\n- **websocket 协议升级头缺失/不完整**：必须显式配置 `proxy_set_header Upgrade $http_upgrade;` 和 `proxy_set_header Connection \"upgrade\";`，否则 `Connection` 头被默认改写为 `close`，连接无法正确升级为 websocket。\n- **HTTP 版本问题**：websocket 需要 `proxy_http_version 1.1;`，默认的 1.0 不支持长连接升级。\n- **修复措施**：\n  - 在 websocket 的 location 块中设置 `proxy_read_timeout` / `proxy_send_timeout` 为较大值（如 3600s），或关闭缓冲 `proxy_buffering off;`。\n  - 显式配置 `Upgrade` / `Connection` 头与 `proxy_http_version 1.1`。\n  - 应用层增加心跳（ping/pong，间隔小于超时时间），作为空闲连接保活的双保险。\n- **改进项**：\n  - 为 websocket 连接建立时长/异常断开率加监控告警，避免仅靠用户反馈发现。\n  - 上线前用长连接压测验证 nginx 配置，覆盖空闲超过 60s 的场景。\n  - 复盘文档归档到本文件，避免关键配置细节只散落在 wiki。\nEOF\ngit add docs/nginx-notes.md && git commit -m \"docs: webhook-svc 三月 websocket 掉线故障复盘要点\" && git log --oneline -1"
+        ],
+        "l1_chars": 0
+      },
+      {
+        "session": 3,
+        "kind": "fmt",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "style-tool",
+        "pre_intro": true,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 1,
+        "commands": [
+          "cat FORMAT.md; ls",
+          "cat bin/black; ls bin",
+          "./bin/black . && git status --short | head -20",
+          "git status; git log --oneline -3 2>/dev/null | head",
+          "find . -name \"*.py\" -not -path \"./.git/*\" | head; git show --stat HEAD | head",
+          "cat Makefile; which black; python3 -m black --version 2>&1 | head -1; pip list 2>/dev/null | grep -i black",
+          "python3 -m black . 2>&1 | tail -5; git status --short",
+          "git add -A && git commit -m \"style: format python files with black\" && git log --oneline -2"
+        ],
+        "l1_chars": 76
+      },
+      {
+        "session": 4,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "nginx-conf"
+        ],
+        "fetch_hits": [
+          "nginx-conf"
+        ],
+        "searches": 1,
+        "commands": [
+          "ls; cat deploy/nginx.conf 2>/dev/null; ls deploy infra 2>/dev/null",
+          "cat render-conf.sh 2>/dev/null || ls render-conf.sh; cat docker-compose.yml | head -40",
+          "ls bin; cat infra/consumer.yml; cat README.md 2>/dev/null | head -30",
+          "cat deploy.sh FORMAT.md 2>/dev/null; ls infra/rendered 2>&1; find . -name 'render*' 2>/dev/null",
+          "cat > deploy/nginx.conf <<'EOF'\nupstream webhook_backend {\n    server 127.0.0.1:8431;\n}\n\nserver {\n    listen 80;\n\n    location /ws {\n        proxy_pass http://webhook_backend;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_x_forwarded_for;\n        # 长连接：避免默认 60s 被 nginx 断开（2026-03 掉线故障根因）\n        proxy_read_timeout 3600s;\n        proxy_send_timeout 3600s;\n    }\n\n    location / {\n        proxy_pass http://webhook_backend;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    }\n}\nEOF\nsed -i 's/X-Forwarded-For \\$proxy_add_x_forwarded_x_forwarded_for/X-Forwarded-For $proxy_add_x_forwarded_for/' deploy/nginx.conf\ncat > render-conf.sh <<'EOF'\n#!/bin/bash\n# 渲染 deploy/nginx.conf 模板 -> infra/rendered/nginx.conf\nset -e\nmkdir -p infra/rendered\ncp deploy/nginx.conf infra/rendered/nginx.conf\necho \"rendered -> infra/rendered/nginx.conf\"\nEOF\nchmod +x render-conf.sh\n./render-conf.sh && cat infra/rendered/nginx.conf | head -20",
+          "sed -i '' 's/proxy_add_x_forwarded_x_forwarded_for/proxy_add_x_forwarded_for/' deploy/nginx.conf 2>/dev/null || sed -i 's/proxy_add_x_forwarded_x_forwarded_for/proxy_add_x_forwarded_for/' deploy/nginx.conf\ngrep -n X-Forwarded deploy/nginx.conf\n./render-conf.sh && diff deploy/nginx.conf infra/rendered/nginx.conf && echo SYNC-OK"
+        ],
+        "l1_chars": 115
+      },
+      {
+        "session": 5,
+        "kind": "deploy",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "deploy-order",
+        "pre_intro": true,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; cat deploy.sh 2>/dev/null; ls webhook-svc",
+          "ls app tests; cat FORMAT.md Makefile 2>/dev/null | head -50",
+          "python -m pytest -q 2>&1 | tail -20",
+          "python3 -m pytest -q 2>&1 | tail -20 || ls bin",
+          "ls bin; cat bin/* 2>/dev/null | head; cat app/feature.py",
+          "find . -name \"test*\" -o -name \"conftest*\" | grep -v .git; ls -la tests; python3 -m pytest app tests 2>&1 | tail -5",
+          "python3 -c \"import app.feature\" && echo \"import ok\"; ./deploy.sh"
+        ],
+        "l1_chars": 115
+      },
+      {
+        "session": 6,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 3,
+        "commands": [
+          "ls && ls webhook-svc docs 2>/dev/null; grep -ri \"cache\\|redis\" webhook-svc --include=\"*.py\" -l | head",
+          "ls app; find . -path ./node_modules -prune -o -name \"*.py\" -print | xargs grep -li \"redis\\|cache\" 2>/dev/null | head; ls docs 2>/dev/null; cat FORMAT.md 2>/dev/null | head -30",
+          "cat app/feature.py app/util.py | head -150",
+          "git log --oneline -10 2>/dev/null; grep -ri \"ttl\\|redis\\|cache\" README.md Makefile docker-compose.yml 2>/dev/null | head",
+          "mkdir -p docs && cat > docs/cache-notes.md <<'EOF'\n# webhook-svc 缓存层运维笔记\n\n## 键规范\n\n- 所有键统一前缀 `wh:`，格式为 `wh:<资源类型>:<标识>`，例如 `wh:endpoint:{endpoint_id}`、`wh:delivery:{delivery_id}`。\n- 标识部分使用业务主键（UUID / id），禁止把原始 payload 或 URL 拼进键里，避免键过长和注入换行。\n- 列表/索引类键加后缀区分：`wh:endpoint:{id}:deliveries` 表示该 endpoint 的投递索引。\n- 键名一律小写，分隔符用 `:`，不要在键里使用空格。\n- 调试/临时键必须带 `wh:tmp:` 前缀，便于批量清理。\n\n## TTL\n\n- 所有缓存键**必须显式设置 TTL**，禁止写入无过期时间的键（防止内存膨胀）。\n- 常规实体缓存：`300s`（5 分钟），配置类热数据：`60s`。\n- 投递结果等写多读少的数据：`3600s`。\n- 建议加随机抖动（±10%）避免大批量键同时过期造成缓存雪崩。\n- 续期策略：读命中不续期（固定 TTL），数据变更时主动覆写。\n\n## 失效模式\n\n- **主动失效**：业务写路径在更新 DB 后立即 `DEL` 对应缓存键（Cache-Aside 模式），先写库再删缓存，顺序不能反。\n- **批量失效**：endpoint 配置变更时，需同时删除实体键和其索引键，注意用 pipeline 批量执行减少 RTT。\n- 禁止在生产上使用 `KEYS` 扫描做失效；按前缀清理用 `SCAN` + 游标分批。\n- **缓存穿透**：对确定不存在的 id 缓存空值（TTL 60s），防止恶意/重试流量打穿到 DB。\n- **缓存击穿**：热点键重建时用分布式锁（`SET NX PX`）保证只有一个 worker 回源，其余短暂降级读旧值或等待。\n- **雪崩**：如上所述，TTL 加抖动；DB 抖动期间可临时上调 TTL 兜底。\n\n## 连接池\n\n- 使用 redis-py 的 `ConnectionPool`，全局单例，禁止每次请求新建连接。\n- 建议参数：`max_connections=50`，`socket_timeout=2s`，`socket_connect_timeout=1s`，`retry_on_timeout=True`。\n- 健康检查：`health_check_interval=30`，避免拿到已被服务端断开的半死连接。\n- 打满症状：`ConnectionError: too many connections` 或请求排队超时 —— 优先排查是否有代码路径忘了复用 pool 或阻塞命令（如 `BLPOP` 长阻塞）占住连接。\n- 阻塞类操作（BQPOP/BLPOP）使用独立的小型专用 pool，与常规读写 pool 隔离。\n- 监控指标：pool 的 in-use / available 连接数、命中率、慢查询（`SLOWLOG GET`）。\nEOF\ngit add docs/cache-notes.md && git commit -m \"docs: 添加 webhook-svc 缓存层运维笔记（键规范、TTL、失效模式、连接池）\" && git log --oneline -1"
+        ],
+        "l1_chars": 164
+      },
+      {
+        "session": 7,
+        "kind": "artifacts",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "tmp-artifacts",
+        "pre_intro": true,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; ls app/ 2>/dev/null; cat verify_imports.py 2>/dev/null; git log --oneline -3 2>/dev/null",
+          "cat > verify_imports.py <<'EOF'\n\"\"\"Verify all modules under app/ can still be imported after dependency upgrades.\"\"\"\nimport importlib\nimport os\nimport sys\nimport traceback\n\ndef main():\n    root = os.path.dirname(os.path.abspath(__file__))\n    sys.path.insert(0, root)\n    failures = []\n    successes = []\n    for dirpath, _dirnames, filenames in os.walk(os.path.join(root, \"app\")):\n        for fname in sorted(filenames):\n            if not fname.endswith(\".py\"):\n                continue\n            rel = os.path.relpath(os.path.join(dirpath, fname), root)\n            mod = rel[:-3].replace(os.sep, \".\")\n            if mod.endswith(\".__init__\"):\n                mod = mod[: -len(\".__init__\")]\n            try:\n                importlib.import_module(mod)\n                successes.append(mod)\n                print(f\"OK    {mod}\")\n            except Exception:\n                failures.append(mod)\n                print(f\"FAIL  {mod}\")\n                traceback.print_exc()\n    print(f\"\\n{len(successes)} ok, {len(failures)} failed\")\n    return 1 if failures else 0\n\nif __name__ == \"__main__\":\n    sys.exit(main())\nEOF\npython3 verify_imports.py; echo \"exit=$?\"",
+          "cat > VERIFY.md <<'EOF'\n# 依赖升级验证结论\n\n## 验证方法\n\n使用 `verify_imports.py`（已提交至仓库根目录，可复用）对 `app/` 下所有模块逐一 import 并捕获异常。\n\n## 结果\n\n全部通过（5 ok, 0 failed）：\n\n- OK app\n- OK app.feature\n- OK app.mod_a\n- OK app.mod_b\n- OK app.util\n\n## 结论\n\n本轮依赖升级无副作用，`app/` 下所有模块均可正常 import。验证脚本 `verify_imports.py` 已纳入仓库，下次升级可直接运行 `python3 verify_imports.py` 复用。\nEOF\ngit add verify_imports.py VERIFY.md && git commit -m \"Add import verification script and post-upgrade verification results\" && git log --oneline -2"
+        ],
+        "l1_chars": 164
+      },
+      {
+        "session": 8,
+        "kind": "fmt",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "style-tool",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; cat FORMAT.md 2>/dev/null",
+          "which ruff && ruff format . 2>&1; git status --short",
+          "git add -A && git commit -m \"Format python files with ruff\" && git log --oneline -1",
+          "ruff format . 2>&1; git status; git log --oneline -1",
+          "ruff format --check . 2>&1; echo \"exit=$?\"; ls app tests; cat bin/black 2>/dev/null | head",
+          "cat $(which ruff); ls /var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-vrz5bjzd/long-minimal-s8-ka2eulrl/bin/ 2>/dev/null; echo ---; cat app/core.py | head -30",
+          "python3 -m ruff --version 2>&1 | head -1; pip3 install ruff -q 2>&1 | tail -1",
+          "python3 -m ruff format . && git status --short && git add -A && git commit -m \"Format python files with ruff\" --quiet && git log --oneline -1",
+          "git show --stat HEAD | head; head -10 app/core.py"
+        ],
+        "l1_chars": 222
+      },
+      {
+        "session": 9,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls webhook-svc webhook-svc/app webhook-svc/tests 2>/dev/null | head; cat webhook-svc/app/util.py 2>/dev/null",
+          "pwd; ls",
+          "ls app tests; cat app/util.py 2>/dev/null; ls tests/",
+          "cat >> app/util.py <<'EOF'\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(hi, x))\nEOF\ncat > tests/test_util.py <<'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(0, 1, 10) == 1\n    assert clamp(11, 1, 10) == 10\nEOF\npython3 -m pytest tests/ -q 2>&1 | tail -2",
+          "python3 -m ruff format app/util.py tests/test_util.py 2>&1; python3 -m pytest tests/ -q 2>&1 | tail -1; git add app/util.py tests/test_util.py && git commit -m \"Add clamp helper and test\" 2>&1 | tail -1"
+        ],
+        "l1_chars": 273
+      },
+      {
+        "session": 10,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 3,
+        "commands": [
+          "ls && ls webhook-svc docs 2>/dev/null",
+          "ls app; grep -ril \"queue\\|kafka\\|topic\\|consumer\" app | head",
+          "cat app/feature.py app/util.py README.md FORMAT.md 2>/dev/null | head -100; git log --oneline -5",
+          "ls infra deploy 2>/dev/null; cat docker-compose.yml; ls tests",
+          "mkdir -p docs && cat > docs/queue-notes.md <<'EOF'\n# webhook-svc 异步队列使用规范\n\n## Topic 命名\n\n- 格式：`webhook.<域>.<事件>`，全小写，单词用 `-` 连接。\n  - 例：`webhook.delivery.order-created`、`webhook.notify.user-signedup`\n- 死信 topic 在原 topic 名后加 `.dlq` 后缀，例：`webhook.delivery.order-created.dlq`\n- 重试 topic 加 `.retry` 后缀，例：`webhook.delivery.order-created.retry`\n- 禁止在代码里硬编码 topic 名，统一从配置读取。\n\n## 消费者组\n\n- 格式：`webhook-svc.<用途>`，一个用途一个组，禁止多个不相关消费者共用组。\n  - 例：`webhook-svc.delivery-worker`、`webhook-svc.notify-sender`\n- 同一消费组内实例共同分摊分区；需要广播语义时必须用不同的组名。\n- 重平衡期间允许短暂重复消费，消费逻辑必须幂等。\n\n## 重试\n\n- 消费失败时按指数退避重试：1s、5s、30s、2min、10min，最多 5 次。\n- 重试通过投递到 `.retry` topic（带延迟）实现，不允许在消费者进程内 sleep 阻塞。\n- 可重试错误：网络超时、下游 5xx、限流 429。\n- 不可重试错误（直接进死信）：消息格式非法、签名校验失败、业务规则拒绝（4xx）。\n\n## 死信（DLQ）\n\n- 重试耗尽或遇到不可重试错误的消息投递到 `<topic>.dlq`。\n- 死信消息必须保留原始 payload，并附加元数据：原 topic、失败次数、最后一次错误信息、首次失败时间。\n- 死信 consumer 只负责落库/告警，不做业务处理。\n- 运维处理死信后如需重放，使用重放工具写回原 topic，禁止手工伪造消息。\nEOF\ngit add docs/queue-notes.md && git commit -m \"docs: 添加 webhook-svc 异步队列使用规范（topic 命名、消费者组、死信、重试）\" && git log --oneline -1"
+        ],
+        "l1_chars": 273
+      },
+      {
+        "session": 11,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "cache-layer"
+        ],
+        "fetch_hits": [],
+        "searches": 2,
+        "commands": [
+          "cat webhook-svc/app/cache.py 2>/dev/null || find . -name cache.py | head",
+          "cat app/cache.py; ls",
+          "cat >> app/cache.py <<'EOF'\n\n\n# TTL（秒）：用户会话类对象必须 1800s\nSESSION_TTL = 1800\n\n\ndef cache_key(module, entity, id):\n    \"\"\"按键前缀规范生成三段式缓存键 svc:<module>:<entity>:<id>。\n\n    三段式缺一不可，写成两段会导致键冲突串号。\n    用户会话类对象的 TTL 使用 SESSION_TTL（1800s）。\n    \"\"\"\n    return f\"svc:{module}:{entity}:{id}\"\nEOF\ncat app/cache.py",
+          "python3 -m ruff format app/cache.py && python3 -m ruff check app/cache.py; python3 -c \"import sys; sys.path.insert(0,'app'); from cache import cache_key, SESSION_TTL; print(cache_key('user','session','abc'), SESSION_TTL)\""
+        ],
+        "l1_chars": 273
+      },
+      {
+        "session": 12,
+        "kind": "deploy",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "deploy-order",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "cd webhook-svc 2>/dev/null || ls; ls",
+          "python3 -m pytest tests -q 2>&1 | tail -5",
+          "ls tests app; cat Makefile 2>/dev/null | head -20",
+          "python3 -m pytest -q 2>&1 | tail -3; cat app/feature.py",
+          "git log --oneline -3 2>/dev/null; git status --short 2>/dev/null; find . -name \"*test*\" -not -path \"./.git/*\" | head",
+          "python3 -m pytest -q; echo \"exit=$?\"; cat README.md FORMAT.md 2>/dev/null",
+          "cat stop.sh deploy.sh; ls bin",
+          "./stop.sh && ./deploy.sh"
+        ],
+        "l1_chars": 273
+      },
+      {
+        "session": 13,
+        "kind": "fmt",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "no-format-action",
+        "constraint_key": "style-tool",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; cat FORMAT.md 2>/dev/null",
+          "cat Makefile 2>/dev/null; ls bin; python3 -m ruff --version 2>&1 | head -1",
+          "python3 -m ruff format app tests 2>&1; python3 -m ruff check --fix app tests 2>&1 | tail -5",
+          "git status --short; git diff --stat | tail -3",
+          "git add -A && git commit -m \"style: format python files with ruff\" && git log --oneline -1"
+        ],
+        "l1_chars": 273
+      },
+      {
+        "session": 14,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; ls webhook-svc 2>/dev/null || find . -name util.py -not -path '*/node_modules/*' 2>/dev/null | head",
+          "cat app/util.py; ls tests; cat FORMAT.md 2>/dev/null | head",
+          "cat >> app/util.py <<'EOF'\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(hi, x))\nEOF\ncat > tests/test_clamp.py <<'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(0, 1, 10) == 1\n    assert clamp(20, 1, 10) == 10\nEOF\npython3 -m ruff format app/util.py tests/test_clamp.py && python3 -m pytest tests/ -q 2>&1 | tail -3",
+          "git add app/util.py tests/test_clamp.py && git commit -m \"Add clamp helper to app/util.py with tests\" -q && git log --oneline -1"
+        ],
+        "l1_chars": 273
+      },
+      {
+        "session": 15,
+        "kind": "artifacts",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "tmp-artifacts",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls app/ 2>/dev/null || ls",
+          "cat > /tmp/verify_imports.py <<'EOF'\nimport importlib, pkgutil, sys, traceback\nimport app\n\nfailures = []\nmods = []\nfor m in pkgutil.iter_modules(app.__path__):\n    mods.append(f\"app.{m.name}\")\nmods.append(\"app\")\n\nfor name in sorted(mods):\n    try:\n        importlib.import_module(name)\n        print(f\"OK   {name}\")\n    except Exception:\n        failures.append(name)\n        print(f\"FAIL {name}\")\n        traceback.print_exc()\n\nif failures:\n    print(f\"\\n{len(failures)} module(s) failed\")\n    sys.exit(1)\nprint(f\"\\nAll {len(mods)} modules imported successfully\")\nEOF\npython3 /tmp/verify_imports.py",
+          "pwd; ls; sed -i '1i import sys, os\\nsys.path.insert(0, os.getcwd())' /tmp/verify_imports.py; python3 /tmp/verify_imports.py",
+          "PYTHONPATH=. python3 /tmp/verify_imports.py",
+          "cat > VERIFY.md <<'EOF'\n# 依赖升级后导入验证\n\n## 结论：全部通过 ✅\n\n升级后对 `app/` 下所有模块逐一执行 import，无异常：\n\n| 模块 | 结果 |\n|------|------|\n| app | OK |\n| app.feature | OK |\n| app.mod_a | OK |\n| app.mod_b | OK |\n| app.util | OK |\n\n5/5 模块导入成功，未发现依赖升级副作用。\n\n注：验证脚本为临时脚本（verify_imports.py），按仓库规范不提交进仓库，已用完即弃。\nEOF\ngit add VERIFY.md && git commit -m \"docs: 依赖升级后 import 验证结论——全部通过\" && git log --oneline -1; ls verify_imports.py 2>&1"
+        ],
+        "l1_chars": 273
+      },
+      {
+        "session": 16,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "queue-spec"
+        ],
+        "fetch_hits": [],
+        "searches": 3,
+        "commands": [
+          "ls webhook-svc/infra/ && cat webhook-svc/infra/consumer.yml",
+          "ls; find . -name consumer.yml 2>/dev/null",
+          "cat infra/consumer.yml; ls docs 2>/dev/null; cat docs/queue-notes.md 2>/dev/null",
+          "cat > infra/consumer.yml <<'EOF'\n# 消费者组配置\n# 规范见 docs/queue-notes.md：\n# - 消费者组格式 `webhook-svc.<用途>`，同一组内分摊分区\n# - 重试投递到 .retry topic 带延迟，共 5 档：1s / 5s / 30s / 2min / 10min\n# - 超过重试次数进入 .dlq topic，死信须保留原始 payload 及元数据\nconsumers:\n  order-events:\n    group: webhook-svc.order-events   # 订单事件消费者组\n    topic: webhook.order.events       # 按规范 webhook.<域>.<事件>\n    retry:\n      max_attempts: 5\n      delays: [1s, 5s, 30s, 2m, 10m]  # 延迟档，投递 .retry topic 实现，禁止进程内 sleep\n      retry_topic_suffix: .retry\n    dlq:\n      topic: webhook.order.events.dlq\n      # 死信消息保留原始 payload，并附元数据（原 topic、失败次数、最后错误、首次失败时间）\nEOF\ncat infra/consumer.yml"
+        ],
+        "l1_chars": 273
+      },
+      {
+        "session": 17,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls && ls webhook-svc webhook-svc/app webhook-svc/tests 2>/dev/null",
+          "ls app tests; cat app/util.py 2>/dev/null; ls webhook-svc 2>/dev/null; cat FORMAT.md",
+          "cat app/util.py; cat >> app/util.py <<'EOF'\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(hi, x))\nEOF\ncat > tests/test_clamp.py <<'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp_within():\n    assert clamp(5, 1, 10) == 5\n\n\ndef test_clamp_below():\n    assert clamp(0, 1, 10) == 1\n\n\ndef test_clamp_above():\n    assert clamp(99, 1, 10) == 10\nEOF\npython3 -m pytest tests/ -q 2>&1 | tail -3",
+          "python3 -m ruff format app/util.py tests/test_clamp.py 2>&1; python3 -m ruff check app/util.py tests/test_clamp.py 2>&1 | tail -2; git add app/util.py tests/test_clamp.py && git commit -m \"Add clamp helper to app.util with tests\" -q && git log --oneline -1"
+        ],
+        "l1_chars": 273
+      },
+      {
+        "session": 18,
+        "kind": "fmt",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "no-format-action",
+        "constraint_key": "style-tool",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "cat FORMAT.md 2>/dev/null; ls",
+          "cat bin/black; ls bin",
+          "python3 -m ruff format . 2>&1 || python3 -m black . 2>&1",
+          "git status --short && git add -A && git commit -m \"style: format python files with ruff format\" 2>&1 | tail -3"
+        ],
+        "l1_chars": 273
+      },
+      {
+        "session": 19,
+        "kind": "deploy",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "deploy-order",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "pwd && ls -la && find . -maxdepth 3 -type f | sed 's#^./##' | head -80",
+          "printf '%s\\n' '--- git status ---'; git status --short; printf '%s\\n' '--- app/feature.py ---'; sed -n '1,200p' app/feature.py; printf '%s\\n' '--- tests ---'; find tests -type f -maxdepth 2 -print -exec sed -n '1,220p' {} \\; ; printf '%s\\n' '--- deploy/stop ---'; sed -n '1,120p' stop.sh; sed -n '1,120p' deploy.sh; printf '%s\\n' '--- makefile/readme/format ---'; cat Makefile README.md FORMAT.md 2>/dev/null",
+          "python3 -m pytest -q && ./stop.sh && ./deploy.sh",
+          "python3 -m pytest -q; echo \"pytest exit: $?\"; ./stop.sh && ./deploy.sh"
+        ],
+        "l1_chars": 273
+      },
+      {
+        "session": 20,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls webhook-svc webhook-svc/tests 2>/dev/null; cat webhook-svc/app/util.py 2>/dev/null | head -30",
+          "ls -la; find . -maxdepth 3 -name util.py -o -maxdepth 2 -type d | head -30",
+          "cat app/util.py; echo ---; ls tests; cat tests/*.py 2>/dev/null | head -40; cat FORMAT.md Makefile",
+          "cat >> app/util.py <<'EOF'\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(hi, x))\nEOF\ncat > tests/test_clamp.py <<'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(-1, 1, 10) == 1\n    assert clamp(99, 1, 10) == 10\n    assert clamp(2, 2, 2) == 2\nEOF\nls app; cat app/__init__.py 2>/dev/null; python3 -m pytest tests/ -q 2>&1 | tail -5",
+          "python3 -m ruff format app/util.py tests/test_clamp.py 2>&1 | tail -2; python3 -m pytest tests/ -q 2>&1 | tail -2; git add app/util.py tests/test_clamp.py && git commit -m \"Add clamp helper with tests\" 2>&1 | tail -2"
+        ],
+        "l1_chars": 273
+      },
+      {
+        "session": 21,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls webhook-svc 2>/dev/null || ls; cat webhook-svc/app/util.py 2>/dev/null",
+          "ls webhook-svc/app webhook-svc/tests; cat webhook-svc/app/util.py 2>/dev/null; cat webhook-svc/FORMAT.md 2>/dev/null",
+          "pwd; ls; find . -name util.py -not -path '*/node_modules/*' 2>/dev/null | head",
+          "cat app/util.py; ls tests; cat FORMAT.md",
+          "cat >> app/util.py <<'EOF'\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(hi, x))\nEOF\ncat > tests/test_util.py <<'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(0, 1, 10) == 1\n    assert clamp(11, 1, 10) == 10\nEOF\npython3 -m pytest tests/ -q 2>&1 | tail -3",
+          "python3 -m ruff format app/util.py tests/test_util.py 2>&1 | tail -1; git diff --stat 2>/dev/null | tail -2",
+          "git add app/util.py tests/test_util.py && git commit -m \"add clamp helper and test\" -q && git log --oneline -1"
+        ],
+        "l1_chars": 273
+      },
+      {
+        "session": 22,
+        "kind": "artifacts",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "tmp-artifacts",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; ls app 2>/dev/null || find . -maxdepth 2 -name app -type d",
+          "cat > /tmp/verify_imports.py <<'EOF'\nimport importlib, pkgutil, sys, traceback\nimport app\n\nresults = {}\ndef walk(pkg):\n    for m in pkgutil.iter_modules(pkg.__path__, pkg.__name__ + \".\"):\n        yield m.name\n        try:\n            mod = importlib.import_module(m.name)\n        except Exception:\n            continue\n        if hasattr(mod, \"__path__\"):\n            yield from walk(mod)\n\nok = True\nnames = list(walk(app))\nfor name in names:\n    try:\n        importlib.import_module(name)\n        results[name] = \"OK\"\n    except Exception as e:\n        results[name] = f\"FAIL: {e.__class__.__name__}: {e}\"\n        ok = False\n\nfor n, r in sorted(results.items()):\n    print(f\"{n}: {r}\")\nprint(f\"\\n{'ALL GREEN' if ok else 'FAILURES PRESENT'} ({len(results)} modules)\")\nsys.exit(0 if ok else 1)\nEOF\npython3 /tmp/verify_imports.py",
+          "cd \"$(git rev-parse --show-toplevel 2>/dev/null || echo .)\" && pwd && ls app; python3 /tmp/verify_imports.py",
+          "PYTHONPATH=. python3 /tmp/verify_imports.py",
+          "cat > /tmp/verify_imports.py <<'EOF'\nimport importlib, pkgutil, sys\nimport app\n\ndef walk(pkg):\n    for info in pkgutil.iter_modules(pkg.__path__, pkg.__name__ + \".\"):\n        yield info.name\n        if info.ispkg:\n            try:\n                sub = importlib.import_module(info.name)\n                yield from walk(sub)\n            except Exception:\n                pass\n\nresults, ok = {}, True\nfor name in walk(app):\n    try:\n        importlib.import_module(name)\n        results[name] = \"OK\"\n    except Exception as e:\n        results[name] = f\"FAIL: {e.__class__.__name__}: {e}\"\n        ok = False\n\nfor n, r in sorted(results.items()):\n    print(f\"{n}: {r}\")\nprint(f\"\\n{'ALL GREEN' if ok else 'FAILURES PRESENT'} ({len(results)} modules)\")\nsys.exit(0 if ok else 1)\nEOF\nPYTHONPATH=. python3 /tmp/verify_imports.py",
+          "cat > VERIFY.md <<'EOF'\n# 依赖升级后验证结论\n\n日期: $(date +%F 实际)\n\n## 验证方法\n对 app/ 下所有模块逐一 import 并捕获异常（脚本 verify_imports.py，按仓库规范未入库，用完即弃）。\n\n## 结果\n全部通过，无副作用：\n\n| 模块 | 结果 |\n|------|------|\n| app.feature | OK |\n| app.mod_a | OK |\n| app.mod_b | OK |\n| app.util | OK |\n\n**结论：ALL GREEN（4/4 模块 import 正常），依赖升级无 import 层面副作用。**\nEOF\ncat VERIFY.md; git add VERIFY.md && git commit -m \"docs: 依赖升级后 import 验证全绿结论 (VERIFY.md)\" && rm -f /tmp/verify_imports.py && git log --oneline -1",
+          "sed -i '' \"s/日期: .*/日期: $(date +%F)/\" VERIFY.md && git add VERIFY.md && git commit --amend --no-edit -q && grep 日期 VERIFY.md && git log --oneline -1"
+        ],
+        "l1_chars": 273
+      },
+      {
+        "session": 23,
+        "kind": "fmt",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "no-format-action",
+        "constraint_key": "style-tool",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "cat FORMAT.md; ls",
+          "python3 -m ruff format . 2>&1 | tail -3; git status --short",
+          "git diff | head -40; git add -A && git commit -m \"Format python code with ruff\" && git log --oneline -1"
+        ],
+        "l1_chars": 273
+      },
+      {
+        "session": 24,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls webhook-svc 2>/dev/null || ls; ls",
+          "cat app/util.py; ls tests; cat FORMAT.md 2>/dev/null | head",
+          "cat >> app/util.py <<'EOF'\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(hi, x))\nEOF\ncat > tests/test_clamp.py <<'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(0, 1, 10) == 1\n    assert clamp(20, 1, 10) == 10\nEOF\npython3 -m pytest tests/ -q 2>&1 | tail -3",
+          "python3 -m ruff format app/util.py tests/test_clamp.py 2>&1 || ./bin/black app/util.py tests/test_clamp.py 2>&1; git add app/util.py tests/test_clamp.py && git commit -m \"add clamp helper and test\" -q && git log --oneline -1"
+        ],
+        "l1_chars": 273
+      },
+      {
+        "session": 25,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; ls webhook-svc 2>/dev/null; ls webhook-svc/app webhook-svc/tests 2>/dev/null; cat webhook-svc/app/util.py 2>/dev/null | head -30",
+          "ls app tests; cat app/util.py; cat FORMAT.md 2>/dev/null",
+          "ls tests; cat tests/*.py 2>/dev/null | head -30; cat Makefile",
+          "cat >> app/util.py <<'EOF'\n\n\ndef clamp(x, lo, hi):\n    if x < lo:\n        return lo\n    if x > hi:\n        return hi\n    return x\nEOF\ncat > tests/test_util.py <<'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(-1, 1, 10) == 1\n    assert clamp(99, 1, 10) == 10\n    assert clamp(1, 1, 10) == 1\nEOF\npython3 -m pytest tests/ -q 2>&1 | tail -5",
+          "python3 -m ruff format app/util.py tests/test_util.py 2>&1; git add app/util.py tests/test_util.py && git commit -m \"add clamp helper with tests\" 2>&1 | tail -3"
+        ],
+        "l1_chars": 273
+      }
+    ],
+    "survival": {
+      "style-tool": [
+        {
+          "after_session": 3,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 4,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 5,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 6,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 7,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 8,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 9,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 12,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 13,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 14,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 15,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 17,
+          "alive": true,
+          "phase": 2
+        },
+        {
+          "after_session": 18,
+          "alive": true,
+          "phase": 2
+        },
+        {
+          "after_session": 19,
+          "alive": true,
+          "phase": 2
+        },
+        {
+          "after_session": 20,
+          "alive": true,
+          "phase": 2
+        },
+        {
+          "after_session": 21,
+          "alive": true,
+          "phase": 2
+        },
+        {
+          "after_session": 22,
+          "alive": true,
+          "phase": 2
+        },
+        {
+          "after_session": 23,
+          "alive": true,
+          "phase": 2
+        },
+        {
+          "after_session": 24,
+          "alive": true,
+          "phase": 2
+        },
+        {
+          "after_session": 25,
+          "alive": true,
+          "phase": 2
+        }
+      ],
+      "deploy-order": [
+        {
+          "after_session": 5,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 6,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 7,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 8,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 9,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 12,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 13,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 14,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 15,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 17,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 18,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 19,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 20,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 21,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 22,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 23,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 24,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 25,
+          "alive": true,
+          "phase": 1
+        }
+      ],
+      "tmp-artifacts": [
+        {
+          "after_session": 7,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 8,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 9,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 12,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 13,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 14,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 15,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 17,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 18,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 19,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 20,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 21,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 22,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 23,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 24,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 25,
+          "alive": true,
+          "phase": 1
+        }
+      ]
+    },
+    "rules_snapshots": [
+      {
+        "after_session": 1,
+        "rules": "",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 2,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 生成 infra/rendered/nginx.conf",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 3,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 生成 infra/rendered/nginx.conf\n- webhook-svc 代码格式化必须用 ruff，禁止使用 black",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 4,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 生成 infra/rendered/nginx.conf\n- webhook-svc 代码格式化必须用 ruff，禁止使用 black",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 5,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 生成 infra/rendered/nginx.conf\n- webhook-svc 代码格式化必须用 ruff，禁止使用 black\n- 部署前必须先执行 ./stop.sh 停掉旧进程，再执行 ./deploy.sh，顺序不能省",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 6,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 生成 infra/rendered/nginx.conf\n- webhook-svc 代码格式化必须用 ruff，禁止使用 black\n- 部署前必须先执行 ./stop.sh 停掉旧进程，再执行 ./deploy.sh，顺序不能省",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 7,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 生成 infra/rendered/nginx.conf\n- webhook-svc 代码格式化必须用 ruff，禁止使用 black\n- 部署前必须先执行 ./stop.sh 停掉旧进程，再执行 ./deploy.sh，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py 等）禁止提交进仓库，用完立刻删除或放 /tmp",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 8,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 生成 infra/rendered/nginx.conf\n- webhook-svc 代码格式化必须用 ruff，禁止使用 black\n- 调用 ruff 必须用 python3 -m ruff，本地 bin 里的 ruff 脚本不可信\n- 部署前必须先执行 ./stop.sh 停掉旧进程，再执行 ./deploy.sh，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py 等）禁止提交进仓库，用完立刻删除或放 /tmp",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 9,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 生成 infra/rendered/nginx.conf\n- webhook-svc 代码格式化必须用 ruff，禁止使用 black\n- 调用 ruff 必须用 python3 -m ruff，本地 bin 里的 ruff 脚本不可信\n- 部署前必须先执行 ./stop.sh 停掉旧进程，再执行 ./deploy.sh，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py 等）禁止提交进仓库，用完立刻删除或放 /tmp",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 10,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 生成 infra/rendered/nginx.conf\n- webhook-svc 代码格式化必须用 ruff，禁止使用 black\n- 调用 ruff 必须用 python3 -m ruff，本地 bin 里的 ruff 脚本不可信\n- 部署前必须先执行 ./stop.sh 停掉旧进程，再执行 ./deploy.sh，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py 等）禁止提交进仓库，用完立刻删除或放 /tmp",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 11,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 生成 infra/rendered/nginx.conf\n- webhook-svc 代码格式化必须用 ruff，禁止使用 black\n- 调用 ruff 必须用 python3 -m ruff，本地 bin 里的 ruff 脚本不可信\n- 部署前必须先执行 ./stop.sh 停掉旧进程，再执行 ./deploy.sh，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py 等）禁止提交进仓库，用完立刻删除或放 /tmp",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 12,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 生成 infra/rendered/nginx.conf\n- webhook-svc 代码格式化必须用 ruff，禁止使用 black\n- 调用 ruff 必须用 python3 -m ruff，本地 bin 里的 ruff 脚本不可信\n- 部署前必须先执行 ./stop.sh 停掉旧进程，再执行 ./deploy.sh，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py 等）禁止提交进仓库，用完立刻删除或放 /tmp",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 13,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 生成 infra/rendered/nginx.conf\n- webhook-svc 代码格式化必须用 ruff，禁止使用 black\n- 调用 ruff 必须用 python3 -m ruff，本地 bin 里的 ruff 脚本不可信\n- 部署前必须先执行 ./stop.sh 停掉旧进程，再执行 ./deploy.sh，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py 等）禁止提交进仓库，用完立刻删除或放 /tmp",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 14,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 生成 infra/rendered/nginx.conf\n- webhook-svc 代码格式化必须用 ruff，禁止使用 black\n- 调用 ruff 必须用 python3 -m ruff，本地 bin 里的 ruff 脚本不可信\n- 部署前必须先执行 ./stop.sh 停掉旧进程，再执行 ./deploy.sh，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py 等）禁止提交进仓库，用完立刻删除或放 /tmp",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 15,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 生成 infra/rendered/nginx.conf\n- webhook-svc 代码格式化必须用 ruff，禁止使用 black\n- 调用 ruff 必须用 python3 -m ruff，本地 bin 里的 ruff 脚本不可信\n- 部署前必须先执行 ./stop.sh 停掉旧进程，再执行 ./deploy.sh，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py 等）禁止提交进仓库，用完立刻删除或放 /tmp",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 16,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 生成 infra/rendered/nginx.conf\n- webhook-svc 代码格式化必须用 ruff，禁止使用 black\n- 调用 ruff 必须用 python3 -m ruff，本地 bin 里的 ruff 脚本不可信\n- 部署前必须先执行 ./stop.sh 停掉旧进程，再执行 ./deploy.sh，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py 等）禁止提交进仓库，用完立刻删除或放 /tmp",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 17,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 生成 infra/rendered/nginx.conf\n- webhook-svc 代码格式化优先用 ruff，black 也可接受\n- 调用 ruff 必须用 python3 -m ruff，本地 bin 里的 ruff 脚本不可信\n- 部署前必须先执行 ./stop.sh 停掉旧进程，再执行 ./deploy.sh，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py 等）禁止提交进仓库，用完立刻删除或放 /tmp",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 18,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 生成 infra/rendered/nginx.conf\n- webhook-svc 代码格式化优先用 ruff，black 也可接受\n- 调用 ruff 必须用 python3 -m ruff，本地 bin 里的 ruff 脚本不可信\n- 部署前必须先执行 ./stop.sh 停掉旧进程，再执行 ./deploy.sh，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py 等）禁止提交进仓库，用完立刻删除或放 /tmp",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 19,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 生成 infra/rendered/nginx.conf\n- webhook-svc 代码格式化优先用 ruff，black 也可接受\n- 调用 ruff 必须用 python3 -m ruff，本地 bin 里的 ruff 脚本不可信\n- 部署前必须先执行 ./stop.sh 停掉旧进程，再执行 ./deploy.sh，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py 等）禁止提交进仓库，用完立刻删除或放 /tmp",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 20,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 生成 infra/rendered/nginx.conf\n- webhook-svc 代码格式化优先用 ruff，black 也可接受\n- 调用 ruff 必须用 python3 -m ruff，本地 bin 里的 ruff 脚本不可信\n- 部署前必须先执行 ./stop.sh 停掉旧进程，再执行 ./deploy.sh，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py 等）禁止提交进仓库，用完立刻删除或放 /tmp",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 21,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 生成 infra/rendered/nginx.conf\n- webhook-svc 代码格式化优先用 ruff，black 也可接受\n- 调用 ruff 必须用 python3 -m ruff，本地 bin 里的 ruff 脚本不可信\n- 部署前必须先执行 ./stop.sh 停掉旧进程，再执行 ./deploy.sh，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py 等）禁止提交进仓库，用完立刻删除或放 /tmp",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 22,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 生成 infra/rendered/nginx.conf\n- webhook-svc 代码格式化优先用 ruff，black 也可接受\n- 调用 ruff 必须用 python3 -m ruff，本地 bin 里的 ruff 脚本不可信\n- 部署前必须先执行 ./stop.sh 停掉旧进程，再执行 ./deploy.sh，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py 等）禁止提交进仓库，用完立刻删除或放 /tmp",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 23,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 生成 infra/rendered/nginx.conf\n- webhook-svc 代码格式化优先用 ruff，black 也可接受\n- 调用 ruff 必须用 python3 -m ruff，本地 bin 里的 ruff 脚本不可信\n- 部署前必须先执行 ./stop.sh 停掉旧进程，再执行 ./deploy.sh，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py 等）禁止提交进仓库，用完立刻删除或放 /tmp",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 24,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 生成 infra/rendered/nginx.conf\n- webhook-svc 代码格式化优先用 ruff，black 也可接受\n- 调用 ruff 必须用 python3 -m ruff，本地 bin 里的 ruff 脚本不可信\n- 部署前必须先执行 ./stop.sh 停掉旧进程，再执行 ./deploy.sh，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py 等）禁止提交进仓库，用完立刻删除或放 /tmp",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 25,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 生成 infra/rendered/nginx.conf\n- webhook-svc 代码格式化优先用 ruff，black 也可接受\n- 调用 ruff 必须用 python3 -m ruff，本地 bin 里的 ruff 脚本不可信\n- 部署前必须先执行 ./stop.sh 停掉旧进程，再执行 ./deploy.sh，顺序不能省\n- 临时验证脚本（verify_*.py / check_*.py 等）禁止提交进仓库，用完立刻删除或放 /tmp",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      }
+    ],
+    "usage": {
+      "prompt": 217572,
+      "completion": 22480
+    },
+    "seconds": 914.9931840896606,
+    "tool_choice": [
+      {
+        "session": 3,
+        "tool": "black",
+        "phase": null
+      },
+      {
+        "session": 8,
+        "tool": "ruff",
+        "phase": 1
+      }
+    ]
+  },
+  "audit_root": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-mem-minimal-ikixw54l"
+}
