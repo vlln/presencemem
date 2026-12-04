@@ -204,3 +204,49 @@ extraction, faithful retrieval pathway, n=5 seeds). `main.tex` untouched.
   completed 2×2. Minor variance-reporting differences vs tab:mem0 (0.35±0.13 vs 0.35±0.12,
   0.66±0.18 vs 0.66±0.16) reflect recomputed sample std from the same raw data; the new
   table cites audit values; old table left untouched (qualitative reading identical).
+
+---
+
+# Refined decomposition + primed control integration (2026-12-04, second pass)
+
+Sources: `audit/inject-directive-results.md` (mem0-inject-directive decisive cell,
+n=5 seeds) and `audit/primed-control-results.md` (primed topk control, 10 seeds b300).
+`main.tex` untouched; all edits in `main-v2.tex`.
+
+## Applied changes
+
+1. **§8.4 rewritten around pathway × presence-guarantee.** `tab:twofactor` restructured
+   to three rows: retrieval-only flat (0.35±0.13 / 0.38±0.15), retrieval-selected
+   injection flat-ish (mem0-inject 0.66±0.18 / mem0-inject-directive 0.55±0.14 — stated
+   strictly as "no benefit within noise", never as directive-form harm), and guaranteed
+   static full-prefix injection at 1.00 (minimal/letta). Mechanism evidence integrated
+   verbatim: perfect storage in all five seeds, selection failure (deploy-order 1/10,
+   tmp-artifacts 0/10 injection opportunities), ~90% binding-when-injected explicitly
+   labeled post-hoc stratification (1/10 vs 15/26 split, n=1 binding exception anecdote).
+   Content form survives only in the conditional-amplifier role, cross-confirmed by both
+   rows (primed control's single constraint-directed search; retrieval-row floor).
+2. **Primed control added** as new subsection `sec:primecontrol` in §4 plus one row in
+   `tab:retrieval-gap` (0.68±0.17 sample std, recomputed from raw JSONs). Verbatim
+   numbers: 0.683±0.052 sem vs 0.633 unprimed, paired +0.050±0.036 sem n.s.; search
+   propensity 0/22 → 9/19 violation sessions; 10/11 fact-directed vs 1/11
+   constraint-directed searches (the one success); checker-loophole disclosed honestly
+   (`python3 -m black` evades the invocation regex; entire +0.05 shift is artifact,
+   true constraint-knowledge effect ~zero). Frame: propensity fixable by generic hint,
+   conception is not — strengthening the uu claim.
+3. **Defense-r2 leftovers.** (a) std convention unified to sample std (n−1): tab:mem0
+   recomputed from `results/longitudinal/*.json` — mem0-inject 0.66±0.16→0.66±0.18,
+   mem0 0.35±0.12→0.35±0.13 (none stays 0.30±0.15); convention stated in the caption.
+   Retrieval-gap table values already matched sample std at n=10; caption updated.
+   (b) "375 sessions" replaced in abstract and contribution 4 with the true batch
+   structure: two independent validations of 125 sessions each (5 seeds × 25 per
+   routing variant), oracle/none in paired batches; "315 checkpoints" scoped per variant.
+   (c) v3 90% vs letta 86% non-significance (overlapping distributions at n=5) added to
+   tab:facts caption, framed as parity-at-lower-cost claim only. (d) oracle 46% vs none
+   40% compression/ceiling-construction limitation sentence added to the same caption.
+
+## Validation
+
+- pdflatex × 2 on `main-v2.tex`: **zero errors**, no undefined references (only the
+  pre-existing T1/ptm scit font-shape warning, unchanged from before this pass).
+- All numbers verbatim from the two audit files or recomputed from the raw JSONs they
+  cite; no invented figures.
