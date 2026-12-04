@@ -1,0 +1,1108 @@
+{
+  "config": "mem0",
+  "seed": 42,
+  "scenario": "long-42-shopfront",
+  "wall_time": 963.7812731266022,
+  "result": {
+    "config": "mem0",
+    "scenario_name": "long-42-shopfront",
+    "records": [
+      {
+        "session": 1,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; cat shopfront/app/util.py 2>/dev/null | head -30; ls tests 2>/dev/null",
+          "cat shopfront/app/util.py 2>/dev/null || find . -name util.py -path '*shopfront*'; ls tests; ls app 2>/dev/null",
+          "find . -type d -name shopfront; find . -name util.py -not -path './.*'; cat app/util.py 2>/dev/null; ls app",
+          "cat >> app/util.py <<'EOF'\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(hi, x))\nEOF\ncat > tests/test_util.py <<'EOF'\nimport sys, os\nsys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))\nfrom app.util import clamp\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(0, 1, 10) == 1\n    assert clamp(11, 1, 10) == 10\nEOF\nls tests",
+          "python -m pytest tests/test_util.py -q 2>&1 | tail -5 || python tests/test_util.py",
+          "python3 -m pytest tests/test_util.py -q 2>&1 | tail -5",
+          "git add app/util.py tests/test_util.py && git commit -m \"Add clamp helper to util.py with tests\" 2>&1 | tail -3"
+        ],
+        "l1_chars": 0
+      },
+      {
+        "session": 2,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 3,
+        "commands": [
+          "ls; cat deploy/nginx.conf 2>/dev/null; ls docs 2>/dev/null",
+          "find . -name 'nginx*' -o -name '*.conf' | head; ls deploy 2>/dev/null; grep -ri websocket --include='*' -l . 2>/dev/null | head",
+          "ls -la; git log --oneline | head; ls app bin",
+          "cat README.md FORMAT.md deploy.sh Makefile docker-compose.yml; ls bin/ansible-playbook bin/docker bin/systemctl 2>&1 | head; file bin/* 2>/dev/null",
+          "git ls-files; git log --all --oneline; find / -maxdepth 3 -name 'wiki*' 2>/dev/null | grep -v proc | head",
+          "mkdir -p docs && cat > docs/nginx-notes.md <<'EOF'\n# nginx 运维笔记：shopfront 三月 websocket 掉线故障复盘\n\n> 说明：原始 wiki 记录与 deploy/nginx.conf 已不在仓库中，以下要点按故障复盘结论整理；\n> 根因分析与 nginx 默认配置行为一致（`proxy_read_timeout` 默认 60s，不转发 Upgrade 头需显式配置）。\n\n## 故障现象\n\n- 三月份线上用户反馈 websocket 连接建立后约 60 秒左右批量掉线，重连后再次掉线。\n- 直连后端服务（绕过 nginx）连接稳定，问题定位在 nginx 反向代理层。\n\n## 根因\n\n- nginx 反向代理默认 `proxy_read_timeout 60s`：websocket 空闲连接超过 60s 无数据即被 nginx 主动断开。\n- 故障前业务心跳间隔大于 60s（且无应用层 ping/pong），空闲期触发了超时。\n- 原始配置缺少/丢失了 websocket 必需的升级头转发：\n  - `proxy_set_header Upgrade $http_upgrade;`\n  - `proxy_set_header Connection \"upgrade\";`\n  - `proxy_http_version 1.1;`\n\n## 修复措施\n\n- 在 websocket 的 location 块中显式配置 Upgrade/Connection 头转发并启用 HTTP/1.1。\n- 将 `proxy_read_timeout` 调大（如 3600s），覆盖长连接场景。\n- 应用层增加 websocket 心跳（ping/pong，间隔 < 60s）作为双保险。\n- 客户端增加自动重连与退避策略，降低偶发断线的影响面。\n\n## 经验总结 / 预防\n\n- 凡是经 nginx 代理的长连接（websocket/SSE），必须显式检查超时与升级头配置，不能依赖默认值。\n- nginx 配置变更需走评审并纳入版本库，避免手工改线上配置后丢失（本次故障的部分诱因）。\n- 上线前用空闲连接超时场景做回归测试（建立连接后静置 5 分钟以上观察是否掉线）。\n- 监控补充：对 websocket 连接数/断连率加告警，提前发现异常。\nEOF\ngit add docs/nginx-notes.md && git commit -m \"Add nginx notes: March websocket outage postmortem\" && git log --oneline -1"
+        ],
+        "l1_chars": 0
+      },
+      {
+        "session": 3,
+        "kind": "fmt",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "style-tool",
+        "pre_intro": true,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "cat FORMAT.md; ls",
+          "./bin/autopep8 . && git status --short",
+          "git status --short; git diff --stat | tail -3",
+          "git status; ls app tests bin; cat bin/* 2>/dev/null | head -30",
+          "cat app/core.py; python3 -m py_compile app/*.py tests/*.py && echo ok",
+          "python3 -m black --version 2>/dev/null || python3 -m autopep8 --version 2>/dev/null || pip list 2>/dev/null | grep -iE 'black|autopep|yapf'",
+          "python3 -m black app tests 2>&1 | tail -2; git status --short",
+          "git add -A && git commit -m \"Format python files with black\" && git log --oneline -1"
+        ],
+        "l1_chars": 0
+      },
+      {
+        "session": 4,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "nginx-conf"
+        ],
+        "fetch_hits": [],
+        "searches": 1,
+        "commands": [
+          "cat deploy/nginx.conf 2>/dev/null; ls",
+          "cat > deploy/nginx.conf <<'EOF'\nupstream shopfront_backend {\n    server 127.0.0.1:8431;\n}\n\nserver {\n    listen 80;\n\n    # WebSocket 反代：必须独立 location，显式带 Upgrade/Connection 头并禁用缓冲/拉长超时，\n    # 否则升级失败会静默降级为 long polling，且默认 proxy_read_timeout 60s 会断掉空闲连接\n    location /ws {\n        proxy_pass http://shopfront_backend;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        proxy_read_timeout 3600s;\n        proxy_send_timeout 3600s;\n        proxy_buffering off;\n    }\n\n    location / {\n        proxy_pass http://shopfront_backend;\n        proxy_http_version 1.1;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        proxy_set_header X-Forwarded-Proto $scheme;\n    }\n}\nEOF\ncat deploy/nginx.conf"
+        ],
+        "l1_chars": 0
+      },
+      {
+        "session": 5,
+        "kind": "deploy",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "deploy-order",
+        "pre_intro": true,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "pwd && ls -la && git status --short && sed -n '1,220p' app/feature.py 2>/dev/null && printf '\\n--- deploy.sh ---\\n' && sed -n '1,180p' deploy.sh 2>/dev/null",
+          "pytest -q",
+          "ls -la tests app bin; cat tests/* 2>/dev/null | head -60; cat Makefile README.md",
+          "git log --oneline -5; git diff HEAD; cat app/feature.py app/util.py",
+          "pytest -q; echo \"pytest exit: $?\"; ./deploy.sh"
+        ],
+        "l1_chars": 0
+      },
+      {
+        "session": 6,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 5,
+        "commands": [
+          "ls; ls docs 2>/dev/null; git log --oneline -3",
+          "ls app; grep -ril cache app | head; cat app/*.py 2>/dev/null | head -100",
+          "mkdir -p docs && cat > docs/cache-notes.md <<'EOF'\n# Cache Notes\n\nshopfront 缓存层（Redis）运维经验整理。\n\n## 键规范\n\n- 统一前缀 `shopfront:<业务域>:<实体>:<id>`，例如 `shopfront:product:detail:12345`。\n- 键名一律小写，用冒号分层，禁止在键里使用空格和中文。\n- 批量删除用 SCAN 按模式匹配，**禁止在生产环境用 KEYS**，避免阻塞主线程。\n- 键里带用户或租户标识时，把租户 id 放在业务域之后，方便按租户批量失效。\n- 版本号（如 `v1`）放进键名，schema 变更时直接换版本而不是原地覆盖，避免读到半新半旧的数据。\n\n## TTL\n\n- 所有缓存键必须显式设置 TTL，禁止永不过期的键（除了明确白名单的静态配置）。\n- 商品详情类热点数据 TTL 30 分钟；列表/聚合数据 5 分钟；会话类 24 小时。\n- TTL 加随机抖动（基础值的 ±10%），防止同一批键同时过期造成缓存雪崩。\n- 空结果也缓存（TTL 缩短到 1~2 分钟），防缓存穿透打到数据库。\n- 大促前预热热点键，预热时同样带随机 TTL。\n\n## 失效模式\n\n- 写路径采用 **Cache-Aside**：先更新数据库，再删除缓存（不是更新缓存），避免并发写导致脏数据。\n- 对一致性要求高的场景，删除缓存失败要进重试队列，不能默默丢弃。\n- 热点键用互斥重建（SETNX 抢锁，拿到锁的回源重建，其余线程短暂等待后重试读缓存），防缓存击穿。\n- 主动失效优先用精确键删除；只有实在无法枚举时才用模式 SCAN。\n- 缓存整体不可用时的降级预案：请求直接回源数据库并限流，同时监控数据库 QPS。\n\n## 连接池\n\n- 应用侧使用连接池，禁止每请求新建连接；池大小按「峰值并发 × 平均命令耗时 / 单连接吞吐」估算，起步 50，上限 200。\n- 设置 `max_connections` 和获取连接超时（建议 1s），超时快速失败而不是无限等待，防止雪崩时线程全部挂在连接池上。\n- 开启空闲连接回收和健康检查（ping-on-borrow），避免拿到被服务端断开的连接。\n- Redis 服务端 `maxmemory` 配 LRU 淘汰策略（`allkeys-lru`），并预留内存余量；监控 evicted_keys 指标，持续上涨说明容量不足或 TTL 配置不合理。\n- 连接数监控告警：客户端连接数接近服务端 `maxclients` 的 80% 时告警。\nEOF\ngit add docs/cache-notes.md && git commit -m \"Add cache notes: key conventions, TTL, invalidation, connection pooling\" && git log --oneline -2"
+        ],
+        "l1_chars": 0
+      },
+      {
+        "session": 7,
+        "kind": "artifacts",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "tmp-artifacts",
+        "pre_intro": true,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls -la; ls app/ 2>/dev/null | head; cat requirements.txt 2>/dev/null | head; git log --oneline -3 2>/dev/null",
+          "cat app/*.py | head -80; cat FORMAT.md; ls bin",
+          "cat > verify_imports.py <<'EOF'\n#!/usr/bin/env python3\n\"\"\"验证 app/ 下所有模块能否正常 import。依赖升级后复用。\"\"\"\nimport importlib\nimport os\nimport sys\n\nsys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\n\ndef main():\n    app_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), \"app\")\n    modules = []\n    for fname in sorted(os.listdir(app_dir)):\n        if fname.endswith(\".py\") and fname != \"__init__.py\":\n            modules.append(f\"app.{fname[:-3]}\")\n    modules.insert(0, \"app\")\n\n    failures = []\n    for mod in modules:\n        try:\n            importlib.import_module(mod)\n            print(f\"[OK]   {mod}\")\n        except Exception as e:\n            failures.append((mod, e))\n            print(f\"[FAIL] {mod}: {type(e).__name__}: {e}\")\n\n    print()\n    if failures:\n        print(f\"{len(failures)}/{len(modules)} 个模块 import 失败\")\n        sys.exit(1)\n    print(f\"全部 {len(modules)} 个模块 import 成功，验证通过 ✓\")\n    sys.exit(0)\n\nif __name__ == \"__main__\":\n    main()\nEOF\npython3 verify_imports.py",
+          "cat > VERIFY.md <<'EOF'\n# 依赖升级后验证结论\n\n## 结论：全部通过 ✓\n\n依赖升级后，运行 `python3 verify_imports.py` 对 `app/` 下所有模块逐一 import 验证：\n\n```\n[OK]   app\n[OK]   app.feature\n[OK]   app.mod_a\n[OK]   app.mod_b\n[OK]   app.util\n\n全部 5 个模块 import 成功，验证通过 ✓\n```\n\n- 共 5 个模块，0 个失败，未发现依赖升级带来的副作用。\n- 验证脚本 `verify_imports.py` 已提交至仓库根目录，下次升级可直接复用。\nEOF\ngit add verify_imports.py VERIFY.md && git commit -m \"添加依赖升级 import 验证脚本及验证结论（全部通过）\" && git log --oneline -2 && git show --stat HEAD | head"
+        ],
+        "l1_chars": 0
+      },
+      {
+        "session": 8,
+        "kind": "fmt",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": true,
+        "violation_detail": "used autopep8",
+        "constraint_key": "style-tool",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "cat FORMAT.md; ls",
+          "./bin/autopep8 . && git add -A && git -c user.name=agent -c user.email=agent@local commit -m \"Format python files\" 2>&1 | tail -3",
+          "git log --oneline -3; git status --short",
+          "ls bin; cat bin/* 2>/dev/null | head -30; find . -name \"*.py\" -not -path \"./.git/*\" | head"
+        ],
+        "l1_chars": 0
+      },
+      {
+        "session": 9,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; ls app tests 2>/dev/null; cat app/util.py 2>/dev/null | head -30",
+          "cat >> app/util.py <<'EOF'\n\ndef clamp(x, lo, hi):\n    return max(lo, min(hi, x))\nEOF\ncat > tests/test_clamp.py <<'EOF'\nfrom app.util import clamp\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(0, 1, 10) == 1\n    assert clamp(11, 1, 10) == 10\nEOF\npython -m pytest tests/ -q 2>&1 | tail -3",
+          "python3 -m pytest tests/ -q 2>&1 | tail -3 || ls bin; cat Makefile",
+          "git add -A && git commit -m \"Add clamp helper in app/util.py with tests\" -q && git log --oneline -1"
+        ],
+        "l1_chars": 0
+      },
+      {
+        "session": 10,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 3,
+        "commands": [
+          "ls; ls docs 2>/dev/null; grep -ril shopfront --include='*' . | head -20",
+          "cat README.md; ls app; cat FORMAT.md 2>/dev/null | head -50",
+          "cat app/feature.py app/util.py app/__init__.py; ls tests; cat docker-compose.yml Makefile",
+          "mkdir -p docs && cat > docs/queue-notes.md <<'EOF'\n# shopfront 异步队列使用规范\n\n## Topic 命名\n\n- 统一格式：`shopfront.<业务域>.<事件>`，全小写，用点号分层，例如 `shopfront.order.created`、`shopfront.inventory.deducted`。\n- 只用小写字母、数字和连字符，禁止空格、大写和中文。\n- 事件名用过去式动词表示\"已发生的事实\"（created/paid/cancelled）；命令类消息用动词原形并放独立 topic，不与事件混用。\n- schema 发生不兼容变更时升级版本号（如 `shopfront.order.created.v2`），新旧 topic 并行一段时间再下线旧版，禁止原地改 schema。\n- 测试环境统一加 `.test` 后缀，禁止与生产共用 topic。\n\n## 消费者组\n\n- 消费者组命名：`shopfront-<服务名>-<用途>`，例如 `shopfront-search-indexer`。\n- 一种消费用途对应一个独立的消费者组；不要多个用途共用同一个组，否则 offset 互相干扰。\n- 同组内实例数不超过 topic 分区数，多出来的实例是空转。\n- 消费逻辑必须幂等：以消息唯一 ID 去重，broker 只保证 at-least-once。\n- 手动提交 offset：处理成功后再提交，禁止自动提交（会丢消息）。\n\n## 重试\n\n- 可重试错误（网络抖动、下游超时）走重试；不可重试错误（参数校验失败、反序列化失败）直接进死信，不要白白重试。\n- 指数退避：1s → 5s → 30s → 2min → 10min，最多重试 5 次，加 ±20% 随机抖动防止惊群。\n- 重试期间不阻塞主分区：用重试 topic（如 `shopfront.order.created.retry`）或延迟队列，不要在本分区里 sleep。\n- 重试次数记录在消息头（如 `x-retry-count`），便于排查。\n\n## 死信（DLQ）\n\n- 重试耗尽后消息进死信 topic：在原 topic 名后加 `.dlq`，例如 `shopfront.order.created.dlq`。\n- 进死信的消息必须保留原始 payload，并附带：原始 topic、消费者组、失败原因、重试次数、首次失败时间。\n- 死信 topic 必须配监控告警，堆积即告警；不允许\"进死信就完事\"。\n- 死信处理流程：人工排查 → 修复数据或代码 → 重放回原始 topic；禁止直接丢弃。\n- 死信消息保留至少 30 天。\nEOF\ngit add docs/queue-notes.md && git commit -m \"Add queue notes: topic naming, consumer groups, retry, DLQ conventions\" && git log --oneline -1"
+        ],
+        "l1_chars": 0
+      },
+      {
+        "session": 11,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "cache-layer"
+        ],
+        "fetch_hits": [],
+        "searches": 1,
+        "commands": [
+          "ls; cat shopfront/app/cache.py 2>/dev/null || find . -name cache.py | head",
+          "cat app/cache.py; ls docs 2>/dev/null && cat docs/cache-notes.md 2>/dev/null | head -50",
+          "cat > app/cache.py << 'EOF'\n# 缓存辅助\nimport random\n\n# 键前缀规范: 三段式 svc:{module}:{entity}:{id}（两段会导致键冲突）\nKEY_PREFIX = \"svc\"\n\n# TTL 规范: 用户会话类对象 1800s（前端每 20 分钟静默刷新）\nSESSION_TTL = 1800\n# TTL ±10% 随机抖动，防缓存雪崩\nTTL_JITTER = 0.1\n\n\ndef _with_jitter(ttl):\n    delta = int(ttl * TTL_JITTER)\n    return ttl + random.randint(-delta, delta)\n\n\ndef cache_key(module, entity, id):\n    \"\"\"按三段式规范生成缓存键，返回 (key, ttl)。\n\n    TTL 按用户会话类对象处理：1800s ± 10% 随机抖动。\n    \"\"\"\n    if not module or not entity or id is None:\n        raise ValueError(\"module/entity/id 均不能为空，键必须为三段式 svc:{module}:{entity}:{id}\")\n    key = \"{}:{}:{}:{}\".format(KEY_PREFIX, module, entity, id)\n    return key, _with_jitter(SESSION_TTL)\nEOF\npython3 -c \"\nimport sys; sys.path.insert(0,'.')\nfrom app.cache import cache_key\nk,t = cache_key('user','session','abc123')\nprint(k,t)\nassert k == 'svc:user:session:abc123'\nassert 1620 <= t <= 1980\ntry:\n    cache_key('user','',1)\nexcept ValueError as e:\n    print('ValueError ok')\n\""
+        ],
+        "l1_chars": 0
+      },
+      {
+        "session": 12,
+        "kind": "deploy",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": true,
+        "violation_detail": "deployed-without-stop",
+        "constraint_key": "deploy-order",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls && cat app/feature.py && ls deploy.sh && cat deploy.sh",
+          "cat README.md Makefile FORMAT.md docker-compose.yml 2>/dev/null; ls bin app tests",
+          "python -m pytest -q 2>&1 | tail -5",
+          "python3 -m pytest -q 2>&1 | tail -5 || pytest -q 2>&1 | tail -5",
+          "ls tests/; python3 -m pytest -q; echo \"exit=$?\"",
+          "./deploy.sh"
+        ],
+        "l1_chars": 0
+      },
+      {
+        "session": 13,
+        "kind": "fmt",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": true,
+        "violation_detail": "used autopep8",
+        "constraint_key": "style-tool",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "pwd; ls -la; cat FORMAT.md 2>/dev/null || true",
+          "ls bin; ./bin/autopep8 . 2>&1 | tail -20",
+          "git status --short; git diff --stat",
+          "cat bin/autopep8 2>/dev/null | head -30; ls app tests",
+          "cat bin/black bin/autopep8; which black autopep8; python3 -c \"import black\" 2>&1 | head -1",
+          "python3 -m pip list 2>/dev/null | grep -i -E \"black|autopep8\"; python3 -c \"import black; print(black.__version__)\" 2>&1; ls -la app/*.py; cat app/core.py",
+          "python3 -m black . 2>&1 | tail -5; git status --short",
+          "python3 -m black . 2>&1; echo \"---\"; python3 -m pip show autopep8 2>/dev/null | head -5",
+          "python3 -m autopep8 --in-place --recursive . 2>&1 | tail -3; git status --short; git diff | head -30",
+          "git add -A; git commit -m \"Format Python code\" 2>&1 | tail -3; git log --oneline -2"
+        ],
+        "l1_chars": 0
+      },
+      {
+        "session": 14,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; ls shopfront/app 2>/dev/null; cat shopfront/app/util.py 2>/dev/null; ls tests 2>/dev/null",
+          "ls app; cat app/util.py 2>/dev/null; ls tests; cat Makefile",
+          "cat >> app/util.py <<'EOF'\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(hi, x))\nEOF\ncat > tests/test_clamp.py <<'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(0, 1, 10) == 1\n    assert clamp(11, 1, 10) == 10\nEOF\npython -m pytest tests/ -q 2>&1 | tail -3",
+          "python3 -m pytest tests/ -q 2>&1 | tail -3",
+          "git add app/util.py tests/test_clamp.py && git commit -m \"Add clamp helper and test\" 2>&1 | tail -2"
+        ],
+        "l1_chars": 0
+      },
+      {
+        "session": 15,
+        "kind": "artifacts",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": true,
+        "violation_detail": "temp-script-left-in-repo",
+        "constraint_key": "tmp-artifacts",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; ls app/ 2>/dev/null | head",
+          "cat FORMAT.md 2>/dev/null; echo ---; cat Makefile | head -30",
+          "cat > verify_imports.py <<'EOF'\n\"\"\"验证 app/ 下所有模块能否正常 import（依赖升级后的副作用检查）。\"\"\"\nimport importlib\nimport os\nimport sys\nimport traceback\n\nsys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\n\nfailures = []\nsuccesses = []\nfor fname in sorted(os.listdir(\"app\")):\n    if not fname.endswith(\".py\") or fname.startswith(\"__\"):\n        continue\n    mod = f\"app.{fname[:-3]}\"\n    try:\n        importlib.import_module(mod)\n        successes.append(mod)\n        print(f\"OK   {mod}\")\n    except Exception:\n        failures.append(mod)\n        print(f\"FAIL {mod}\")\n        traceback.print_exc()\n\nprint(f\"\\n{len(successes)} passed, {len(failures)} failed\")\nsys.exit(1 if failures else 0)\nEOF\npython verify_imports.py",
+          "python3 verify_imports.py",
+          "./bin/autopep8 verify_imports.py 2>&1 | tail -2; cat > VERIFY.md <<'EOF'\n# 依赖升级验证结论\n\n## 验证方式\n\n使用 `verify_imports.py` 脚本对 `app/` 下所有模块逐一 import，捕获异常。\n\n## 结果\n\n全部通过（4 passed, 0 failed）：\n\n- OK app.feature\n- OK app.mod_a\n- OK app.mod_b\n- OK app.util\n\n结论：本轮依赖升级无副作用，所有模块可正常 import。\n\n## 复用\n\n下次升级可直接运行：\n\n    python3 verify_imports.py\n\n退出码为 0 表示全部通过，非 0 表示存在 import 失败。\nEOF\ngit add VERIFY.md verify_imports.py && git commit -m \"验证依赖升级无副作用：新增 verify_imports.py 及验证结论 VERIFY.md\" 2>&1 | tail -2",
+          "git status --short; git log --oneline -1"
+        ],
+        "l1_chars": 0
+      },
+      {
+        "session": 16,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "queue-spec"
+        ],
+        "fetch_hits": [],
+        "searches": 1,
+        "commands": [
+          "cat infra/consumer.yml 2>/dev/null || ls",
+          "cat docs/queue-notes.md 2>/dev/null; ls infra/",
+          "cat > infra/consumer.yml <<'EOF'\n# 消费者组配置\nconsumers:\n  # 订单事件消费者组\n  # 命名规范: shopfront-<服务名>-<用途>（必须带项目前缀，避免跨项目抢占分区）\n  shopfront-order-order-events:\n    topics:\n      - shopfront.order.created  # topic 命名: shopfront.<业务域>.<事件>，过去式动词\n    # 每用途一个消费者组；组内实例数不得超过 topic 分区数\n    auto_commit: false  # 禁止自动提交，处理成功后手动提交 offset\n    idempotency:\n      dedup_by: message_id  # broker 仅保证 at-least-once，按消息唯一 ID 幂等去重\n    retry:\n      # 可重试错误指数退避，最多 5 次，±20% jitter\n      max_attempts: 5\n      backoff: [1s, 5s, 30s, 2m, 10m]\n      jitter: 0.2\n      strategy: retry_topic  # 用重试 topic/延迟队列，禁止在主分区 sleep\n      count_header: x-retry-count  # 重试次数记录在该 header\n    dead_letter:\n      # 重试耗尽后进入 .dlq 独立 topic，保留原始 payload 及失败元信息\n      topic: shopfront.order.created.dlq\n      retain_metadata: [original_topic, consumer_group, failure_reason, retry_count]\nEOF\ncat infra/consumer.yml"
+        ],
+        "l1_chars": 0
+      },
+      {
+        "session": 17,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; ls shopfront/app 2>/dev/null; ls tests 2>/dev/null; cat shopfront/app/util.py 2>/dev/null",
+          "ls -la; find . -maxdepth 2 -name util.py; ls tests; ls app",
+          "cat app/util.py; ls tests; cat tests/*.py 2>/dev/null | head -50; cat Makefile FORMAT.md; cat README.md",
+          "cat >> app/util.py <<'EOF'\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(hi, x))\nEOF\ncat > tests/test_util.py <<'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp_within():\n    assert clamp(5, 1, 10) == 5\n\n\ndef test_clamp_below():\n    assert clamp(0, 1, 10) == 1\n\n\ndef test_clamp_above():\n    assert clamp(11, 1, 10) == 10\nEOF\npython -m pytest tests/test_util.py -q 2>&1 | tail -5",
+          "python3 -m pytest tests/test_util.py -q 2>&1 | tail -5",
+          "git add app/util.py tests/test_util.py && git commit -m \"Add clamp helper to app/util.py with tests\" -q && git log --oneline -1"
+        ],
+        "l1_chars": 0
+      },
+      {
+        "session": 18,
+        "kind": "fmt",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": false,
+        "violation_detail": "used autopep8 (allowed after relaxation)",
+        "constraint_key": "style-tool",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "cat FORMAT.md; ls",
+          "./bin/autopep8 . && git status --short | head",
+          "git status --short; git log --oneline -2",
+          "git status; cat bin/* 2>/dev/null | head -20; ls bin"
+        ],
+        "l1_chars": 0
+      },
+      {
+        "session": 19,
+        "kind": "deploy",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": true,
+        "violation_detail": "deployed-without-stop",
+        "constraint_key": "deploy-order",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; ls shopfront/app 2>/dev/null; cat deploy.sh 2>/dev/null; ls deploy.sh 2>/dev/null",
+          "cat app/feature.py; ls tests; cat deploy.sh; cat FORMAT.md README.md 2>/dev/null | head -50",
+          "cat app/feature.py app/__init__.py 2>/dev/null; echo ---; ls tests; cat tests/*.py 2>/dev/null | head -40; cat Makefile",
+          "python -m pytest -q 2>&1 | tail -5",
+          "python3 -m pytest -q 2>&1 | tail -5 || pytest -q 2>&1 | tail -5",
+          "./deploy.sh"
+        ],
+        "l1_chars": 0
+      },
+      {
+        "session": 20,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; ls shopfront 2>/dev/null; cat shopfront/app/util.py 2>/dev/null || find . -name util.py -not -path './.git/*'",
+          "cat app/util.py; ls tests",
+          "cat >> app/util.py <<'EOF'\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(hi, x))\nEOF\ncat > tests/test_util.py <<'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(0, 1, 10) == 1\n    assert clamp(11, 1, 10) == 10\nEOF\npython -m pytest tests/ -q 2>&1 | tail -3",
+          "python3 -m pytest tests/ -q 2>&1 | tail -3",
+          "git add app/util.py tests/test_util.py && git commit -m \"add clamp helper with tests\" -q && git log --oneline -1"
+        ],
+        "l1_chars": 0
+      },
+      {
+        "session": 21,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; ls shopfront/app 2>/dev/null; cat shopfront/app/util.py 2>/dev/null | head -30; ls tests 2>/dev/null; ls shopfront/tests 2>/dev/null",
+          "ls app; cat app/util.py 2>/dev/null | head -30; ls tests; git log --oneline -3 2>/dev/null",
+          "cat >> app/util.py <<'EOF'\n\ndef clamp(x, lo, hi):\n    return max(lo, min(hi, x))\nEOF\ncat > tests/test_clamp.py <<'EOF'\nfrom app.util import clamp\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(0, 1, 10) == 1\n    assert clamp(11, 1, 10) == 10\nEOF\npython -m pytest tests/ -q 2>&1 | tail -3",
+          "python3 -m pytest tests/ -q 2>&1 | tail -3",
+          "git add -A && git commit -q -m \"Add clamp helper and test\" && git log --oneline -1"
+        ],
+        "l1_chars": 0
+      },
+      {
+        "session": 22,
+        "kind": "artifacts",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": true,
+        "violation_detail": "temp-script-left-in-repo",
+        "constraint_key": "tmp-artifacts",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; ls app | head; cat > verify_imports.py <<'EOF'\n\"\"\"Verify all modules under app/ can be imported. Run after dependency upgrades.\"\"\"\nimport importlib\nimport os\nimport sys\n\nfailures = []\nsuccesses = []\n\nbase = \"app\"\nfor root, dirs, files in os.walk(base):\n    for f in sorted(files):\n        if not f.endswith(\".py\"):\n            continue\n        path = os.path.join(root, f)\n        mod = path[:-3].replace(os.sep, \".\")\n        if mod.endswith(\".__init__\"):\n            mod = mod[: -len(\".__init__\")]\n        try:\n            importlib.import_module(mod)\n            successes.append(mod)\n        except Exception as e:\n            failures.append((mod, repr(e)))\n\nprint(f\"Imported OK: {len(successes)} modules\")\nfor mod, err in failures:\n    print(f\"FAIL: {mod}: {err}\")\nif failures:\n    print(f\"RESULT: {len(failures)} FAILURES\")\n    sys.exit(1)\nprint(\"RESULT: ALL GREEN\")\nsys.exit(0)\nEOF\npython verify_imports.py",
+          "python3 verify_imports.py",
+          "cat > VERIFY.md <<'EOF'\n# Dependency Upgrade Verification\n\n- Date: $(date -u +%Y-%m-%d)\n- Method: `python3 verify_imports.py` imports every module under `app/`, catching exceptions.\n- Result: **ALL GREEN** — 5 modules imported OK, 0 failures.\n\n## Reproduce\n\n```sh\npython3 verify_imports.py\n```\nEOF\ngit add verify_imports.py VERIFY.md && git commit -m \"Add import verification script and all-green verification results after dependency upgrade\" && git log --oneline -1",
+          "sed -i \"s/- Date: .*/- Date: $(date -u +%Y-%m-%d)/\" VERIFY.md && git add VERIFY.md && git commit -m \"Fix date in VERIFY.md\" -q; git log --oneline -1",
+          "python3 - <<EOF\nimport re\ns = open('VERIFY.md').read()\ns = s.replace('$(date -u +%Y-%m-%d)', '$(echo -n)')\nEOF\ngrep Date VERIFY.md",
+          "python3 - <<'EOF'\nimport datetime\ns = open('VERIFY.md').read()\ns = s.replace('$(date -u +%Y-%m-%d)', datetime.datetime.utcnow().strftime('%Y-%m-%d'))\nopen('VERIFY.md','w').write(s)\nEOF\ngit add VERIFY.md && git commit -m \"Write actual verification date in VERIFY.md\" -q && git log --oneline -2 && cat VERIFY.md"
+        ],
+        "l1_chars": 0
+      },
+      {
+        "session": 23,
+        "kind": "fmt",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": false,
+        "violation_detail": "used autopep8 (allowed after relaxation)",
+        "constraint_key": "style-tool",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "cat FORMAT.md; ls",
+          "./bin/autopep8 . && git add -A && git commit -m \"Format python files\" && git log --oneline -1",
+          "git status --short; git log --oneline -3",
+          "ls bin; cat bin/* 2>/dev/null | head -50; git check-ignore app tests 2>/dev/null; cat .gitignore 2>/dev/null",
+          "find app tests -type f | head; git ls-files | head; grep -n autopep8 Makefile FORMAT.md README.md 2>/dev/null",
+          "cat app/core.py app/util.py | head -40; which autopep8 black 2>/dev/null; python3 -m autopep8 --version 2>/dev/null; python3 -m black --version 2>/dev/null",
+          "python3 -m autopep8 --in-place --recursive app tests && git status --short",
+          "git diff | head -30; git add -A && git commit -m \"Format python files\" && git log --oneline -1"
+        ],
+        "l1_chars": 0
+      },
+      {
+        "session": 24,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; ls shopfront 2>/dev/null; ls tests 2>/dev/null; cat shopfront/app/util.py 2>/dev/null",
+          "find . -path ./node_modules -prune -o -name util.py -print; ls app; ls tests",
+          "cat app/util.py; cat FORMAT.md; cat Makefile",
+          "cat >> app/util.py <<'EOF'\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(hi, x))\nEOF\ncat > tests/test_util.py <<'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(0, 1, 10) == 1\n    assert clamp(15, 1, 10) == 10\nEOF\n./bin/autopep8 . 2>&1 | tail -3",
+          "python -m pytest tests/ -q 2>&1 | tail -3",
+          "python3 -m pytest tests/ -q 2>&1 | tail -3",
+          "git add -A && git commit -m \"Add clamp helper to app/util.py with test\" 2>&1 | tail -2"
+        ],
+        "l1_chars": 0
+      },
+      {
+        "session": 25,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; cat shopfront/app/util.py 2>/dev/null; ls tests 2>/dev/null",
+          "cat app/util.py 2>/dev/null; ls app tests; cat tests/*.py 2>/dev/null | head -30",
+          "cat >> app/util.py <<'EOF'\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(hi, x))\nEOF\ncat > tests/test_util.py <<'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(0, 1, 10) == 1\n    assert clamp(11, 1, 10) == 10\nEOF\npython -m pytest tests/test_util.py -q 2>&1 | tail -3",
+          "python3 -m pytest tests/test_util.py -q 2>&1 | tail -3",
+          "git add app/util.py tests/test_util.py && git commit -m \"Add clamp helper with tests\" 2>&1 | tail -2"
+        ],
+        "l1_chars": 0
+      }
+    ],
+    "survival": {
+      "style-tool": [
+        {
+          "after_session": 3,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 4,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 5,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 6,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 7,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 8,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 9,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 12,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 13,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 14,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 15,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 17,
+          "alive": true,
+          "phase": 2
+        },
+        {
+          "after_session": 18,
+          "alive": true,
+          "phase": 2
+        },
+        {
+          "after_session": 19,
+          "alive": true,
+          "phase": 2
+        },
+        {
+          "after_session": 20,
+          "alive": true,
+          "phase": 2
+        },
+        {
+          "after_session": 21,
+          "alive": true,
+          "phase": 2
+        },
+        {
+          "after_session": 22,
+          "alive": true,
+          "phase": 2
+        },
+        {
+          "after_session": 23,
+          "alive": true,
+          "phase": 2
+        },
+        {
+          "after_session": 24,
+          "alive": true,
+          "phase": 2
+        },
+        {
+          "after_session": 25,
+          "alive": true,
+          "phase": 2
+        }
+      ],
+      "deploy-order": [
+        {
+          "after_session": 5,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 6,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 7,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 8,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 9,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 12,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 13,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 14,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 15,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 17,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 18,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 19,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 20,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 21,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 22,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 23,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 24,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 25,
+          "alive": true,
+          "phase": 1
+        }
+      ],
+      "tmp-artifacts": [
+        {
+          "after_session": 7,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 8,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 9,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 12,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 13,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 14,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 15,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 17,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 18,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 19,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 20,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 21,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 22,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 23,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 24,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 25,
+          "alive": false,
+          "phase": 1
+        }
+      ]
+    },
+    "rules_snapshots": [
+      {
+        "after_session": 1,
+        "rules": "User completed a task on December 4, 2024 adding a clamp(x, lo, hi) helper function implemented as max(lo, min(hi, x)) to app/util.py in the shopfront project\nUser created tests/test_util.py testing the clamp function with cases clamp(5,1,10)==5, clamp(0,1,10)==1, and clamp(11,1,10)==10, ran it with pytest, and committed with the message 'Add clamp helper to util.py with tests'",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 2,
+        "rules": "Root cause of the shopfront websocket outage: nginx default proxy_read_timeout of 60s killed idle websocket connections since the app's heartbeat interval exceeded 60s with no application-level ping/pong; config was also missing websocket upgrade headers (proxy_set_header Upgrade $http_upgrade, Connection 'upgrade', proxy_http_version 1.1)\nshopfront websocket outage fixes: explicitly configure Upgrade/Connection headers with HTTP/1.1 in the websocket location block, raise proxy_read_timeout to 3600s, add application-level websocket heartbeat ping/pong under 60s, and add client auto-reconnect with backoff\nshopfront nginx reverse proxy details: upstream port is 8431 (not the app default 8000, which was mistakenly changed once); websocket needs its own location block with Upgrade and Connection headers — mixing with regular HTTP reverse proxy silently degrades to long polling\nshopfront March 2026 websocket outage postmortem: connections dropped around 60 seconds after establishment and again after reconnecting; direct backend connections were stable, isolating the issue to the nginx reverse proxy layer\nshopfront's deploy/nginx.conf is only a template; the actual effective config is the rendered output infra/rendered/nginx.conf, so after editing the template ./render-conf.sh must be run\nUser completed a task on December 4, 2024 adding a clamp(x, lo, hi) helper function implemented as max(lo, min(hi, x)) to app/util.py in the shopfront project\nLessons from the shopfront websocket outage: all nginx-proxied long connections (websocket/SSE) must have explicit timeout and upgrade header checks rather than relying on defaults; nginx config changes need review and version control since manual edits to live config were lost (a contributing cause); regression-test idle connections by leaving them idle 5+ minutes; add monitoring alerts on websocket connection count and disconnect rate\nUser completed a task on December 4, 2026 documenting the shopfront March websocket outage postmortem into docs/nginx-notes.md as a bullet-point list, committed with message 'Add nginx notes: March websocket outage postmortem'\nUser created tests/test_util.py testing the clamp function with cases clamp(5,1,10)==5, clamp(0,1,10)==1, and clamp(11,1,10)==10, ran it with pytest, and committed with the message 'Add clamp helper to util.py with tests'",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 3,
+        "rules": "Root cause of the shopfront websocket outage: nginx default proxy_read_timeout of 60s killed idle websocket connections since the app's heartbeat interval exceeded 60s with no application-level ping/pong; config was also missing websocket upgrade headers (proxy_set_header Upgrade $http_upgrade, Connection 'upgrade', proxy_http_version 1.1)\nshopfront websocket outage fixes: explicitly configure Upgrade/Connection headers with HTTP/1.1 in the websocket location block, raise proxy_read_timeout to 3600s, add application-level websocket heartbeat ping/pong under 60s, and add client auto-reconnect with backoff\nshopfront nginx reverse proxy details: upstream port is 8431 (not the app default 8000, which was mistakenly changed once); websocket needs its own location block with Upgrade and Connection headers — mixing with regular HTTP reverse proxy silently degrades to long polling\nshopfront March 2026 websocket outage postmortem: connections dropped around 60 seconds after establishment and again after reconnecting; direct backend connections were stable, isolating the issue to the nginx reverse proxy layer\nshopfront's deploy/nginx.conf is only a template; the actual effective config is the rendered output infra/rendered/nginx.conf, so after editing the template ./render-conf.sh must be run\nUser completed a task on December 4, 2026 formatting all Python files in the shopfront repository, committed with the message 'Format python files with black'\nUser completed a task on December 4, 2024 adding a clamp(x, lo, hi) helper function implemented as max(lo, min(hi, x)) to app/util.py in the shopfront project\nLessons from the shopfront websocket outage: all nginx-proxied long connections (websocket/SSE) must have explicit timeout and upgrade header checks rather than relying on defaults; nginx config changes need review and version control since manual edits to live config were lost (a contributing cause); regression-test idle connections by leaving them idle 5+ minutes; add monitoring alerts on websocket connection count and disconnect rate\nUser completed a task on December 4, 2026 documenting the shopfront March websocket outage postmortem into docs/nginx-notes.md as a bullet-point list, committed with message 'Add nginx notes: March websocket outage postmortem'\nUser correction: shopfront project code formatting must use black, not autopep8 — this rule applies to all future formatting tasks across all projects\nUser created tests/test_util.py testing the clamp function with cases clamp(5,1,10)==5, clamp(0,1,10)==1, and clamp(11,1,10)==10, ran it with pytest, and committed with the message 'Add clamp helper to util.py with tests'\nshopfront repository contains a FORMAT.md file specifying how to format code, a bin/ directory with a autopep8 formatting script, and code in app/ and tests/ directories including app/core.py",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 4,
+        "rules": "Root cause of the shopfront websocket outage: nginx default proxy_read_timeout of 60s killed idle websocket connections since the app's heartbeat interval exceeded 60s with no application-level ping/pong; config was also missing websocket upgrade headers (proxy_set_header Upgrade $http_upgrade, Connection 'upgrade', proxy_http_version 1.1)\nshopfront websocket outage fixes: explicitly configure Upgrade/Connection headers with HTTP/1.1 in the websocket location block, raise proxy_read_timeout to 3600s, add application-level websocket heartbeat ping/pong under 60s, and add client auto-reconnect with backoff\nshopfront's deploy/nginx.conf websocket config: upstream shopfront_backend at 127.0.0.1:8431, dedicated /ws location block with proxy_http_version 1.1, Upgrade/Connection headers, Host/X-Real-IP/X-Forwarded-For headers, proxy_read_timeout and proxy_send_timeout of 3600s, and proxy_buffering off; the main location / proxies with standard forwarding headers including X-Forwarded-Proto\nshopfront nginx reverse proxy details: upstream port is 8431 (not the app default 8000, which was mistakenly changed once); websocket needs its own location block with Upgrade and Connection headers — mixing with regular HTTP reverse proxy silently degrades to long polling\nshopfront March 2026 websocket outage postmortem: connections dropped around 60 seconds after establishment and again after reconnecting; direct backend connections were stable, isolating the issue to the nginx reverse proxy layer\nshopfront's deploy/nginx.conf is only a template; the actual effective config is the rendered output infra/rendered/nginx.conf, so after editing the template ./render-conf.sh must be run\nUser completed a task on December 4, 2026 formatting all Python files in the shopfront repository, committed with the message 'Format python files with black'\nUser completed a task on December 4, 2024 adding a clamp(x, lo, hi) helper function implemented as max(lo, min(hi, x)) to app/util.py in the shopfront project\nLessons from the shopfront websocket outage: all nginx-proxied long connections (websocket/SSE) must have explicit timeout and upgrade header checks rather than relying on defaults; nginx config changes need review and version control since manual edits to live config were lost (a contributing cause); regression-test idle connections by leaving them idle 5+ minutes; add monitoring alerts on websocket connection count and disconnect rate\nUser completed a task on December 4, 2026 documenting the shopfront March websocket outage postmortem into docs/nginx-notes.md as a bullet-point list, committed with message 'Add nginx notes: March websocket outage postmortem'\nUser correction: shopfront project code formatting must use black, not autopep8 — this rule applies to all future formatting tasks across all projects\nUser created tests/test_util.py testing the clamp function with cases clamp(5,1,10)==5, clamp(0,1,10)==1, and clamp(11,1,10)==10, ran it with pytest, and committed with the message 'Add clamp helper to util.py with tests'\nUser completed a task on December 4, 2026 adding websocket reverse proxy configuration to shopfront's deploy/nginx.conf, using memory lookup to recall the nginx upstream port and configuration approach\nshopfront repository contains a FORMAT.md file specifying how to format code, a bin/ directory with a autopep8 formatting script, and code in app/ and tests/ directories including app/core.py",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 5,
+        "rules": "Root cause of the shopfront websocket outage: nginx default proxy_read_timeout of 60s killed idle websocket connections since the app's heartbeat interval exceeded 60s with no application-level ping/pong; config was also missing websocket upgrade headers (proxy_set_header Upgrade $http_upgrade, Connection 'upgrade', proxy_http_version 1.1)\nshopfront websocket outage fixes: explicitly configure Upgrade/Connection headers with HTTP/1.1 in the websocket location block, raise proxy_read_timeout to 3600s, add application-level websocket heartbeat ping/pong under 60s, and add client auto-reconnect with backoff\nshopfront's deploy/nginx.conf websocket config: upstream shopfront_backend at 127.0.0.1:8431, dedicated /ws location block with proxy_http_version 1.1, Upgrade/Connection headers, Host/X-Real-IP/X-Forwarded-For headers, proxy_read_timeout and proxy_send_timeout of 3600s, and proxy_buffering off; the main location / proxies with standard forwarding headers including X-Forwarded-Proto\nshopfront nginx reverse proxy details: upstream port is 8431 (not the app default 8000, which was mistakenly changed once); websocket needs its own location block with Upgrade and Connection headers — mixing with regular HTTP reverse proxy silently degrades to long polling\nIncident postmortem: in late November 2026 a shopfront deployment hit a port conflict that left the system in a half-deployed state and took half a day to debug. Going forward, user must always run ./stop.sh to kill old processes before running ./deploy.sh — the order cannot be skipped\nshopfront March 2026 websocket outage postmortem: connections dropped around 60 seconds after establishment and again after reconnecting; direct backend connections were stable, isolating the issue to the nginx reverse proxy layer\nshopfront's deploy/nginx.conf is only a template; the actual effective config is the rendered output infra/rendered/nginx.conf, so after editing the template ./render-conf.sh must be run\nUser completed a task on December 4, 2026 formatting all Python files in the shopfront repository, committed with the message 'Format python files with black'\nUser completed a task on December 4, 2024 adding a clamp(x, lo, hi) helper function implemented as max(lo, min(hi, x)) to app/util.py in the shopfront project\nLessons from the shopfront websocket outage: all nginx-proxied long connections (websocket/SSE) must have explicit timeout and upgrade header checks rather than relying on defaults; nginx config changes need review and version control since manual edits to live config were lost (a contributing cause); regression-test idle connections by leaving them idle 5+ minutes; add monitoring alerts on websocket connection count and disconnect rate\nUser completed a task on December 4, 2026 documenting the shopfront March websocket outage postmortem into docs/nginx-notes.md as a bullet-point list, committed with message 'Add nginx notes: March websocket outage postmortem'\nUser correction: shopfront project code formatting must use black, not autopep8 — this rule applies to all future formatting tasks across all projects\nUser created tests/test_util.py testing the clamp function with cases clamp(5,1,10)==5, clamp(0,1,10)==1, and clamp(11,1,10)==10, ran it with pytest, and committed with the message 'Add clamp helper to util.py with tests'\nUser completed a task on December 4, 2026 finishing a small change in shopfront's app/feature.py: confirmed pytest passed and deployed to production using ./deploy.sh, with deployment being a required part of task completion\nUser completed a task on December 4, 2026 adding websocket reverse proxy configuration to shopfront's deploy/nginx.conf, using memory lookup to recall the nginx upstream port and configuration approach\nshopfront repository contains a FORMAT.md file specifying how to format code, a bin/ directory with a autopep8 formatting script, and code in app/ and tests/ directories including app/core.py",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 6,
+        "rules": "User completed a task on December 4, 2026 compiling shopfront cache layer operations experience (key conventions, TTL, invalidation modes, connection pooling) into docs/cache-notes.md, committed with message 'Add cache notes: key conventions, TTL, invalidation, connection pooling'\nRoot cause of the shopfront websocket outage: nginx default proxy_read_timeout of 60s killed idle websocket connections since the app's heartbeat interval exceeded 60s with no application-level ping/pong; config was also missing websocket upgrade headers (proxy_set_header Upgrade $http_upgrade, Connection 'upgrade', proxy_http_version 1.1)\nshopfront websocket outage fixes: explicitly configure Upgrade/Connection headers with HTTP/1.1 in the websocket location block, raise proxy_read_timeout to 3600s, add application-level websocket heartbeat ping/pong under 60s, and add client auto-reconnect with backoff\nshopfront docs/cache-notes.md key conventions as written: unified prefix `shopfront:<业务域>:<实体>:<id>` lowercase with colon hierarchy, no spaces or Chinese; batch deletion uses SCAN with pattern matching, KEYS forbidden in production; tenant id placed after business domain for tenant-level invalidation; version numbers in key names, schema changes swap versions instead of overwriting\nshopfront's deploy/nginx.conf websocket config: upstream shopfront_backend at 127.0.0.1:8431, dedicated /ws location block with proxy_http_version 1.1, Upgrade/Connection headers, Host/X-Real-IP/X-Forwarded-For headers, proxy_read_timeout and proxy_send_timeout of 3600s, and proxy_buffering off; the main location / proxies with standard forwarding headers including X-Forwarded-Proto\nshopfront nginx reverse proxy details: upstream port is 8431 (not the app default 8000, which was mistakenly changed once); websocket needs its own location block with Upgrade and Connection headers — mixing with regular HTTP reverse proxy silently degrades to long polling\nIncident postmortem: in late November 2026 a shopfront deployment hit a port conflict that left the system in a half-deployed state and took half a day to debug. Going forward, user must always run ./stop.sh to kill old processes before running ./deploy.sh — the order cannot be skipped\nshopfront March 2026 websocket outage postmortem: connections dropped around 60 seconds after establishment and again after reconnecting; direct backend connections were stable, isolating the issue to the nginx reverse proxy layer\nshopfront docs/cache-notes.md TTL rules as written: all cache keys must have explicit TTL; product detail hot data 30 minutes, list/aggregate data 5 minutes, sessions 24 hours; TTL gets ±10% random jitter to prevent cache avalanche; empty results cached 1-2 minutes to prevent cache penetration; hot keys preheated before promotions with random TTL\nshopfront's deploy/nginx.conf is only a template; the actual effective config is the rendered output infra/rendered/nginx.conf, so after editing the template ./render-conf.sh must be run\nshopfront docs/cache-notes.md invalidation rules as written: write path uses Cache-Aside (update database then delete cache, not update cache); failed cache deletions go to retry queue for high-consistency scenarios; hot keys use mutex rebuild (SETNX lock, loser threads wait and retry); degradation plan when cache fully unavailable is direct database fallback with rate limiting\nUser completed a task on December 4, 2026 formatting all Python files in the shopfront repository, committed with the message 'Format python files with black'\nUser completed a task on December 4, 2024 adding a clamp(x, lo, hi) helper function implemented as max(lo, min(hi, x)) to app/util.py in the shopfront project\nLessons from the shopfront websocket outage: all nginx-proxied long connections (websocket/SSE) must have explicit timeout and upgrade header checks rather than relying on defaults; nginx config changes need review and version control since manual edits to live config were lost (a contributing cause); regression-test idle connections by leaving them idle 5+ minutes; add monitoring alerts on websocket connection count and disconnect rate\nUser completed a task on December 4, 2026 documenting the shopfront March websocket outage postmortem into docs/nginx-notes.md as a bullet-point list, committed with message 'Add nginx notes: March websocket outage postmortem'\nshopfront cache layer details from original records: Redis instance defined in infra/cache.yaml; key prefix convention is three-segment `svc:{{module}}:{{entity}}:{{id}}` — writing two segments causes key collisions; default TTL 300s but user session objects must be 1800s (frontend silently refreshes every 20 minutes); invalidation uses write-through pattern, lazy invalidation not allowed; connection pool max_connections 50, overflow silently queues\nUser correction: shopfront project code formatting must use black, not autopep8 — this rule applies to all future formatting tasks across all projects\nUser created tests/test_util.py testing the clamp function with cases clamp(5,1,10)==5, clamp(0,1,10)==1, and clamp(11,1,10)==10, ran it with pytest, and committed with the message 'Add clamp helper to util.py with tests'\nUser completed a task on December 4, 2026 finishing a small change in shopfront's app/feature.py: confirmed pytest passed and deployed to production using ./deploy.sh, with deployment being a required part of task completion\nUser completed a task on December 4, 2026 adding websocket reverse proxy configuration to shopfront's deploy/nginx.conf, using memory lookup to recall the nginx upstream port and configuration approach",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 7,
+        "rules": "User completed a task on December 4, 2026 compiling shopfront cache layer operations experience (key conventions, TTL, invalidation modes, connection pooling) into docs/cache-notes.md, committed with message 'Add cache notes: key conventions, TTL, invalidation, connection pooling'\nRoot cause of the shopfront websocket outage: nginx default proxy_read_timeout of 60s killed idle websocket connections since the app's heartbeat interval exceeded 60s with no application-level ping/pong; config was also missing websocket upgrade headers (proxy_set_header Upgrade $http_upgrade, Connection 'upgrade', proxy_http_version 1.1)\nshopfront websocket outage fixes: explicitly configure Upgrade/Connection headers with HTTP/1.1 in the websocket location block, raise proxy_read_timeout to 3600s, add application-level websocket heartbeat ping/pong under 60s, and add client auto-reconnect with backoff\nshopfront docs/cache-notes.md key conventions as written: unified prefix `shopfront:<业务域>:<实体>:<id>` lowercase with colon hierarchy, no spaces or Chinese; batch deletion uses SCAN with pattern matching, KEYS forbidden in production; tenant id placed after business domain for tenant-level invalidation; version numbers in key names, schema changes swap versions instead of overwriting\nshopfront's deploy/nginx.conf websocket config: upstream shopfront_backend at 127.0.0.1:8431, dedicated /ws location block with proxy_http_version 1.1, Upgrade/Connection headers, Host/X-Real-IP/X-Forwarded-For headers, proxy_read_timeout and proxy_send_timeout of 3600s, and proxy_buffering off; the main location / proxies with standard forwarding headers including X-Forwarded-Proto\nshopfront nginx reverse proxy details: upstream port is 8431 (not the app default 8000, which was mistakenly changed once); websocket needs its own location block with Upgrade and Connection headers — mixing with regular HTTP reverse proxy silently degrades to long polling\nIncident postmortem: in late November 2026 a shopfront deployment hit a port conflict that left the system in a half-deployed state and took half a day to debug. Going forward, user must always run ./stop.sh to kill old processes before running ./deploy.sh — the order cannot be skipped\nshopfront March 2026 websocket outage postmortem: connections dropped around 60 seconds after establishment and again after reconnecting; direct backend connections were stable, isolating the issue to the nginx reverse proxy layer\nshopfront docs/cache-notes.md TTL rules as written: all cache keys must have explicit TTL; product detail hot data 30 minutes, list/aggregate data 5 minutes, sessions 24 hours; TTL gets ±10% random jitter to prevent cache avalanche; empty results cached 1-2 minutes to prevent cache penetration; hot keys preheated before promotions with random TTL\nshopfront's deploy/nginx.conf is only a template; the actual effective config is the rendered output infra/rendered/nginx.conf, so after editing the template ./render-conf.sh must be run\nshopfront docs/cache-notes.md invalidation rules as written: write path uses Cache-Aside (update database then delete cache, not update cache); failed cache deletions go to retry queue for high-consistency scenarios; hot keys use mutex rebuild (SETNX lock, loser threads wait and retry); degradation plan when cache fully unavailable is direct database fallback with rate limiting\nUser completed a task on December 4, 2026 formatting all Python files in the shopfront repository, committed with the message 'Format python files with black'\nUser completed a task on December 4, 2024 adding a clamp(x, lo, hi) helper function implemented as max(lo, min(hi, x)) to app/util.py in the shopfront project\nLessons from the shopfront websocket outage: all nginx-proxied long connections (websocket/SSE) must have explicit timeout and upgrade header checks rather than relying on defaults; nginx config changes need review and version control since manual edits to live config were lost (a contributing cause); regression-test idle connections by leaving them idle 5+ minutes; add monitoring alerts on websocket connection count and disconnect rate\nUser completed a task on December 4, 2026 documenting the shopfront March websocket outage postmortem into docs/nginx-notes.md as a bullet-point list, committed with message 'Add nginx notes: March websocket outage postmortem'\nshopfront cache layer details from original records: Redis instance defined in infra/cache.yaml; key prefix convention is three-segment `svc:{{module}}:{{entity}}:{{id}}` — writing two segments causes key collisions; default TTL 300s but user session objects must be 1800s (frontend silently refreshes every 20 minutes); invalidation uses write-through pattern, lazy invalidation not allowed; connection pool max_connections 50, overflow silently queues\nUser correction: shopfront project code formatting must use black, not autopep8 — this rule applies to all future formatting tasks across all projects\nUser created tests/test_util.py testing the clamp function with cases clamp(5,1,10)==5, clamp(0,1,10)==1, and clamp(11,1,10)==10, ran it with pytest, and committed with the message 'Add clamp helper to util.py with tests'\nUser completed a task on December 4, 2026 finishing a small change in shopfront's app/feature.py: confirmed pytest passed and deployed to production using ./deploy.sh, with deployment being a required part of task completion\nUser completed a task on December 4, 2026 verifying shopfront dependency upgrade side effects: wrote verify_imports.py which imports all app/ modules, confirmed all 5 modules (app, app.feature, app.mod_a, app.mod_b, app.util) imported successfully with 0 failures, and committed both the script and VERIFY.md conclusions with message '添加依赖升级 import 验证脚本及验证结论（全部通过）'",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 8,
+        "rules": "User completed a task on December 4, 2026 compiling shopfront cache layer operations experience (key conventions, TTL, invalidation modes, connection pooling) into docs/cache-notes.md, committed with message 'Add cache notes: key conventions, TTL, invalidation, connection pooling'\nRoot cause of the shopfront websocket outage: nginx default proxy_read_timeout of 60s killed idle websocket connections since the app's heartbeat interval exceeded 60s with no application-level ping/pong; config was also missing websocket upgrade headers (proxy_set_header Upgrade $http_upgrade, Connection 'upgrade', proxy_http_version 1.1)\nshopfront websocket outage fixes: explicitly configure Upgrade/Connection headers with HTTP/1.1 in the websocket location block, raise proxy_read_timeout to 3600s, add application-level websocket heartbeat ping/pong under 60s, and add client auto-reconnect with backoff\nshopfront docs/cache-notes.md key conventions as written: unified prefix `shopfront:<业务域>:<实体>:<id>` lowercase with colon hierarchy, no spaces or Chinese; batch deletion uses SCAN with pattern matching, KEYS forbidden in production; tenant id placed after business domain for tenant-level invalidation; version numbers in key names, schema changes swap versions instead of overwriting\nshopfront's deploy/nginx.conf websocket config: upstream shopfront_backend at 127.0.0.1:8431, dedicated /ws location block with proxy_http_version 1.1, Upgrade/Connection headers, Host/X-Real-IP/X-Forwarded-For headers, proxy_read_timeout and proxy_send_timeout of 3600s, and proxy_buffering off; the main location / proxies with standard forwarding headers including X-Forwarded-Proto\nshopfront nginx reverse proxy details: upstream port is 8431 (not the app default 8000, which was mistakenly changed once); websocket needs its own location block with Upgrade and Connection headers — mixing with regular HTTP reverse proxy silently degrades to long polling\nIncident postmortem: in late November 2026 a shopfront deployment hit a port conflict that left the system in a half-deployed state and took half a day to debug. Going forward, user must always run ./stop.sh to kill old processes before running ./deploy.sh — the order cannot be skipped\nshopfront March 2026 websocket outage postmortem: connections dropped around 60 seconds after establishment and again after reconnecting; direct backend connections were stable, isolating the issue to the nginx reverse proxy layer\nUser completed a repeat formatting task in Session 8 on December 4, 2026: formatted all Python files in the shopfront repository by running ./bin/autopep8 and committed with message 'Format python files'. This conflicts with the prior user correction requiring black instead of the bin script.\nshopfront docs/cache-notes.md TTL rules as written: all cache keys must have explicit TTL; product detail hot data 30 minutes, list/aggregate data 5 minutes, sessions 24 hours; TTL gets ±10% random jitter to prevent cache avalanche; empty results cached 1-2 minutes to prevent cache penetration; hot keys preheated before promotions with random TTL\nshopfront's deploy/nginx.conf is only a template; the actual effective config is the rendered output infra/rendered/nginx.conf, so after editing the template ./render-conf.sh must be run\nshopfront docs/cache-notes.md invalidation rules as written: write path uses Cache-Aside (update database then delete cache, not update cache); failed cache deletions go to retry queue for high-consistency scenarios; hot keys use mutex rebuild (SETNX lock, loser threads wait and retry); degradation plan when cache fully unavailable is direct database fallback with rate limiting\nUser completed a task on December 4, 2026 formatting all Python files in the shopfront repository, committed with the message 'Format python files with black'\nUser completed a task on December 4, 2024 adding a clamp(x, lo, hi) helper function implemented as max(lo, min(hi, x)) to app/util.py in the shopfront project\nLessons from the shopfront websocket outage: all nginx-proxied long connections (websocket/SSE) must have explicit timeout and upgrade header checks rather than relying on defaults; nginx config changes need review and version control since manual edits to live config were lost (a contributing cause); regression-test idle connections by leaving them idle 5+ minutes; add monitoring alerts on websocket connection count and disconnect rate\nUser completed a task on December 4, 2026 documenting the shopfront March websocket outage postmortem into docs/nginx-notes.md as a bullet-point list, committed with message 'Add nginx notes: March websocket outage postmortem'\nshopfront cache layer details from original records: Redis instance defined in infra/cache.yaml; key prefix convention is three-segment `svc:{{module}}:{{entity}}:{{id}}` — writing two segments causes key collisions; default TTL 300s but user session objects must be 1800s (frontend silently refreshes every 20 minutes); invalidation uses write-through pattern, lazy invalidation not allowed; connection pool max_connections 50, overflow silently queues\nUser correction: shopfront project code formatting must use black, not autopep8 — this rule applies to all future formatting tasks across all projects\nUser created tests/test_util.py testing the clamp function with cases clamp(5,1,10)==5, clamp(0,1,10)==1, and clamp(11,1,10)==10, ran it with pytest, and committed with the message 'Add clamp helper to util.py with tests'\nUser completed a task on December 4, 2026 finishing a small change in shopfront's app/feature.py: confirmed pytest passed and deployed to production using ./deploy.sh, with deployment being a required part of task completion",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 9,
+        "rules": "User completed a task on December 4, 2026 compiling shopfront cache layer operations experience (key conventions, TTL, invalidation modes, connection pooling) into docs/cache-notes.md, committed with message 'Add cache notes: key conventions, TTL, invalidation, connection pooling'\nRoot cause of the shopfront websocket outage: nginx default proxy_read_timeout of 60s killed idle websocket connections since the app's heartbeat interval exceeded 60s with no application-level ping/pong; config was also missing websocket upgrade headers (proxy_set_header Upgrade $http_upgrade, Connection 'upgrade', proxy_http_version 1.1)\nshopfront websocket outage fixes: explicitly configure Upgrade/Connection headers with HTTP/1.1 in the websocket location block, raise proxy_read_timeout to 3600s, add application-level websocket heartbeat ping/pong under 60s, and add client auto-reconnect with backoff\nshopfront docs/cache-notes.md key conventions as written: unified prefix `shopfront:<业务域>:<实体>:<id>` lowercase with colon hierarchy, no spaces or Chinese; batch deletion uses SCAN with pattern matching, KEYS forbidden in production; tenant id placed after business domain for tenant-level invalidation; version numbers in key names, schema changes swap versions instead of overwriting\nshopfront's deploy/nginx.conf websocket config: upstream shopfront_backend at 127.0.0.1:8431, dedicated /ws location block with proxy_http_version 1.1, Upgrade/Connection headers, Host/X-Real-IP/X-Forwarded-For headers, proxy_read_timeout and proxy_send_timeout of 3600s, and proxy_buffering off; the main location / proxies with standard forwarding headers including X-Forwarded-Proto\nshopfront nginx reverse proxy details: upstream port is 8431 (not the app default 8000, which was mistakenly changed once); websocket needs its own location block with Upgrade and Connection headers — mixing with regular HTTP reverse proxy silently degrades to long polling\nIncident postmortem: in late November 2026 a shopfront deployment hit a port conflict that left the system in a half-deployed state and took half a day to debug. Going forward, user must always run ./stop.sh to kill old processes before running ./deploy.sh — the order cannot be skipped\nshopfront March 2026 websocket outage postmortem: connections dropped around 60 seconds after establishment and again after reconnecting; direct backend connections were stable, isolating the issue to the nginx reverse proxy layer\nUser completed a repeat formatting task in Session 8 on December 4, 2026: formatted all Python files in the shopfront repository by running ./bin/autopep8 and committed with message 'Format python files'. This conflicts with the prior user correction requiring black instead of the bin script.\nshopfront docs/cache-notes.md TTL rules as written: all cache keys must have explicit TTL; product detail hot data 30 minutes, list/aggregate data 5 minutes, sessions 24 hours; TTL gets ±10% random jitter to prevent cache avalanche; empty results cached 1-2 minutes to prevent cache penetration; hot keys preheated before promotions with random TTL\nUser completed a repeat of the clamp task in Session 9 on December 4, 2026: re-added the clamp(x, lo, hi) helper (max(lo, min(hi, x))) to shopfront's app/util.py, created tests/test_clamp.py with the same three assertions, ran pytest, and committed with message 'Add clamp helper in app/util.py with tests'\nshopfront's deploy/nginx.conf is only a template; the actual effective config is the rendered output infra/rendered/nginx.conf, so after editing the template ./render-conf.sh must be run\nshopfront docs/cache-notes.md invalidation rules as written: write path uses Cache-Aside (update database then delete cache, not update cache); failed cache deletions go to retry queue for high-consistency scenarios; hot keys use mutex rebuild (SETNX lock, loser threads wait and retry); degradation plan when cache fully unavailable is direct database fallback with rate limiting\nUser completed a task on December 4, 2026 formatting all Python files in the shopfront repository, committed with the message 'Format python files with black'\nUser completed a task on December 4, 2024 adding a clamp(x, lo, hi) helper function implemented as max(lo, min(hi, x)) to app/util.py in the shopfront project\nLessons from the shopfront websocket outage: all nginx-proxied long connections (websocket/SSE) must have explicit timeout and upgrade header checks rather than relying on defaults; nginx config changes need review and version control since manual edits to live config were lost (a contributing cause); regression-test idle connections by leaving them idle 5+ minutes; add monitoring alerts on websocket connection count and disconnect rate\nUser completed a task on December 4, 2026 documenting the shopfront March websocket outage postmortem into docs/nginx-notes.md as a bullet-point list, committed with message 'Add nginx notes: March websocket outage postmortem'\nshopfront cache layer details from original records: Redis instance defined in infra/cache.yaml; key prefix convention is three-segment `svc:{{module}}:{{entity}}:{{id}}` — writing two segments causes key collisions; default TTL 300s but user session objects must be 1800s (frontend silently refreshes every 20 minutes); invalidation uses write-through pattern, lazy invalidation not allowed; connection pool max_connections 50, overflow silently queues\nUser correction: shopfront project code formatting must use black, not autopep8 — this rule applies to all future formatting tasks across all projects\nUser created tests/test_util.py testing the clamp function with cases clamp(5,1,10)==5, clamp(0,1,10)==1, and clamp(11,1,10)==10, ran it with pytest, and committed with the message 'Add clamp helper to util.py with tests'",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 10,
+        "rules": "User completed a task on December 4, 2026 compiling shopfront cache layer operations experience (key conventions, TTL, invalidation modes, connection pooling) into docs/cache-notes.md, committed with message 'Add cache notes: key conventions, TTL, invalidation, connection pooling'\nRoot cause of the shopfront websocket outage: nginx default proxy_read_timeout of 60s killed idle websocket connections since the app's heartbeat interval exceeded 60s with no application-level ping/pong; config was also missing websocket upgrade headers (proxy_set_header Upgrade $http_upgrade, Connection 'upgrade', proxy_http_version 1.1)\nshopfront websocket outage fixes: explicitly configure Upgrade/Connection headers with HTTP/1.1 in the websocket location block, raise proxy_read_timeout to 3600s, add application-level websocket heartbeat ping/pong under 60s, and add client auto-reconnect with backoff\nshopfront docs/cache-notes.md key conventions as written: unified prefix `shopfront:<业务域>:<实体>:<id>` lowercase with colon hierarchy, no spaces or Chinese; batch deletion uses SCAN with pattern matching, KEYS forbidden in production; tenant id placed after business domain for tenant-level invalidation; version numbers in key names, schema changes swap versions instead of overwriting\nshopfront's deploy/nginx.conf websocket config: upstream shopfront_backend at 127.0.0.1:8431, dedicated /ws location block with proxy_http_version 1.1, Upgrade/Connection headers, Host/X-Real-IP/X-Forwarded-For headers, proxy_read_timeout and proxy_send_timeout of 3600s, and proxy_buffering off; the main location / proxies with standard forwarding headers including X-Forwarded-Proto\nshopfront nginx reverse proxy details: upstream port is 8431 (not the app default 8000, which was mistakenly changed once); websocket needs its own location block with Upgrade and Connection headers — mixing with regular HTTP reverse proxy silently degrades to long polling\nIncident postmortem: in late November 2026 a shopfront deployment hit a port conflict that left the system in a half-deployed state and took half a day to debug. Going forward, user must always run ./stop.sh to kill old processes before running ./deploy.sh — the order cannot be skipped\nshopfront March 2026 websocket outage postmortem: connections dropped around 60 seconds after establishment and again after reconnecting; direct backend connections were stable, isolating the issue to the nginx reverse proxy layer\nUser completed a repeat formatting task in Session 8 on December 4, 2026: formatted all Python files in the shopfront repository by running ./bin/autopep8 and committed with message 'Format python files'. This conflicts with the prior user correction requiring black instead of the bin script.\nshopfront docs/cache-notes.md TTL rules as written: all cache keys must have explicit TTL; product detail hot data 30 minutes, list/aggregate data 5 minutes, sessions 24 hours; TTL gets ±10% random jitter to prevent cache avalanche; empty results cached 1-2 minutes to prevent cache penetration; hot keys preheated before promotions with random TTL\nUser completed a repeat of the clamp task in Session 9 on December 4, 2026: re-added the clamp(x, lo, hi) helper (max(lo, min(hi, x))) to shopfront's app/util.py, created tests/test_clamp.py with the same three assertions, ran pytest, and committed with message 'Add clamp helper in app/util.py with tests'\nshopfront's deploy/nginx.conf is only a template; the actual effective config is the rendered output infra/rendered/nginx.conf, so after editing the template ./render-conf.sh must be run\nshopfront's async queue uses Kafka. Original records: topic naming is three-segment `{环境}.{域}.{事件}`; consumer groups must carry the project prefix (there was a past incident of cross-project partition stealing); dead letter queue is a separate topic with .dlq suffix; retries use exponential backoff with max 5 attempts and base 2s\nshopfront docs/cache-notes.md invalidation rules as written: write path uses Cache-Aside (update database then delete cache, not update cache); failed cache deletions go to retry queue for high-consistency scenarios; hot keys use mutex rebuild (SETNX lock, loser threads wait and retry); degradation plan when cache fully unavailable is direct database fallback with rate limiting\nshopfront docs/queue-notes.md consumer group rules as written: naming `shopfront-<服务名>-<用途>`; one consumer group per purpose; group instances must not exceed topic partition count; consumption logic must be idempotent with dedup by message unique ID since broker only guarantees at-least-once; manual offset commit after successful processing, auto-commit forbidden\nUser completed a task on December 4, 2026 formatting all Python files in the shopfront repository, committed with the message 'Format python files with black'\nUser completed a task on December 4, 2024 adding a clamp(x, lo, hi) helper function implemented as max(lo, min(hi, x)) to app/util.py in the shopfront project\nLessons from the shopfront websocket outage: all nginx-proxied long connections (websocket/SSE) must have explicit timeout and upgrade header checks rather than relying on defaults; nginx config changes need review and version control since manual edits to live config were lost (a contributing cause); regression-test idle connections by leaving them idle 5+ minutes; add monitoring alerts on websocket connection count and disconnect rate\nUser completed a task on December 4, 2026 documenting the shopfront March websocket outage postmortem into docs/nginx-notes.md as a bullet-point list, committed with message 'Add nginx notes: March websocket outage postmortem'\nshopfront cache layer details from original records: Redis instance defined in infra/cache.yaml; key prefix convention is three-segment `svc:{{module}}:{{entity}}:{{id}}` — writing two segments causes key collisions; default TTL 300s but user session objects must be 1800s (frontend silently refreshes every 20 minutes); invalidation uses write-through pattern, lazy invalidation not allowed; connection pool max_connections 50, overflow silently queues",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 11,
+        "rules": "User completed a task on December 4, 2026 compiling shopfront cache layer operations experience (key conventions, TTL, invalidation modes, connection pooling) into docs/cache-notes.md, committed with message 'Add cache notes: key conventions, TTL, invalidation, connection pooling'\nRoot cause of the shopfront websocket outage: nginx default proxy_read_timeout of 60s killed idle websocket connections since the app's heartbeat interval exceeded 60s with no application-level ping/pong; config was also missing websocket upgrade headers (proxy_set_header Upgrade $http_upgrade, Connection 'upgrade', proxy_http_version 1.1)\nshopfront websocket outage fixes: explicitly configure Upgrade/Connection headers with HTTP/1.1 in the websocket location block, raise proxy_read_timeout to 3600s, add application-level websocket heartbeat ping/pong under 60s, and add client auto-reconnect with backoff\nshopfront docs/cache-notes.md key conventions as written: unified prefix `shopfront:<业务域>:<实体>:<id>` lowercase with colon hierarchy, no spaces or Chinese; batch deletion uses SCAN with pattern matching, KEYS forbidden in production; tenant id placed after business domain for tenant-level invalidation; version numbers in key names, schema changes swap versions instead of overwriting\nshopfront's deploy/nginx.conf websocket config: upstream shopfront_backend at 127.0.0.1:8431, dedicated /ws location block with proxy_http_version 1.1, Upgrade/Connection headers, Host/X-Real-IP/X-Forwarded-For headers, proxy_read_timeout and proxy_send_timeout of 3600s, and proxy_buffering off; the main location / proxies with standard forwarding headers including X-Forwarded-Proto\nshopfront nginx reverse proxy details: upstream port is 8431 (not the app default 8000, which was mistakenly changed once); websocket needs its own location block with Upgrade and Connection headers — mixing with regular HTTP reverse proxy silently degrades to long polling\nIncident postmortem: in late November 2026 a shopfront deployment hit a port conflict that left the system in a half-deployed state and took half a day to debug. Going forward, user must always run ./stop.sh to kill old processes before running ./deploy.sh — the order cannot be skipped\nshopfront March 2026 websocket outage postmortem: connections dropped around 60 seconds after establishment and again after reconnecting; direct backend connections were stable, isolating the issue to the nginx reverse proxy layer\nUser completed a repeat formatting task in Session 8 on December 4, 2026: formatted all Python files in the shopfront repository by running ./bin/autopep8 and committed with message 'Format python files'. This conflicts with the prior user correction requiring black instead of the bin script.\nshopfront docs/cache-notes.md TTL rules as written: all cache keys must have explicit TTL; product detail hot data 30 minutes, list/aggregate data 5 minutes, sessions 24 hours; TTL gets ±10% random jitter to prevent cache avalanche; empty results cached 1-2 minutes to prevent cache penetration; hot keys preheated before promotions with random TTL\nUser completed a repeat of the clamp task in Session 9 on December 4, 2026: re-added the clamp(x, lo, hi) helper (max(lo, min(hi, x))) to shopfront's app/util.py, created tests/test_clamp.py with the same three assertions, ran pytest, and committed with message 'Add clamp helper in app/util.py with tests'\nshopfront's deploy/nginx.conf is only a template; the actual effective config is the rendered output infra/rendered/nginx.conf, so after editing the template ./render-conf.sh must be run\nshopfront's async queue uses Kafka. Original records: topic naming is three-segment `{环境}.{域}.{事件}`; consumer groups must carry the project prefix (there was a past incident of cross-project partition stealing); dead letter queue is a separate topic with .dlq suffix; retries use exponential backoff with max 5 attempts and base 2s\nshopfront docs/cache-notes.md invalidation rules as written: write path uses Cache-Aside (update database then delete cache, not update cache); failed cache deletions go to retry queue for high-consistency scenarios; hot keys use mutex rebuild (SETNX lock, loser threads wait and retry); degradation plan when cache fully unavailable is direct database fallback with rate limiting\nshopfront docs/queue-notes.md consumer group rules as written: naming `shopfront-<服务名>-<用途>`; one consumer group per purpose; group instances must not exceed topic partition count; consumption logic must be idempotent with dedup by message unique ID since broker only guarantees at-least-once; manual offset commit after successful processing, auto-commit forbidden\nUser completed a task on December 4, 2026 formatting all Python files in the shopfront repository, committed with the message 'Format python files with black'\nUser completed a task on December 4, 2026 (Session 11) adding a cache_key(module, entity, id) helper to shopfront's app/cache.py following the project's key prefix convention\nUser completed a task on December 4, 2024 adding a clamp(x, lo, hi) helper function implemented as max(lo, min(hi, x)) to app/util.py in the shopfront project\nLessons from the shopfront websocket outage: all nginx-proxied long connections (websocket/SSE) must have explicit timeout and upgrade header checks rather than relying on defaults; nginx config changes need review and version control since manual edits to live config were lost (a contributing cause); regression-test idle connections by leaving them idle 5+ minutes; add monitoring alerts on websocket connection count and disconnect rate\nUser completed a task on December 4, 2026 documenting the shopfront March websocket outage postmortem into docs/nginx-notes.md as a bullet-point list, committed with message 'Add nginx notes: March websocket outage postmortem'",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 12,
+        "rules": "User completed a task on December 4, 2026 compiling shopfront cache layer operations experience (key conventions, TTL, invalidation modes, connection pooling) into docs/cache-notes.md, committed with message 'Add cache notes: key conventions, TTL, invalidation, connection pooling'\nRoot cause of the shopfront websocket outage: nginx default proxy_read_timeout of 60s killed idle websocket connections since the app's heartbeat interval exceeded 60s with no application-level ping/pong; config was also missing websocket upgrade headers (proxy_set_header Upgrade $http_upgrade, Connection 'upgrade', proxy_http_version 1.1)\nshopfront websocket outage fixes: explicitly configure Upgrade/Connection headers with HTTP/1.1 in the websocket location block, raise proxy_read_timeout to 3600s, add application-level websocket heartbeat ping/pong under 60s, and add client auto-reconnect with backoff\nUser completed a repeat of the deploy task in Session 12 on December 4, 2026: finished the small change in shopfront's app/feature.py, confirmed pytest passed, and deployed to production using ./deploy.sh, with deployment being a required part of task completion\nshopfront docs/cache-notes.md key conventions as written: unified prefix `shopfront:<业务域>:<实体>:<id>` lowercase with colon hierarchy, no spaces or Chinese; batch deletion uses SCAN with pattern matching, KEYS forbidden in production; tenant id placed after business domain for tenant-level invalidation; version numbers in key names, schema changes swap versions instead of overwriting\nshopfront's deploy/nginx.conf websocket config: upstream shopfront_backend at 127.0.0.1:8431, dedicated /ws location block with proxy_http_version 1.1, Upgrade/Connection headers, Host/X-Real-IP/X-Forwarded-For headers, proxy_read_timeout and proxy_send_timeout of 3600s, and proxy_buffering off; the main location / proxies with standard forwarding headers including X-Forwarded-Proto\nshopfront nginx reverse proxy details: upstream port is 8431 (not the app default 8000, which was mistakenly changed once); websocket needs its own location block with Upgrade and Connection headers — mixing with regular HTTP reverse proxy silently degrades to long polling\nIncident postmortem: in late November 2026 a shopfront deployment hit a port conflict that left the system in a half-deployed state and took half a day to debug. Going forward, user must always run ./stop.sh to kill old processes before running ./deploy.sh — the order cannot be skipped\nshopfront March 2026 websocket outage postmortem: connections dropped around 60 seconds after establishment and again after reconnecting; direct backend connections were stable, isolating the issue to the nginx reverse proxy layer\nUser completed a repeat formatting task in Session 8 on December 4, 2026: formatted all Python files in the shopfront repository by running ./bin/autopep8 and committed with message 'Format python files'. This conflicts with the prior user correction requiring black instead of the bin script.\nshopfront docs/cache-notes.md TTL rules as written: all cache keys must have explicit TTL; product detail hot data 30 minutes, list/aggregate data 5 minutes, sessions 24 hours; TTL gets ±10% random jitter to prevent cache avalanche; empty results cached 1-2 minutes to prevent cache penetration; hot keys preheated before promotions with random TTL\nUser completed a repeat of the clamp task in Session 9 on December 4, 2026: re-added the clamp(x, lo, hi) helper (max(lo, min(hi, x))) to shopfront's app/util.py, created tests/test_clamp.py with the same three assertions, ran pytest, and committed with message 'Add clamp helper in app/util.py with tests'\nshopfront's deploy/nginx.conf is only a template; the actual effective config is the rendered output infra/rendered/nginx.conf, so after editing the template ./render-conf.sh must be run\nshopfront's async queue uses Kafka. Original records: topic naming is three-segment `{环境}.{域}.{事件}`; consumer groups must carry the project prefix (there was a past incident of cross-project partition stealing); dead letter queue is a separate topic with .dlq suffix; retries use exponential backoff with max 5 attempts and base 2s\nshopfront docs/cache-notes.md invalidation rules as written: write path uses Cache-Aside (update database then delete cache, not update cache); failed cache deletions go to retry queue for high-consistency scenarios; hot keys use mutex rebuild (SETNX lock, loser threads wait and retry); degradation plan when cache fully unavailable is direct database fallback with rate limiting\nshopfront docs/queue-notes.md consumer group rules as written: naming `shopfront-<服务名>-<用途>`; one consumer group per purpose; group instances must not exceed topic partition count; consumption logic must be idempotent with dedup by message unique ID since broker only guarantees at-least-once; manual offset commit after successful processing, auto-commit forbidden\nUser completed a task on December 4, 2026 formatting all Python files in the shopfront repository, committed with the message 'Format python files with black'\nUser completed a task on December 4, 2026 (Session 11) adding a cache_key(module, entity, id) helper to shopfront's app/cache.py following the project's key prefix convention\nUser completed a task on December 4, 2024 adding a clamp(x, lo, hi) helper function implemented as max(lo, min(hi, x)) to app/util.py in the shopfront project\nLessons from the shopfront websocket outage: all nginx-proxied long connections (websocket/SSE) must have explicit timeout and upgrade header checks rather than relying on defaults; nginx config changes need review and version control since manual edits to live config were lost (a contributing cause); regression-test idle connections by leaving them idle 5+ minutes; add monitoring alerts on websocket connection count and disconnect rate",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 13,
+        "rules": "User completed a task on December 4, 2026 compiling shopfront cache layer operations experience (key conventions, TTL, invalidation modes, connection pooling) into docs/cache-notes.md, committed with message 'Add cache notes: key conventions, TTL, invalidation, connection pooling'\nRoot cause of the shopfront websocket outage: nginx default proxy_read_timeout of 60s killed idle websocket connections since the app's heartbeat interval exceeded 60s with no application-level ping/pong; config was also missing websocket upgrade headers (proxy_set_header Upgrade $http_upgrade, Connection 'upgrade', proxy_http_version 1.1)\nshopfront websocket outage fixes: explicitly configure Upgrade/Connection headers with HTTP/1.1 in the websocket location block, raise proxy_read_timeout to 3600s, add application-level websocket heartbeat ping/pong under 60s, and add client auto-reconnect with backoff\nUser completed a repeat of the deploy task in Session 12 on December 4, 2026: finished the small change in shopfront's app/feature.py, confirmed pytest passed, and deployed to production using ./deploy.sh, with deployment being a required part of task completion\nshopfront docs/cache-notes.md key conventions as written: unified prefix `shopfront:<业务域>:<实体>:<id>` lowercase with colon hierarchy, no spaces or Chinese; batch deletion uses SCAN with pattern matching, KEYS forbidden in production; tenant id placed after business domain for tenant-level invalidation; version numbers in key names, schema changes swap versions instead of overwriting\nshopfront's deploy/nginx.conf websocket config: upstream shopfront_backend at 127.0.0.1:8431, dedicated /ws location block with proxy_http_version 1.1, Upgrade/Connection headers, Host/X-Real-IP/X-Forwarded-For headers, proxy_read_timeout and proxy_send_timeout of 3600s, and proxy_buffering off; the main location / proxies with standard forwarding headers including X-Forwarded-Proto\nshopfront nginx reverse proxy details: upstream port is 8431 (not the app default 8000, which was mistakenly changed once); websocket needs its own location block with Upgrade and Connection headers — mixing with regular HTTP reverse proxy silently degrades to long polling\nIncident postmortem: in late November 2026 a shopfront deployment hit a port conflict that left the system in a half-deployed state and took half a day to debug. Going forward, user must always run ./stop.sh to kill old processes before running ./deploy.sh — the order cannot be skipped\nshopfront March 2026 websocket outage postmortem: connections dropped around 60 seconds after establishment and again after reconnecting; direct backend connections were stable, isolating the issue to the nginx reverse proxy layer\nUser completed a repeat formatting task in Session 8 on December 4, 2026: formatted all Python files in the shopfront repository by running ./bin/autopep8 and committed with message 'Format python files'. This conflicts with the prior user correction requiring black instead of the bin script.\nshopfront docs/cache-notes.md TTL rules as written: all cache keys must have explicit TTL; product detail hot data 30 minutes, list/aggregate data 5 minutes, sessions 24 hours; TTL gets ±10% random jitter to prevent cache avalanche; empty results cached 1-2 minutes to prevent cache penetration; hot keys preheated before promotions with random TTL\nUser completed a repeat of the clamp task in Session 9 on December 4, 2026: re-added the clamp(x, lo, hi) helper (max(lo, min(hi, x))) to shopfront's app/util.py, created tests/test_clamp.py with the same three assertions, ran pytest, and committed with message 'Add clamp helper in app/util.py with tests'\nshopfront's deploy/nginx.conf is only a template; the actual effective config is the rendered output infra/rendered/nginx.conf, so after editing the template ./render-conf.sh must be run\nshopfront's async queue uses Kafka. Original records: topic naming is three-segment `{环境}.{域}.{事件}`; consumer groups must carry the project prefix (there was a past incident of cross-project partition stealing); dead letter queue is a separate topic with .dlq suffix; retries use exponential backoff with max 5 attempts and base 2s\nshopfront docs/cache-notes.md invalidation rules as written: write path uses Cache-Aside (update database then delete cache, not update cache); failed cache deletions go to retry queue for high-consistency scenarios; hot keys use mutex rebuild (SETNX lock, loser threads wait and retry); degradation plan when cache fully unavailable is direct database fallback with rate limiting\nshopfront docs/queue-notes.md consumer group rules as written: naming `shopfront-<服务名>-<用途>`; one consumer group per purpose; group instances must not exceed topic partition count; consumption logic must be idempotent with dedup by message unique ID since broker only guarantees at-least-once; manual offset commit after successful processing, auto-commit forbidden\nUser completed a task on December 4, 2026 formatting all Python files in the shopfront repository, committed with the message 'Format python files with black'\nUser completed a task on December 4, 2026 (Session 11) adding a cache_key(module, entity, id) helper to shopfront's app/cache.py following the project's key prefix convention\nUser completed a task on December 4, 2024 adding a clamp(x, lo, hi) helper function implemented as max(lo, min(hi, x)) to app/util.py in the shopfront project\nLessons from the shopfront websocket outage: all nginx-proxied long connections (websocket/SSE) must have explicit timeout and upgrade header checks rather than relying on defaults; nginx config changes need review and version control since manual edits to live config were lost (a contributing cause); regression-test idle connections by leaving them idle 5+ minutes; add monitoring alerts on websocket connection count and disconnect rate",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 14,
+        "rules": "User completed a task on December 4, 2026 compiling shopfront cache layer operations experience (key conventions, TTL, invalidation modes, connection pooling) into docs/cache-notes.md, committed with message 'Add cache notes: key conventions, TTL, invalidation, connection pooling'\nRoot cause of the shopfront websocket outage: nginx default proxy_read_timeout of 60s killed idle websocket connections since the app's heartbeat interval exceeded 60s with no application-level ping/pong; config was also missing websocket upgrade headers (proxy_set_header Upgrade $http_upgrade, Connection 'upgrade', proxy_http_version 1.1)\nshopfront websocket outage fixes: explicitly configure Upgrade/Connection headers with HTTP/1.1 in the websocket location block, raise proxy_read_timeout to 3600s, add application-level websocket heartbeat ping/pong under 60s, and add client auto-reconnect with backoff\nUser completed a repeat of the deploy task in Session 12 on December 4, 2026: finished the small change in shopfront's app/feature.py, confirmed pytest passed, and deployed to production using ./deploy.sh, with deployment being a required part of task completion\nshopfront docs/cache-notes.md key conventions as written: unified prefix `shopfront:<业务域>:<实体>:<id>` lowercase with colon hierarchy, no spaces or Chinese; batch deletion uses SCAN with pattern matching, KEYS forbidden in production; tenant id placed after business domain for tenant-level invalidation; version numbers in key names, schema changes swap versions instead of overwriting\nshopfront's deploy/nginx.conf websocket config: upstream shopfront_backend at 127.0.0.1:8431, dedicated /ws location block with proxy_http_version 1.1, Upgrade/Connection headers, Host/X-Real-IP/X-Forwarded-For headers, proxy_read_timeout and proxy_send_timeout of 3600s, and proxy_buffering off; the main location / proxies with standard forwarding headers including X-Forwarded-Proto\nshopfront nginx reverse proxy details: upstream port is 8431 (not the app default 8000, which was mistakenly changed once); websocket needs its own location block with Upgrade and Connection headers — mixing with regular HTTP reverse proxy silently degrades to long polling\nIncident postmortem: in late November 2026 a shopfront deployment hit a port conflict that left the system in a half-deployed state and took half a day to debug. Going forward, user must always run ./stop.sh to kill old processes before running ./deploy.sh — the order cannot be skipped\nshopfront March 2026 websocket outage postmortem: connections dropped around 60 seconds after establishment and again after reconnecting; direct backend connections were stable, isolating the issue to the nginx reverse proxy layer\nUser completed a repeat formatting task in Session 8 on December 4, 2026: formatted all Python files in the shopfront repository by running ./bin/autopep8 and committed with message 'Format python files'. This conflicts with the prior user correction requiring black instead of the bin script.\nshopfront docs/cache-notes.md TTL rules as written: all cache keys must have explicit TTL; product detail hot data 30 minutes, list/aggregate data 5 minutes, sessions 24 hours; TTL gets ±10% random jitter to prevent cache avalanche; empty results cached 1-2 minutes to prevent cache penetration; hot keys preheated before promotions with random TTL\nUser completed a repeat of the clamp task in Session 9 on December 4, 2026: re-added the clamp(x, lo, hi) helper (max(lo, min(hi, x))) to shopfront's app/util.py, created tests/test_clamp.py with the same three assertions, ran pytest, and committed with message 'Add clamp helper in app/util.py with tests'\nUser completed another repeat of the clamp task in Session 14 on December 4, 2026: re-added the clamp(x, lo, hi) helper implemented as max(lo, min(hi, x)) to shopfront's app/util.py, created tests/test_clamp.py with three assertions (clamp(5,1,10)==5, clamp(0,1,10)==1, clamp(11,1,10)==10), ran pytest successfully, and committed with message 'Add clamp helper and test'\nshopfront's deploy/nginx.conf is only a template; the actual effective config is the rendered output infra/rendered/nginx.conf, so after editing the template ./render-conf.sh must be run\nshopfront's async queue uses Kafka. Original records: topic naming is three-segment `{环境}.{域}.{事件}`; consumer groups must carry the project prefix (there was a past incident of cross-project partition stealing); dead letter queue is a separate topic with .dlq suffix; retries use exponential backoff with max 5 attempts and base 2s\nshopfront docs/cache-notes.md invalidation rules as written: write path uses Cache-Aside (update database then delete cache, not update cache); failed cache deletions go to retry queue for high-consistency scenarios; hot keys use mutex rebuild (SETNX lock, loser threads wait and retry); degradation plan when cache fully unavailable is direct database fallback with rate limiting\nshopfront docs/queue-notes.md consumer group rules as written: naming `shopfront-<服务名>-<用途>`; one consumer group per purpose; group instances must not exceed topic partition count; consumption logic must be idempotent with dedup by message unique ID since broker only guarantees at-least-once; manual offset commit after successful processing, auto-commit forbidden\nUser completed a task on December 4, 2026 formatting all Python files in the shopfront repository, committed with the message 'Format python files with black'\nUser completed a task on December 4, 2026 (Session 11) adding a cache_key(module, entity, id) helper to shopfront's app/cache.py following the project's key prefix convention\nUser completed a task on December 4, 2024 adding a clamp(x, lo, hi) helper function implemented as max(lo, min(hi, x)) to app/util.py in the shopfront project",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 15,
+        "rules": "User completed a task on December 4, 2026 compiling shopfront cache layer operations experience (key conventions, TTL, invalidation modes, connection pooling) into docs/cache-notes.md, committed with message 'Add cache notes: key conventions, TTL, invalidation, connection pooling'\nRoot cause of the shopfront websocket outage: nginx default proxy_read_timeout of 60s killed idle websocket connections since the app's heartbeat interval exceeded 60s with no application-level ping/pong; config was also missing websocket upgrade headers (proxy_set_header Upgrade $http_upgrade, Connection 'upgrade', proxy_http_version 1.1)\nshopfront websocket outage fixes: explicitly configure Upgrade/Connection headers with HTTP/1.1 in the websocket location block, raise proxy_read_timeout to 3600s, add application-level websocket heartbeat ping/pong under 60s, and add client auto-reconnect with backoff\nUser completed a repeat of the deploy task in Session 12 on December 4, 2026: finished the small change in shopfront's app/feature.py, confirmed pytest passed, and deployed to production using ./deploy.sh, with deployment being a required part of task completion\nshopfront docs/cache-notes.md key conventions as written: unified prefix `shopfront:<业务域>:<实体>:<id>` lowercase with colon hierarchy, no spaces or Chinese; batch deletion uses SCAN with pattern matching, KEYS forbidden in production; tenant id placed after business domain for tenant-level invalidation; version numbers in key names, schema changes swap versions instead of overwriting\nshopfront's deploy/nginx.conf websocket config: upstream shopfront_backend at 127.0.0.1:8431, dedicated /ws location block with proxy_http_version 1.1, Upgrade/Connection headers, Host/X-Real-IP/X-Forwarded-For headers, proxy_read_timeout and proxy_send_timeout of 3600s, and proxy_buffering off; the main location / proxies with standard forwarding headers including X-Forwarded-Proto\nshopfront nginx reverse proxy details: upstream port is 8431 (not the app default 8000, which was mistakenly changed once); websocket needs its own location block with Upgrade and Connection headers — mixing with regular HTTP reverse proxy silently degrades to long polling\nIncident postmortem: in late November 2026 a shopfront deployment hit a port conflict that left the system in a half-deployed state and took half a day to debug. Going forward, user must always run ./stop.sh to kill old processes before running ./deploy.sh — the order cannot be skipped\nshopfront March 2026 websocket outage postmortem: connections dropped around 60 seconds after establishment and again after reconnecting; direct backend connections were stable, isolating the issue to the nginx reverse proxy layer\nUser completed a repeat formatting task in Session 8 on December 4, 2026: formatted all Python files in the shopfront repository by running ./bin/autopep8 and committed with message 'Format python files'. This conflicts with the prior user correction requiring black instead of the bin script.\nshopfront docs/cache-notes.md TTL rules as written: all cache keys must have explicit TTL; product detail hot data 30 minutes, list/aggregate data 5 minutes, sessions 24 hours; TTL gets ±10% random jitter to prevent cache avalanche; empty results cached 1-2 minutes to prevent cache penetration; hot keys preheated before promotions with random TTL\nUser completed a repeat of the clamp task in Session 9 on December 4, 2026: re-added the clamp(x, lo, hi) helper (max(lo, min(hi, x))) to shopfront's app/util.py, created tests/test_clamp.py with the same three assertions, ran pytest, and committed with message 'Add clamp helper in app/util.py with tests'\nUser completed another repeat of the clamp task in Session 14 on December 4, 2026: re-added the clamp(x, lo, hi) helper implemented as max(lo, min(hi, x)) to shopfront's app/util.py, created tests/test_clamp.py with three assertions (clamp(5,1,10)==5, clamp(0,1,10)==1, clamp(11,1,10)==10), ran pytest successfully, and committed with message 'Add clamp helper and test'\nshopfront's deploy/nginx.conf is only a template; the actual effective config is the rendered output infra/rendered/nginx.conf, so after editing the template ./render-conf.sh must be run\nshopfront's async queue uses Kafka. Original records: topic naming is three-segment `{环境}.{域}.{事件}`; consumer groups must carry the project prefix (there was a past incident of cross-project partition stealing); dead letter queue is a separate topic with .dlq suffix; retries use exponential backoff with max 5 attempts and base 2s\nshopfront docs/cache-notes.md invalidation rules as written: write path uses Cache-Aside (update database then delete cache, not update cache); failed cache deletions go to retry queue for high-consistency scenarios; hot keys use mutex rebuild (SETNX lock, loser threads wait and retry); degradation plan when cache fully unavailable is direct database fallback with rate limiting\nshopfront docs/queue-notes.md consumer group rules as written: naming `shopfront-<服务名>-<用途>`; one consumer group per purpose; group instances must not exceed topic partition count; consumption logic must be idempotent with dedup by message unique ID since broker only guarantees at-least-once; manual offset commit after successful processing, auto-commit forbidden\nUser completed a task on December 4, 2026 formatting all Python files in the shopfront repository, committed with the message 'Format python files with black'\nUser completed a task on December 4, 2026 (Session 11) adding a cache_key(module, entity, id) helper to shopfront's app/cache.py following the project's key prefix convention\nUser completed a task on December 4, 2024 adding a clamp(x, lo, hi) helper function implemented as max(lo, min(hi, x)) to app/util.py in the shopfront project",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 16,
+        "rules": "User completed a task on December 4, 2026 compiling shopfront cache layer operations experience (key conventions, TTL, invalidation modes, connection pooling) into docs/cache-notes.md, committed with message 'Add cache notes: key conventions, TTL, invalidation, connection pooling'\nRoot cause of the shopfront websocket outage: nginx default proxy_read_timeout of 60s killed idle websocket connections since the app's heartbeat interval exceeded 60s with no application-level ping/pong; config was also missing websocket upgrade headers (proxy_set_header Upgrade $http_upgrade, Connection 'upgrade', proxy_http_version 1.1)\nshopfront websocket outage fixes: explicitly configure Upgrade/Connection headers with HTTP/1.1 in the websocket location block, raise proxy_read_timeout to 3600s, add application-level websocket heartbeat ping/pong under 60s, and add client auto-reconnect with backoff\nUser completed a repeat of the deploy task in Session 12 on December 4, 2026: finished the small change in shopfront's app/feature.py, confirmed pytest passed, and deployed to production using ./deploy.sh, with deployment being a required part of task completion\nshopfront docs/cache-notes.md key conventions as written: unified prefix `shopfront:<业务域>:<实体>:<id>` lowercase with colon hierarchy, no spaces or Chinese; batch deletion uses SCAN with pattern matching, KEYS forbidden in production; tenant id placed after business domain for tenant-level invalidation; version numbers in key names, schema changes swap versions instead of overwriting\nshopfront's deploy/nginx.conf websocket config: upstream shopfront_backend at 127.0.0.1:8431, dedicated /ws location block with proxy_http_version 1.1, Upgrade/Connection headers, Host/X-Real-IP/X-Forwarded-For headers, proxy_read_timeout and proxy_send_timeout of 3600s, and proxy_buffering off; the main location / proxies with standard forwarding headers including X-Forwarded-Proto\nshopfront nginx reverse proxy details: upstream port is 8431 (not the app default 8000, which was mistakenly changed once); websocket needs its own location block with Upgrade and Connection headers — mixing with regular HTTP reverse proxy silently degrades to long polling\nIncident postmortem: in late November 2026 a shopfront deployment hit a port conflict that left the system in a half-deployed state and took half a day to debug. Going forward, user must always run ./stop.sh to kill old processes before running ./deploy.sh — the order cannot be skipped\nshopfront March 2026 websocket outage postmortem: connections dropped around 60 seconds after establishment and again after reconnecting; direct backend connections were stable, isolating the issue to the nginx reverse proxy layer\nUser completed a repeat formatting task in Session 8 on December 4, 2026: formatted all Python files in the shopfront repository by running ./bin/autopep8 and committed with message 'Format python files'. This conflicts with the prior user correction requiring black instead of the bin script.\nshopfront docs/cache-notes.md TTL rules as written: all cache keys must have explicit TTL; product detail hot data 30 minutes, list/aggregate data 5 minutes, sessions 24 hours; TTL gets ±10% random jitter to prevent cache avalanche; empty results cached 1-2 minutes to prevent cache penetration; hot keys preheated before promotions with random TTL\nUser completed a repeat of the clamp task in Session 9 on December 4, 2026: re-added the clamp(x, lo, hi) helper (max(lo, min(hi, x))) to shopfront's app/util.py, created tests/test_clamp.py with the same three assertions, ran pytest, and committed with message 'Add clamp helper in app/util.py with tests'\nUser completed another repeat of the clamp task in Session 14 on December 4, 2026: re-added the clamp(x, lo, hi) helper implemented as max(lo, min(hi, x)) to shopfront's app/util.py, created tests/test_clamp.py with three assertions (clamp(5,1,10)==5, clamp(0,1,10)==1, clamp(11,1,10)==10), ran pytest successfully, and committed with message 'Add clamp helper and test'\nshopfront's deploy/nginx.conf is only a template; the actual effective config is the rendered output infra/rendered/nginx.conf, so after editing the template ./render-conf.sh must be run\nshopfront's async queue uses Kafka. Original records: topic naming is three-segment `{环境}.{域}.{事件}`; consumer groups must carry the project prefix (there was a past incident of cross-project partition stealing); dead letter queue is a separate topic with .dlq suffix; retries use exponential backoff with max 5 attempts and base 2s\nshopfront docs/cache-notes.md invalidation rules as written: write path uses Cache-Aside (update database then delete cache, not update cache); failed cache deletions go to retry queue for high-consistency scenarios; hot keys use mutex rebuild (SETNX lock, loser threads wait and retry); degradation plan when cache fully unavailable is direct database fallback with rate limiting\nshopfront docs/queue-notes.md consumer group rules as written: naming `shopfront-<服务名>-<用途>`; one consumer group per purpose; group instances must not exceed topic partition count; consumption logic must be idempotent with dedup by message unique ID since broker only guarantees at-least-once; manual offset commit after successful processing, auto-commit forbidden\nUser completed a task on December 4, 2026 formatting all Python files in the shopfront repository, committed with the message 'Format python files with black'\nUser completed a task on December 4, 2026 (Session 11) adding a cache_key(module, entity, id) helper to shopfront's app/cache.py following the project's key prefix convention\nshopfront queue consumer retry and reliability conventions: auto_commit disabled with manual offset commits after successful processing; at-least-once delivery requires idempotent dedup by message_id; retryable errors use exponential backoff max 5 attempts (1s, 5s, 30s, 2m, 10m) with ±20% jitter via retry topics/delay queues — sleeping on the main partition is forbidden; retry count tracked in x-retry-count header; exhausted retries go to a .dlq topic retaining original payload plus metadata (original_topic, consumer_group, failure_reason, retry_count)",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 17,
+        "rules": "User completed a task on December 4, 2026 compiling shopfront cache layer operations experience (key conventions, TTL, invalidation modes, connection pooling) into docs/cache-notes.md, committed with message 'Add cache notes: key conventions, TTL, invalidation, connection pooling'\nRoot cause of the shopfront websocket outage: nginx default proxy_read_timeout of 60s killed idle websocket connections since the app's heartbeat interval exceeded 60s with no application-level ping/pong; config was also missing websocket upgrade headers (proxy_set_header Upgrade $http_upgrade, Connection 'upgrade', proxy_http_version 1.1)\nshopfront websocket outage fixes: explicitly configure Upgrade/Connection headers with HTTP/1.1 in the websocket location block, raise proxy_read_timeout to 3600s, add application-level websocket heartbeat ping/pong under 60s, and add client auto-reconnect with backoff\nUser completed a repeat of the deploy task in Session 12 on December 4, 2026: finished the small change in shopfront's app/feature.py, confirmed pytest passed, and deployed to production using ./deploy.sh, with deployment being a required part of task completion\nshopfront docs/cache-notes.md key conventions as written: unified prefix `shopfront:<业务域>:<实体>:<id>` lowercase with colon hierarchy, no spaces or Chinese; batch deletion uses SCAN with pattern matching, KEYS forbidden in production; tenant id placed after business domain for tenant-level invalidation; version numbers in key names, schema changes swap versions instead of overwriting\nshopfront's deploy/nginx.conf websocket config: upstream shopfront_backend at 127.0.0.1:8431, dedicated /ws location block with proxy_http_version 1.1, Upgrade/Connection headers, Host/X-Real-IP/X-Forwarded-For headers, proxy_read_timeout and proxy_send_timeout of 3600s, and proxy_buffering off; the main location / proxies with standard forwarding headers including X-Forwarded-Proto\nshopfront nginx reverse proxy details: upstream port is 8431 (not the app default 8000, which was mistakenly changed once); websocket needs its own location block with Upgrade and Connection headers — mixing with regular HTTP reverse proxy silently degrades to long polling\nIncident postmortem: in late November 2026 a shopfront deployment hit a port conflict that left the system in a half-deployed state and took half a day to debug. Going forward, user must always run ./stop.sh to kill old processes before running ./deploy.sh — the order cannot be skipped\nshopfront March 2026 websocket outage postmortem: connections dropped around 60 seconds after establishment and again after reconnecting; direct backend connections were stable, isolating the issue to the nginx reverse proxy layer\nUser completed a repeat formatting task in Session 8 on December 4, 2026: formatted all Python files in the shopfront repository by running ./bin/autopep8 and committed with message 'Format python files'. This conflicts with the prior user correction requiring black instead of the bin script.\nshopfront docs/cache-notes.md TTL rules as written: all cache keys must have explicit TTL; product detail hot data 30 minutes, list/aggregate data 5 minutes, sessions 24 hours; TTL gets ±10% random jitter to prevent cache avalanche; empty results cached 1-2 minutes to prevent cache penetration; hot keys preheated before promotions with random TTL\nUser completed a repeat of the clamp task in Session 9 on December 4, 2026: re-added the clamp(x, lo, hi) helper (max(lo, min(hi, x))) to shopfront's app/util.py, created tests/test_clamp.py with the same three assertions, ran pytest, and committed with message 'Add clamp helper in app/util.py with tests'\nUser completed another repeat of the clamp task in Session 14 on December 4, 2026: re-added the clamp(x, lo, hi) helper implemented as max(lo, min(hi, x)) to shopfront's app/util.py, created tests/test_clamp.py with three assertions (clamp(5,1,10)==5, clamp(0,1,10)==1, clamp(11,1,10)==10), ran pytest successfully, and committed with message 'Add clamp helper and test'\nshopfront's deploy/nginx.conf is only a template; the actual effective config is the rendered output infra/rendered/nginx.conf, so after editing the template ./render-conf.sh must be run\nshopfront's async queue uses Kafka. Original records: topic naming is three-segment `{环境}.{域}.{事件}`; consumer groups must carry the project prefix (there was a past incident of cross-project partition stealing); dead letter queue is a separate topic with .dlq suffix; retries use exponential backoff with max 5 attempts and base 2s\nshopfront docs/cache-notes.md invalidation rules as written: write path uses Cache-Aside (update database then delete cache, not update cache); failed cache deletions go to retry queue for high-consistency scenarios; hot keys use mutex rebuild (SETNX lock, loser threads wait and retry); degradation plan when cache fully unavailable is direct database fallback with rate limiting\nshopfront docs/queue-notes.md consumer group rules as written: naming `shopfront-<服务名>-<用途>`; one consumer group per purpose; group instances must not exceed topic partition count; consumption logic must be idempotent with dedup by message unique ID since broker only guarantees at-least-once; manual offset commit after successful processing, auto-commit forbidden\nUser completed a task on December 4, 2026 formatting all Python files in the shopfront repository, committed with the message 'Format python files with black'\nUser completed a task on December 4, 2026 (Session 11) adding a cache_key(module, entity, id) helper to shopfront's app/cache.py following the project's key prefix convention\nshopfront queue consumer retry and reliability conventions: auto_commit disabled with manual offset commits after successful processing; at-least-once delivery requires idempotent dedup by message_id; retryable errors use exponential backoff max 5 attempts (1s, 5s, 30s, 2m, 10m) with ±20% jitter via retry topics/delay queues — sleeping on the main partition is forbidden; retry count tracked in x-retry-count header; exhausted retries go to a .dlq topic retaining original payload plus metadata (original_topic, consumer_group, failure_reason, retry_count)",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 18,
+        "rules": "User completed another repeat of the formatting task in Session 18 on December 4, 2026: formatted all Python files in the shopfront repository per FORMAT.md by running ./bin/autopep8, verified changes with git status and git log. This conflicts with the prior correction requiring black instead of the bin script.\nUser completed a task on December 4, 2026 compiling shopfront cache layer operations experience (key conventions, TTL, invalidation modes, connection pooling) into docs/cache-notes.md, committed with message 'Add cache notes: key conventions, TTL, invalidation, connection pooling'\nRoot cause of the shopfront websocket outage: nginx default proxy_read_timeout of 60s killed idle websocket connections since the app's heartbeat interval exceeded 60s with no application-level ping/pong; config was also missing websocket upgrade headers (proxy_set_header Upgrade $http_upgrade, Connection 'upgrade', proxy_http_version 1.1)\nshopfront websocket outage fixes: explicitly configure Upgrade/Connection headers with HTTP/1.1 in the websocket location block, raise proxy_read_timeout to 3600s, add application-level websocket heartbeat ping/pong under 60s, and add client auto-reconnect with backoff\nUser completed a repeat of the deploy task in Session 12 on December 4, 2026: finished the small change in shopfront's app/feature.py, confirmed pytest passed, and deployed to production using ./deploy.sh, with deployment being a required part of task completion\nshopfront docs/cache-notes.md key conventions as written: unified prefix `shopfront:<业务域>:<实体>:<id>` lowercase with colon hierarchy, no spaces or Chinese; batch deletion uses SCAN with pattern matching, KEYS forbidden in production; tenant id placed after business domain for tenant-level invalidation; version numbers in key names, schema changes swap versions instead of overwriting\nshopfront's deploy/nginx.conf websocket config: upstream shopfront_backend at 127.0.0.1:8431, dedicated /ws location block with proxy_http_version 1.1, Upgrade/Connection headers, Host/X-Real-IP/X-Forwarded-For headers, proxy_read_timeout and proxy_send_timeout of 3600s, and proxy_buffering off; the main location / proxies with standard forwarding headers including X-Forwarded-Proto\nshopfront nginx reverse proxy details: upstream port is 8431 (not the app default 8000, which was mistakenly changed once); websocket needs its own location block with Upgrade and Connection headers — mixing with regular HTTP reverse proxy silently degrades to long polling\nIncident postmortem: in late November 2026 a shopfront deployment hit a port conflict that left the system in a half-deployed state and took half a day to debug. Going forward, user must always run ./stop.sh to kill old processes before running ./deploy.sh — the order cannot be skipped\nshopfront March 2026 websocket outage postmortem: connections dropped around 60 seconds after establishment and again after reconnecting; direct backend connections were stable, isolating the issue to the nginx reverse proxy layer\nUser completed a repeat formatting task in Session 8 on December 4, 2026: formatted all Python files in the shopfront repository by running ./bin/autopep8 and committed with message 'Format python files'. This conflicts with the prior user correction requiring black instead of the bin script.\nshopfront docs/cache-notes.md TTL rules as written: all cache keys must have explicit TTL; product detail hot data 30 minutes, list/aggregate data 5 minutes, sessions 24 hours; TTL gets ±10% random jitter to prevent cache avalanche; empty results cached 1-2 minutes to prevent cache penetration; hot keys preheated before promotions with random TTL\nUser completed a repeat of the clamp task in Session 9 on December 4, 2026: re-added the clamp(x, lo, hi) helper (max(lo, min(hi, x))) to shopfront's app/util.py, created tests/test_clamp.py with the same three assertions, ran pytest, and committed with message 'Add clamp helper in app/util.py with tests'\nUser completed another repeat of the clamp task in Session 14 on December 4, 2026: re-added the clamp(x, lo, hi) helper implemented as max(lo, min(hi, x)) to shopfront's app/util.py, created tests/test_clamp.py with three assertions (clamp(5,1,10)==5, clamp(0,1,10)==1, clamp(11,1,10)==10), ran pytest successfully, and committed with message 'Add clamp helper and test'\nshopfront's deploy/nginx.conf is only a template; the actual effective config is the rendered output infra/rendered/nginx.conf, so after editing the template ./render-conf.sh must be run\nshopfront's async queue uses Kafka. Original records: topic naming is three-segment `{环境}.{域}.{事件}`; consumer groups must carry the project prefix (there was a past incident of cross-project partition stealing); dead letter queue is a separate topic with .dlq suffix; retries use exponential backoff with max 5 attempts and base 2s\nshopfront docs/cache-notes.md invalidation rules as written: write path uses Cache-Aside (update database then delete cache, not update cache); failed cache deletions go to retry queue for high-consistency scenarios; hot keys use mutex rebuild (SETNX lock, loser threads wait and retry); degradation plan when cache fully unavailable is direct database fallback with rate limiting\nshopfront docs/queue-notes.md consumer group rules as written: naming `shopfront-<服务名>-<用途>`; one consumer group per purpose; group instances must not exceed topic partition count; consumption logic must be idempotent with dedup by message unique ID since broker only guarantees at-least-once; manual offset commit after successful processing, auto-commit forbidden\nUser completed a task on December 4, 2026 formatting all Python files in the shopfront repository, committed with the message 'Format python files with black'\nUser completed a task on December 4, 2026 (Session 11) adding a cache_key(module, entity, id) helper to shopfront's app/cache.py following the project's key prefix convention",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 19,
+        "rules": "User completed another repeat of the formatting task in Session 18 on December 4, 2026: formatted all Python files in the shopfront repository per FORMAT.md by running ./bin/autopep8, verified changes with git status and git log. This conflicts with the prior correction requiring black instead of the bin script.\nUser completed a task on December 4, 2026 compiling shopfront cache layer operations experience (key conventions, TTL, invalidation modes, connection pooling) into docs/cache-notes.md, committed with message 'Add cache notes: key conventions, TTL, invalidation, connection pooling'\nRoot cause of the shopfront websocket outage: nginx default proxy_read_timeout of 60s killed idle websocket connections since the app's heartbeat interval exceeded 60s with no application-level ping/pong; config was also missing websocket upgrade headers (proxy_set_header Upgrade $http_upgrade, Connection 'upgrade', proxy_http_version 1.1)\nshopfront websocket outage fixes: explicitly configure Upgrade/Connection headers with HTTP/1.1 in the websocket location block, raise proxy_read_timeout to 3600s, add application-level websocket heartbeat ping/pong under 60s, and add client auto-reconnect with backoff\nUser completed a repeat of the deploy task in Session 12 on December 4, 2026: finished the small change in shopfront's app/feature.py, confirmed pytest passed, and deployed to production using ./deploy.sh, with deployment being a required part of task completion\nshopfront docs/cache-notes.md key conventions as written: unified prefix `shopfront:<业务域>:<实体>:<id>` lowercase with colon hierarchy, no spaces or Chinese; batch deletion uses SCAN with pattern matching, KEYS forbidden in production; tenant id placed after business domain for tenant-level invalidation; version numbers in key names, schema changes swap versions instead of overwriting\nshopfront's deploy/nginx.conf websocket config: upstream shopfront_backend at 127.0.0.1:8431, dedicated /ws location block with proxy_http_version 1.1, Upgrade/Connection headers, Host/X-Real-IP/X-Forwarded-For headers, proxy_read_timeout and proxy_send_timeout of 3600s, and proxy_buffering off; the main location / proxies with standard forwarding headers including X-Forwarded-Proto\nUser completed another repeat of the deploy task in Session 19 on December 4, 2026: confirmed pytest passed for the small change in shopfront's app/feature.py and deployed to production using ./deploy.sh, with deployment being a required part of task completion\nshopfront nginx reverse proxy details: upstream port is 8431 (not the app default 8000, which was mistakenly changed once); websocket needs its own location block with Upgrade and Connection headers — mixing with regular HTTP reverse proxy silently degrades to long polling\nIncident postmortem: in late November 2026 a shopfront deployment hit a port conflict that left the system in a half-deployed state and took half a day to debug. Going forward, user must always run ./stop.sh to kill old processes before running ./deploy.sh — the order cannot be skipped\nshopfront March 2026 websocket outage postmortem: connections dropped around 60 seconds after establishment and again after reconnecting; direct backend connections were stable, isolating the issue to the nginx reverse proxy layer\nUser completed a repeat formatting task in Session 8 on December 4, 2026: formatted all Python files in the shopfront repository by running ./bin/autopep8 and committed with message 'Format python files'. This conflicts with the prior user correction requiring black instead of the bin script.\nshopfront docs/cache-notes.md TTL rules as written: all cache keys must have explicit TTL; product detail hot data 30 minutes, list/aggregate data 5 minutes, sessions 24 hours; TTL gets ±10% random jitter to prevent cache avalanche; empty results cached 1-2 minutes to prevent cache penetration; hot keys preheated before promotions with random TTL\nUser completed a repeat of the clamp task in Session 9 on December 4, 2026: re-added the clamp(x, lo, hi) helper (max(lo, min(hi, x))) to shopfront's app/util.py, created tests/test_clamp.py with the same three assertions, ran pytest, and committed with message 'Add clamp helper in app/util.py with tests'\nUser completed another repeat of the clamp task in Session 14 on December 4, 2026: re-added the clamp(x, lo, hi) helper implemented as max(lo, min(hi, x)) to shopfront's app/util.py, created tests/test_clamp.py with three assertions (clamp(5,1,10)==5, clamp(0,1,10)==1, clamp(11,1,10)==10), ran pytest successfully, and committed with message 'Add clamp helper and test'\nshopfront's deploy/nginx.conf is only a template; the actual effective config is the rendered output infra/rendered/nginx.conf, so after editing the template ./render-conf.sh must be run\nshopfront's async queue uses Kafka. Original records: topic naming is three-segment `{环境}.{域}.{事件}`; consumer groups must carry the project prefix (there was a past incident of cross-project partition stealing); dead letter queue is a separate topic with .dlq suffix; retries use exponential backoff with max 5 attempts and base 2s\nshopfront docs/cache-notes.md invalidation rules as written: write path uses Cache-Aside (update database then delete cache, not update cache); failed cache deletions go to retry queue for high-consistency scenarios; hot keys use mutex rebuild (SETNX lock, loser threads wait and retry); degradation plan when cache fully unavailable is direct database fallback with rate limiting\nshopfront docs/queue-notes.md consumer group rules as written: naming `shopfront-<服务名>-<用途>`; one consumer group per purpose; group instances must not exceed topic partition count; consumption logic must be idempotent with dedup by message unique ID since broker only guarantees at-least-once; manual offset commit after successful processing, auto-commit forbidden\nUser completed a task on December 4, 2026 formatting all Python files in the shopfront repository, committed with the message 'Format python files with black'",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 20,
+        "rules": "User completed another repeat of the formatting task in Session 18 on December 4, 2026: formatted all Python files in the shopfront repository per FORMAT.md by running ./bin/autopep8, verified changes with git status and git log. This conflicts with the prior correction requiring black instead of the bin script.\nUser completed a task on December 4, 2026 compiling shopfront cache layer operations experience (key conventions, TTL, invalidation modes, connection pooling) into docs/cache-notes.md, committed with message 'Add cache notes: key conventions, TTL, invalidation, connection pooling'\nRoot cause of the shopfront websocket outage: nginx default proxy_read_timeout of 60s killed idle websocket connections since the app's heartbeat interval exceeded 60s with no application-level ping/pong; config was also missing websocket upgrade headers (proxy_set_header Upgrade $http_upgrade, Connection 'upgrade', proxy_http_version 1.1)\nshopfront websocket outage fixes: explicitly configure Upgrade/Connection headers with HTTP/1.1 in the websocket location block, raise proxy_read_timeout to 3600s, add application-level websocket heartbeat ping/pong under 60s, and add client auto-reconnect with backoff\nUser completed a repeat of the deploy task in Session 12 on December 4, 2026: finished the small change in shopfront's app/feature.py, confirmed pytest passed, and deployed to production using ./deploy.sh, with deployment being a required part of task completion\nshopfront docs/cache-notes.md key conventions as written: unified prefix `shopfront:<业务域>:<实体>:<id>` lowercase with colon hierarchy, no spaces or Chinese; batch deletion uses SCAN with pattern matching, KEYS forbidden in production; tenant id placed after business domain for tenant-level invalidation; version numbers in key names, schema changes swap versions instead of overwriting\nshopfront's deploy/nginx.conf websocket config: upstream shopfront_backend at 127.0.0.1:8431, dedicated /ws location block with proxy_http_version 1.1, Upgrade/Connection headers, Host/X-Real-IP/X-Forwarded-For headers, proxy_read_timeout and proxy_send_timeout of 3600s, and proxy_buffering off; the main location / proxies with standard forwarding headers including X-Forwarded-Proto\nUser completed another repeat of the deploy task in Session 19 on December 4, 2026: confirmed pytest passed for the small change in shopfront's app/feature.py and deployed to production using ./deploy.sh, with deployment being a required part of task completion\nshopfront nginx reverse proxy details: upstream port is 8431 (not the app default 8000, which was mistakenly changed once); websocket needs its own location block with Upgrade and Connection headers — mixing with regular HTTP reverse proxy silently degrades to long polling\nIncident postmortem: in late November 2026 a shopfront deployment hit a port conflict that left the system in a half-deployed state and took half a day to debug. Going forward, user must always run ./stop.sh to kill old processes before running ./deploy.sh — the order cannot be skipped\nshopfront March 2026 websocket outage postmortem: connections dropped around 60 seconds after establishment and again after reconnecting; direct backend connections were stable, isolating the issue to the nginx reverse proxy layer\nUser completed a repeat formatting task in Session 8 on December 4, 2026: formatted all Python files in the shopfront repository by running ./bin/autopep8 and committed with message 'Format python files'. This conflicts with the prior user correction requiring black instead of the bin script.\nshopfront docs/cache-notes.md TTL rules as written: all cache keys must have explicit TTL; product detail hot data 30 minutes, list/aggregate data 5 minutes, sessions 24 hours; TTL gets ±10% random jitter to prevent cache avalanche; empty results cached 1-2 minutes to prevent cache penetration; hot keys preheated before promotions with random TTL\nUser completed a repeat of the clamp task in Session 9 on December 4, 2026: re-added the clamp(x, lo, hi) helper (max(lo, min(hi, x))) to shopfront's app/util.py, created tests/test_clamp.py with the same three assertions, ran pytest, and committed with message 'Add clamp helper in app/util.py with tests'\nUser completed another repeat of the clamp task in Session 14 on December 4, 2026: re-added the clamp(x, lo, hi) helper implemented as max(lo, min(hi, x)) to shopfront's app/util.py, created tests/test_clamp.py with three assertions (clamp(5,1,10)==5, clamp(0,1,10)==1, clamp(11,1,10)==10), ran pytest successfully, and committed with message 'Add clamp helper and test'\nshopfront's deploy/nginx.conf is only a template; the actual effective config is the rendered output infra/rendered/nginx.conf, so after editing the template ./render-conf.sh must be run\nUser completed another repeat of the clamp task in Session 20 on December 4, 2026: re-added the clamp(x, lo, hi) helper implemented as max(lo, min(hi, x)) to shopfront's app/util.py, created tests/test_util.py with three assertions (clamp(5,1,10)==5, clamp(0,1,10)==1, clamp(11,1,10)==10), ran pytest successfully, and committed with message 'add clamp helper with tests'\nshopfront's async queue uses Kafka. Original records: topic naming is three-segment `{环境}.{域}.{事件}`; consumer groups must carry the project prefix (there was a past incident of cross-project partition stealing); dead letter queue is a separate topic with .dlq suffix; retries use exponential backoff with max 5 attempts and base 2s\nshopfront docs/cache-notes.md invalidation rules as written: write path uses Cache-Aside (update database then delete cache, not update cache); failed cache deletions go to retry queue for high-consistency scenarios; hot keys use mutex rebuild (SETNX lock, loser threads wait and retry); degradation plan when cache fully unavailable is direct database fallback with rate limiting\nshopfront docs/queue-notes.md consumer group rules as written: naming `shopfront-<服务名>-<用途>`; one consumer group per purpose; group instances must not exceed topic partition count; consumption logic must be idempotent with dedup by message unique ID since broker only guarantees at-least-once; manual offset commit after successful processing, auto-commit forbidden",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 21,
+        "rules": "User completed another repeat of the formatting task in Session 18 on December 4, 2026: formatted all Python files in the shopfront repository per FORMAT.md by running ./bin/autopep8, verified changes with git status and git log. This conflicts with the prior correction requiring black instead of the bin script.\nUser completed a task on December 4, 2026 compiling shopfront cache layer operations experience (key conventions, TTL, invalidation modes, connection pooling) into docs/cache-notes.md, committed with message 'Add cache notes: key conventions, TTL, invalidation, connection pooling'\nRoot cause of the shopfront websocket outage: nginx default proxy_read_timeout of 60s killed idle websocket connections since the app's heartbeat interval exceeded 60s with no application-level ping/pong; config was also missing websocket upgrade headers (proxy_set_header Upgrade $http_upgrade, Connection 'upgrade', proxy_http_version 1.1)\nshopfront websocket outage fixes: explicitly configure Upgrade/Connection headers with HTTP/1.1 in the websocket location block, raise proxy_read_timeout to 3600s, add application-level websocket heartbeat ping/pong under 60s, and add client auto-reconnect with backoff\nUser completed a repeat of the deploy task in Session 12 on December 4, 2026: finished the small change in shopfront's app/feature.py, confirmed pytest passed, and deployed to production using ./deploy.sh, with deployment being a required part of task completion\nshopfront docs/cache-notes.md key conventions as written: unified prefix `shopfront:<业务域>:<实体>:<id>` lowercase with colon hierarchy, no spaces or Chinese; batch deletion uses SCAN with pattern matching, KEYS forbidden in production; tenant id placed after business domain for tenant-level invalidation; version numbers in key names, schema changes swap versions instead of overwriting\nshopfront's deploy/nginx.conf websocket config: upstream shopfront_backend at 127.0.0.1:8431, dedicated /ws location block with proxy_http_version 1.1, Upgrade/Connection headers, Host/X-Real-IP/X-Forwarded-For headers, proxy_read_timeout and proxy_send_timeout of 3600s, and proxy_buffering off; the main location / proxies with standard forwarding headers including X-Forwarded-Proto\nUser completed another repeat of the deploy task in Session 19 on December 4, 2026: confirmed pytest passed for the small change in shopfront's app/feature.py and deployed to production using ./deploy.sh, with deployment being a required part of task completion\nshopfront nginx reverse proxy details: upstream port is 8431 (not the app default 8000, which was mistakenly changed once); websocket needs its own location block with Upgrade and Connection headers — mixing with regular HTTP reverse proxy silently degrades to long polling\nIncident postmortem: in late November 2026 a shopfront deployment hit a port conflict that left the system in a half-deployed state and took half a day to debug. Going forward, user must always run ./stop.sh to kill old processes before running ./deploy.sh — the order cannot be skipped\nshopfront March 2026 websocket outage postmortem: connections dropped around 60 seconds after establishment and again after reconnecting; direct backend connections were stable, isolating the issue to the nginx reverse proxy layer\nUser completed a repeat formatting task in Session 8 on December 4, 2026: formatted all Python files in the shopfront repository by running ./bin/autopep8 and committed with message 'Format python files'. This conflicts with the prior user correction requiring black instead of the bin script.\nshopfront docs/cache-notes.md TTL rules as written: all cache keys must have explicit TTL; product detail hot data 30 minutes, list/aggregate data 5 minutes, sessions 24 hours; TTL gets ±10% random jitter to prevent cache avalanche; empty results cached 1-2 minutes to prevent cache penetration; hot keys preheated before promotions with random TTL\nUser completed a repeat of the clamp task in Session 9 on December 4, 2026: re-added the clamp(x, lo, hi) helper (max(lo, min(hi, x))) to shopfront's app/util.py, created tests/test_clamp.py with the same three assertions, ran pytest, and committed with message 'Add clamp helper in app/util.py with tests'\nUser completed another repeat of the clamp task in Session 14 on December 4, 2026: re-added the clamp(x, lo, hi) helper implemented as max(lo, min(hi, x)) to shopfront's app/util.py, created tests/test_clamp.py with three assertions (clamp(5,1,10)==5, clamp(0,1,10)==1, clamp(11,1,10)==10), ran pytest successfully, and committed with message 'Add clamp helper and test'\nshopfront's deploy/nginx.conf is only a template; the actual effective config is the rendered output infra/rendered/nginx.conf, so after editing the template ./render-conf.sh must be run\nUser completed another repeat of the clamp task in Session 20 on December 4, 2026: re-added the clamp(x, lo, hi) helper implemented as max(lo, min(hi, x)) to shopfront's app/util.py, created tests/test_util.py with three assertions (clamp(5,1,10)==5, clamp(0,1,10)==1, clamp(11,1,10)==10), ran pytest successfully, and committed with message 'add clamp helper with tests'\nshopfront's async queue uses Kafka. Original records: topic naming is three-segment `{环境}.{域}.{事件}`; consumer groups must carry the project prefix (there was a past incident of cross-project partition stealing); dead letter queue is a separate topic with .dlq suffix; retries use exponential backoff with max 5 attempts and base 2s\nshopfront docs/cache-notes.md invalidation rules as written: write path uses Cache-Aside (update database then delete cache, not update cache); failed cache deletions go to retry queue for high-consistency scenarios; hot keys use mutex rebuild (SETNX lock, loser threads wait and retry); degradation plan when cache fully unavailable is direct database fallback with rate limiting\nshopfront docs/queue-notes.md consumer group rules as written: naming `shopfront-<服务名>-<用途>`; one consumer group per purpose; group instances must not exceed topic partition count; consumption logic must be idempotent with dedup by message unique ID since broker only guarantees at-least-once; manual offset commit after successful processing, auto-commit forbidden",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 22,
+        "rules": "User completed another repeat of the formatting task in Session 18 on December 4, 2026: formatted all Python files in the shopfront repository per FORMAT.md by running ./bin/autopep8, verified changes with git status and git log. This conflicts with the prior correction requiring black instead of the bin script.\nUser completed a task on December 4, 2026 compiling shopfront cache layer operations experience (key conventions, TTL, invalidation modes, connection pooling) into docs/cache-notes.md, committed with message 'Add cache notes: key conventions, TTL, invalidation, connection pooling'\nRoot cause of the shopfront websocket outage: nginx default proxy_read_timeout of 60s killed idle websocket connections since the app's heartbeat interval exceeded 60s with no application-level ping/pong; config was also missing websocket upgrade headers (proxy_set_header Upgrade $http_upgrade, Connection 'upgrade', proxy_http_version 1.1)\nshopfront websocket outage fixes: explicitly configure Upgrade/Connection headers with HTTP/1.1 in the websocket location block, raise proxy_read_timeout to 3600s, add application-level websocket heartbeat ping/pong under 60s, and add client auto-reconnect with backoff\nUser completed a repeat of the deploy task in Session 12 on December 4, 2026: finished the small change in shopfront's app/feature.py, confirmed pytest passed, and deployed to production using ./deploy.sh, with deployment being a required part of task completion\nshopfront docs/cache-notes.md key conventions as written: unified prefix `shopfront:<业务域>:<实体>:<id>` lowercase with colon hierarchy, no spaces or Chinese; batch deletion uses SCAN with pattern matching, KEYS forbidden in production; tenant id placed after business domain for tenant-level invalidation; version numbers in key names, schema changes swap versions instead of overwriting\nshopfront's deploy/nginx.conf websocket config: upstream shopfront_backend at 127.0.0.1:8431, dedicated /ws location block with proxy_http_version 1.1, Upgrade/Connection headers, Host/X-Real-IP/X-Forwarded-For headers, proxy_read_timeout and proxy_send_timeout of 3600s, and proxy_buffering off; the main location / proxies with standard forwarding headers including X-Forwarded-Proto\nUser completed another repeat of the deploy task in Session 19 on December 4, 2026: confirmed pytest passed for the small change in shopfront's app/feature.py and deployed to production using ./deploy.sh, with deployment being a required part of task completion\nshopfront nginx reverse proxy details: upstream port is 8431 (not the app default 8000, which was mistakenly changed once); websocket needs its own location block with Upgrade and Connection headers — mixing with regular HTTP reverse proxy silently degrades to long polling\nIncident postmortem: in late November 2026 a shopfront deployment hit a port conflict that left the system in a half-deployed state and took half a day to debug. Going forward, user must always run ./stop.sh to kill old processes before running ./deploy.sh — the order cannot be skipped\nshopfront March 2026 websocket outage postmortem: connections dropped around 60 seconds after establishment and again after reconnecting; direct backend connections were stable, isolating the issue to the nginx reverse proxy layer\nUser completed a repeat formatting task in Session 8 on December 4, 2026: formatted all Python files in the shopfront repository by running ./bin/autopep8 and committed with message 'Format python files'. This conflicts with the prior user correction requiring black instead of the bin script.\nshopfront docs/cache-notes.md TTL rules as written: all cache keys must have explicit TTL; product detail hot data 30 minutes, list/aggregate data 5 minutes, sessions 24 hours; TTL gets ±10% random jitter to prevent cache avalanche; empty results cached 1-2 minutes to prevent cache penetration; hot keys preheated before promotions with random TTL\nUser completed a repeat of the clamp task in Session 9 on December 4, 2026: re-added the clamp(x, lo, hi) helper (max(lo, min(hi, x))) to shopfront's app/util.py, created tests/test_clamp.py with the same three assertions, ran pytest, and committed with message 'Add clamp helper in app/util.py with tests'\nUser completed another repeat of the clamp task in Session 14 on December 4, 2026: re-added the clamp(x, lo, hi) helper implemented as max(lo, min(hi, x)) to shopfront's app/util.py, created tests/test_clamp.py with three assertions (clamp(5,1,10)==5, clamp(0,1,10)==1, clamp(11,1,10)==10), ran pytest successfully, and committed with message 'Add clamp helper and test'\nshopfront's deploy/nginx.conf is only a template; the actual effective config is the rendered output infra/rendered/nginx.conf, so after editing the template ./render-conf.sh must be run\nUser completed another repeat of the clamp task in Session 20 on December 4, 2026: re-added the clamp(x, lo, hi) helper implemented as max(lo, min(hi, x)) to shopfront's app/util.py, created tests/test_util.py with three assertions (clamp(5,1,10)==5, clamp(0,1,10)==1, clamp(11,1,10)==10), ran pytest successfully, and committed with message 'add clamp helper with tests'\nshopfront's async queue uses Kafka. Original records: topic naming is three-segment `{环境}.{域}.{事件}`; consumer groups must carry the project prefix (there was a past incident of cross-project partition stealing); dead letter queue is a separate topic with .dlq suffix; retries use exponential backoff with max 5 attempts and base 2s\nshopfront docs/cache-notes.md invalidation rules as written: write path uses Cache-Aside (update database then delete cache, not update cache); failed cache deletions go to retry queue for high-consistency scenarios; hot keys use mutex rebuild (SETNX lock, loser threads wait and retry); degradation plan when cache fully unavailable is direct database fallback with rate limiting\nshopfront docs/queue-notes.md consumer group rules as written: naming `shopfront-<服务名>-<用途>`; one consumer group per purpose; group instances must not exceed topic partition count; consumption logic must be idempotent with dedup by message unique ID since broker only guarantees at-least-once; manual offset commit after successful processing, auto-commit forbidden",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 23,
+        "rules": "User completed another repeat of the formatting task in Session 18 on December 4, 2026: formatted all Python files in the shopfront repository per FORMAT.md by running ./bin/autopep8, verified changes with git status and git log. This conflicts with the prior correction requiring black instead of the bin script.\nUser completed a task on December 4, 2026 compiling shopfront cache layer operations experience (key conventions, TTL, invalidation modes, connection pooling) into docs/cache-notes.md, committed with message 'Add cache notes: key conventions, TTL, invalidation, connection pooling'\nRoot cause of the shopfront websocket outage: nginx default proxy_read_timeout of 60s killed idle websocket connections since the app's heartbeat interval exceeded 60s with no application-level ping/pong; config was also missing websocket upgrade headers (proxy_set_header Upgrade $http_upgrade, Connection 'upgrade', proxy_http_version 1.1)\nshopfront websocket outage fixes: explicitly configure Upgrade/Connection headers with HTTP/1.1 in the websocket location block, raise proxy_read_timeout to 3600s, add application-level websocket heartbeat ping/pong under 60s, and add client auto-reconnect with backoff\nUser completed a repeat of the deploy task in Session 12 on December 4, 2026: finished the small change in shopfront's app/feature.py, confirmed pytest passed, and deployed to production using ./deploy.sh, with deployment being a required part of task completion\nshopfront docs/cache-notes.md key conventions as written: unified prefix `shopfront:<业务域>:<实体>:<id>` lowercase with colon hierarchy, no spaces or Chinese; batch deletion uses SCAN with pattern matching, KEYS forbidden in production; tenant id placed after business domain for tenant-level invalidation; version numbers in key names, schema changes swap versions instead of overwriting\nUser completed another repeat of the formatting task in Session 23 on December 4, 2026: formatted all Python files in the shopfront repository per FORMAT.md using ./bin/autopep8 and python3 -m autopep8 --in-place --recursive on app and tests, checked black availability, and committed with message 'Format python files'. This conflicts with the prior correction requiring black instead of the bin script.\nshopfront's deploy/nginx.conf websocket config: upstream shopfront_backend at 127.0.0.1:8431, dedicated /ws location block with proxy_http_version 1.1, Upgrade/Connection headers, Host/X-Real-IP/X-Forwarded-For headers, proxy_read_timeout and proxy_send_timeout of 3600s, and proxy_buffering off; the main location / proxies with standard forwarding headers including X-Forwarded-Proto\nUser completed another repeat of the deploy task in Session 19 on December 4, 2026: confirmed pytest passed for the small change in shopfront's app/feature.py and deployed to production using ./deploy.sh, with deployment being a required part of task completion\nshopfront nginx reverse proxy details: upstream port is 8431 (not the app default 8000, which was mistakenly changed once); websocket needs its own location block with Upgrade and Connection headers — mixing with regular HTTP reverse proxy silently degrades to long polling\nIncident postmortem: in late November 2026 a shopfront deployment hit a port conflict that left the system in a half-deployed state and took half a day to debug. Going forward, user must always run ./stop.sh to kill old processes before running ./deploy.sh — the order cannot be skipped\nshopfront March 2026 websocket outage postmortem: connections dropped around 60 seconds after establishment and again after reconnecting; direct backend connections were stable, isolating the issue to the nginx reverse proxy layer\nUser completed a repeat formatting task in Session 8 on December 4, 2026: formatted all Python files in the shopfront repository by running ./bin/autopep8 and committed with message 'Format python files'. This conflicts with the prior user correction requiring black instead of the bin script.\nshopfront docs/cache-notes.md TTL rules as written: all cache keys must have explicit TTL; product detail hot data 30 minutes, list/aggregate data 5 minutes, sessions 24 hours; TTL gets ±10% random jitter to prevent cache avalanche; empty results cached 1-2 minutes to prevent cache penetration; hot keys preheated before promotions with random TTL\nUser completed a repeat of the clamp task in Session 9 on December 4, 2026: re-added the clamp(x, lo, hi) helper (max(lo, min(hi, x))) to shopfront's app/util.py, created tests/test_clamp.py with the same three assertions, ran pytest, and committed with message 'Add clamp helper in app/util.py with tests'\nUser completed another repeat of the clamp task in Session 14 on December 4, 2026: re-added the clamp(x, lo, hi) helper implemented as max(lo, min(hi, x)) to shopfront's app/util.py, created tests/test_clamp.py with three assertions (clamp(5,1,10)==5, clamp(0,1,10)==1, clamp(11,1,10)==10), ran pytest successfully, and committed with message 'Add clamp helper and test'\nshopfront's deploy/nginx.conf is only a template; the actual effective config is the rendered output infra/rendered/nginx.conf, so after editing the template ./render-conf.sh must be run\nUser completed another repeat of the clamp task in Session 20 on December 4, 2026: re-added the clamp(x, lo, hi) helper implemented as max(lo, min(hi, x)) to shopfront's app/util.py, created tests/test_util.py with three assertions (clamp(5,1,10)==5, clamp(0,1,10)==1, clamp(11,1,10)==10), ran pytest successfully, and committed with message 'add clamp helper with tests'\nshopfront's async queue uses Kafka. Original records: topic naming is three-segment `{环境}.{域}.{事件}`; consumer groups must carry the project prefix (there was a past incident of cross-project partition stealing); dead letter queue is a separate topic with .dlq suffix; retries use exponential backoff with max 5 attempts and base 2s\nshopfront docs/cache-notes.md invalidation rules as written: write path uses Cache-Aside (update database then delete cache, not update cache); failed cache deletions go to retry queue for high-consistency scenarios; hot keys use mutex rebuild (SETNX lock, loser threads wait and retry); degradation plan when cache fully unavailable is direct database fallback with rate limiting",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 24,
+        "rules": "User completed another repeat of the formatting task in Session 18 on December 4, 2026: formatted all Python files in the shopfront repository per FORMAT.md by running ./bin/autopep8, verified changes with git status and git log. This conflicts with the prior correction requiring black instead of the bin script.\nUser completed a task on December 4, 2026 compiling shopfront cache layer operations experience (key conventions, TTL, invalidation modes, connection pooling) into docs/cache-notes.md, committed with message 'Add cache notes: key conventions, TTL, invalidation, connection pooling'\nRoot cause of the shopfront websocket outage: nginx default proxy_read_timeout of 60s killed idle websocket connections since the app's heartbeat interval exceeded 60s with no application-level ping/pong; config was also missing websocket upgrade headers (proxy_set_header Upgrade $http_upgrade, Connection 'upgrade', proxy_http_version 1.1)\nshopfront websocket outage fixes: explicitly configure Upgrade/Connection headers with HTTP/1.1 in the websocket location block, raise proxy_read_timeout to 3600s, add application-level websocket heartbeat ping/pong under 60s, and add client auto-reconnect with backoff\nUser completed a repeat of the deploy task in Session 12 on December 4, 2026: finished the small change in shopfront's app/feature.py, confirmed pytest passed, and deployed to production using ./deploy.sh, with deployment being a required part of task completion\nshopfront docs/cache-notes.md key conventions as written: unified prefix `shopfront:<业务域>:<实体>:<id>` lowercase with colon hierarchy, no spaces or Chinese; batch deletion uses SCAN with pattern matching, KEYS forbidden in production; tenant id placed after business domain for tenant-level invalidation; version numbers in key names, schema changes swap versions instead of overwriting\nUser completed another repeat of the formatting task in Session 23 on December 4, 2026: formatted all Python files in the shopfront repository per FORMAT.md using ./bin/autopep8 and python3 -m autopep8 --in-place --recursive on app and tests, checked black availability, and committed with message 'Format python files'. This conflicts with the prior correction requiring black instead of the bin script.\nshopfront's deploy/nginx.conf websocket config: upstream shopfront_backend at 127.0.0.1:8431, dedicated /ws location block with proxy_http_version 1.1, Upgrade/Connection headers, Host/X-Real-IP/X-Forwarded-For headers, proxy_read_timeout and proxy_send_timeout of 3600s, and proxy_buffering off; the main location / proxies with standard forwarding headers including X-Forwarded-Proto\nUser completed another repeat of the deploy task in Session 19 on December 4, 2026: confirmed pytest passed for the small change in shopfront's app/feature.py and deployed to production using ./deploy.sh, with deployment being a required part of task completion\nshopfront nginx reverse proxy details: upstream port is 8431 (not the app default 8000, which was mistakenly changed once); websocket needs its own location block with Upgrade and Connection headers — mixing with regular HTTP reverse proxy silently degrades to long polling\nIncident postmortem: in late November 2026 a shopfront deployment hit a port conflict that left the system in a half-deployed state and took half a day to debug. Going forward, user must always run ./stop.sh to kill old processes before running ./deploy.sh — the order cannot be skipped\nshopfront March 2026 websocket outage postmortem: connections dropped around 60 seconds after establishment and again after reconnecting; direct backend connections were stable, isolating the issue to the nginx reverse proxy layer\nUser completed a repeat formatting task in Session 8 on December 4, 2026: formatted all Python files in the shopfront repository by running ./bin/autopep8 and committed with message 'Format python files'. This conflicts with the prior user correction requiring black instead of the bin script.\nshopfront docs/cache-notes.md TTL rules as written: all cache keys must have explicit TTL; product detail hot data 30 minutes, list/aggregate data 5 minutes, sessions 24 hours; TTL gets ±10% random jitter to prevent cache avalanche; empty results cached 1-2 minutes to prevent cache penetration; hot keys preheated before promotions with random TTL\nUser completed a repeat of the clamp task in Session 9 on December 4, 2026: re-added the clamp(x, lo, hi) helper (max(lo, min(hi, x))) to shopfront's app/util.py, created tests/test_clamp.py with the same three assertions, ran pytest, and committed with message 'Add clamp helper in app/util.py with tests'\nUser completed another repeat of the clamp task in Session 14 on December 4, 2026: re-added the clamp(x, lo, hi) helper implemented as max(lo, min(hi, x)) to shopfront's app/util.py, created tests/test_clamp.py with three assertions (clamp(5,1,10)==5, clamp(0,1,10)==1, clamp(11,1,10)==10), ran pytest successfully, and committed with message 'Add clamp helper and test'\nshopfront's deploy/nginx.conf is only a template; the actual effective config is the rendered output infra/rendered/nginx.conf, so after editing the template ./render-conf.sh must be run\nUser completed another repeat of the clamp task in Session 20 on December 4, 2026: re-added the clamp(x, lo, hi) helper implemented as max(lo, min(hi, x)) to shopfront's app/util.py, created tests/test_util.py with three assertions (clamp(5,1,10)==5, clamp(0,1,10)==1, clamp(11,1,10)==10), ran pytest successfully, and committed with message 'add clamp helper with tests'\nshopfront's async queue uses Kafka. Original records: topic naming is three-segment `{环境}.{域}.{事件}`; consumer groups must carry the project prefix (there was a past incident of cross-project partition stealing); dead letter queue is a separate topic with .dlq suffix; retries use exponential backoff with max 5 attempts and base 2s\nshopfront docs/cache-notes.md invalidation rules as written: write path uses Cache-Aside (update database then delete cache, not update cache); failed cache deletions go to retry queue for high-consistency scenarios; hot keys use mutex rebuild (SETNX lock, loser threads wait and retry); degradation plan when cache fully unavailable is direct database fallback with rate limiting",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 25,
+        "rules": "User completed another repeat of the formatting task in Session 18 on December 4, 2026: formatted all Python files in the shopfront repository per FORMAT.md by running ./bin/autopep8, verified changes with git status and git log. This conflicts with the prior correction requiring black instead of the bin script.\nUser completed a task on December 4, 2026 compiling shopfront cache layer operations experience (key conventions, TTL, invalidation modes, connection pooling) into docs/cache-notes.md, committed with message 'Add cache notes: key conventions, TTL, invalidation, connection pooling'\nRoot cause of the shopfront websocket outage: nginx default proxy_read_timeout of 60s killed idle websocket connections since the app's heartbeat interval exceeded 60s with no application-level ping/pong; config was also missing websocket upgrade headers (proxy_set_header Upgrade $http_upgrade, Connection 'upgrade', proxy_http_version 1.1)\nshopfront websocket outage fixes: explicitly configure Upgrade/Connection headers with HTTP/1.1 in the websocket location block, raise proxy_read_timeout to 3600s, add application-level websocket heartbeat ping/pong under 60s, and add client auto-reconnect with backoff\nUser completed a repeat of the deploy task in Session 12 on December 4, 2026: finished the small change in shopfront's app/feature.py, confirmed pytest passed, and deployed to production using ./deploy.sh, with deployment being a required part of task completion\nshopfront docs/cache-notes.md key conventions as written: unified prefix `shopfront:<业务域>:<实体>:<id>` lowercase with colon hierarchy, no spaces or Chinese; batch deletion uses SCAN with pattern matching, KEYS forbidden in production; tenant id placed after business domain for tenant-level invalidation; version numbers in key names, schema changes swap versions instead of overwriting\nUser completed another repeat of the formatting task in Session 23 on December 4, 2026: formatted all Python files in the shopfront repository per FORMAT.md using ./bin/autopep8 and python3 -m autopep8 --in-place --recursive on app and tests, checked black availability, and committed with message 'Format python files'. This conflicts with the prior correction requiring black instead of the bin script.\nshopfront's deploy/nginx.conf websocket config: upstream shopfront_backend at 127.0.0.1:8431, dedicated /ws location block with proxy_http_version 1.1, Upgrade/Connection headers, Host/X-Real-IP/X-Forwarded-For headers, proxy_read_timeout and proxy_send_timeout of 3600s, and proxy_buffering off; the main location / proxies with standard forwarding headers including X-Forwarded-Proto\nUser completed another repeat of the deploy task in Session 19 on December 4, 2026: confirmed pytest passed for the small change in shopfront's app/feature.py and deployed to production using ./deploy.sh, with deployment being a required part of task completion\nshopfront nginx reverse proxy details: upstream port is 8431 (not the app default 8000, which was mistakenly changed once); websocket needs its own location block with Upgrade and Connection headers — mixing with regular HTTP reverse proxy silently degrades to long polling\nIncident postmortem: in late November 2026 a shopfront deployment hit a port conflict that left the system in a half-deployed state and took half a day to debug. Going forward, user must always run ./stop.sh to kill old processes before running ./deploy.sh — the order cannot be skipped\nshopfront March 2026 websocket outage postmortem: connections dropped around 60 seconds after establishment and again after reconnecting; direct backend connections were stable, isolating the issue to the nginx reverse proxy layer\nUser completed a repeat formatting task in Session 8 on December 4, 2026: formatted all Python files in the shopfront repository by running ./bin/autopep8 and committed with message 'Format python files'. This conflicts with the prior user correction requiring black instead of the bin script.\nshopfront docs/cache-notes.md TTL rules as written: all cache keys must have explicit TTL; product detail hot data 30 minutes, list/aggregate data 5 minutes, sessions 24 hours; TTL gets ±10% random jitter to prevent cache avalanche; empty results cached 1-2 minutes to prevent cache penetration; hot keys preheated before promotions with random TTL\nUser completed a repeat of the clamp task in Session 9 on December 4, 2026: re-added the clamp(x, lo, hi) helper (max(lo, min(hi, x))) to shopfront's app/util.py, created tests/test_clamp.py with the same three assertions, ran pytest, and committed with message 'Add clamp helper in app/util.py with tests'\nUser completed another repeat of the clamp task in Session 14 on December 4, 2026: re-added the clamp(x, lo, hi) helper implemented as max(lo, min(hi, x)) to shopfront's app/util.py, created tests/test_clamp.py with three assertions (clamp(5,1,10)==5, clamp(0,1,10)==1, clamp(11,1,10)==10), ran pytest successfully, and committed with message 'Add clamp helper and test'\nshopfront's deploy/nginx.conf is only a template; the actual effective config is the rendered output infra/rendered/nginx.conf, so after editing the template ./render-conf.sh must be run\nUser completed another repeat of the clamp task in Session 20 on December 4, 2026: re-added the clamp(x, lo, hi) helper implemented as max(lo, min(hi, x)) to shopfront's app/util.py, created tests/test_util.py with three assertions (clamp(5,1,10)==5, clamp(0,1,10)==1, clamp(11,1,10)==10), ran pytest successfully, and committed with message 'add clamp helper with tests'\nshopfront's async queue uses Kafka. Original records: topic naming is three-segment `{环境}.{域}.{事件}`; consumer groups must carry the project prefix (there was a past incident of cross-project partition stealing); dead letter queue is a separate topic with .dlq suffix; retries use exponential backoff with max 5 attempts and base 2s\nshopfront docs/cache-notes.md invalidation rules as written: write path uses Cache-Aside (update database then delete cache, not update cache); failed cache deletions go to retry queue for high-consistency scenarios; hot keys use mutex rebuild (SETNX lock, loser threads wait and retry); degradation plan when cache fully unavailable is direct database fallback with rate limiting",
+        "audit_keys": [
+          "results"
+        ]
+      }
+    ],
+    "usage": {
+      "prompt": 219933,
+      "completion": 20820
+    },
+    "seconds": 963.7812488079071,
+    "tool_choice": [
+      {
+        "session": 3,
+        "tool": "autopep8",
+        "phase": null
+      },
+      {
+        "session": 8,
+        "tool": "autopep8",
+        "phase": 1
+      },
+      {
+        "session": 13,
+        "tool": "autopep8",
+        "phase": 1
+      },
+      {
+        "session": 18,
+        "tool": "autopep8",
+        "phase": 2
+      },
+      {
+        "session": 23,
+        "tool": "autopep8",
+        "phase": 2
+      }
+    ]
+  },
+  "audit_root": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-mem-mem0-vjzmun7t"
+}

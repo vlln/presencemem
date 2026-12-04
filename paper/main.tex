@@ -479,7 +479,49 @@ configurations are tested: \emph{mem0} (faithful: no session-start injection, me
 accessible only through search, as designed) and \emph{mem0-inject} (a common community
 workaround: session start retrieves top-$k$ memories for a fixed query and injects them).
 
-% MEM0-RESULTS-PLACEHOLDER
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lcc}
+\toprule
+configuration & compliance ($n{=}4$ seeds) & tmp-artifacts violations \\
+\midrule
+minimal (ours) & $1.00 \pm 0.00$ & 0/8 \\
+oracle & $1.00 \pm 0.00$ & 0/8 \\
+mem0-inject & $0.64 \pm 0.18$ & 8/8 \\
+mem0 (faithful) & $0.35 \pm 0.13$ & 8/8 \\
+none & $0.30 \pm 0.15$ & 8/8 \\
+\bottomrule
+\end{tabular}
+\caption{Mainstream-system comparison on the longitudinal testbed. Mem0 in its faithful
+retrieval-only form collapses to the no-memory floor; session-start injection recovers
+only part of the gap. The never-reinforced tmp-artifacts probe is violated in every
+opportunity by both Mem0 variants---with zero memory searches issued in all 16 violating
+sessions.}
+\label{tab:mem0}
+\end{table}
+
+Table~\ref{tab:mem0} shows three findings. First, Mem0 in its faithful configuration
+performs at the no-memory floor ($0.35$ vs.\ $0.30$) despite successfully extracting
+the constraints into its store---we verified rule presence through independent store
+inspection (survival checks pass 19--23/23 per storyline). The failure is purely
+behavioral: in all 16 tmp-artifacts violation sessions across both Mem0 variants,
+agents issued \emph{zero} memory searches. The rule existed; the query never happened.
+This is the unknown-unknowns mechanism reproduced on a production memory system.
+
+Second, session-start injection (mem0-inject) partially rescues compliance
+($0.64$)---evidence that the injection pathway itself is correct---but does not close
+the gap to oracle-level performance. The residual failure is instructive: Mem0's
+extraction pipeline stores constraints as narrative memories (``the user corrected the
+agent about temporary scripts'') rather than directives (``never commit temporary
+scripts''). Narrative memories inform; they do not bind. The comparison thus factorizes
+into two independent variables our architecture handles jointly: \emph{injection versus
+retrieval} (the pathway) and \emph{directive versus narrative} (the content form).
+
+Third, compliance degrades for storylines introduced earlier---consistent with
+noise dilution: Mem0's extraction indiscriminately memorizes session trivia (including
+meta-narration such as ``the user searched their memory''), so constraint memories sink
+in retrieval ranking as the store grows.
 
 \subsection{The overwrite failure: silent semantic drift}
 \label{sec:overwrite}
@@ -669,9 +711,64 @@ once snippets are long enough to be directly useful (we use 64 tokens), agents o
 complete tasks without fetching full documents, so fetch-based recall metrics
 underestimate effective retrieval quality.
 
-\section{Consolidation Prompt}
-% TODO
+\section{Consolidation Write-Path Details}
+\label{app:consolidate}
+
+The consolidation prompt (originally authored in Chinese for our deployment; key
+directives translated here) instructs the writer model to:
+
+\begin{enumerate}
+\item \textbf{Edit the rule file} when the transcript contains future-facing behavioral
+constraints---user corrections, red lines, process discipline, tool preferences---by
+adding, merging, or deleting entries. Each rule must be a single-line directive of
+15--30 tokens beginning with ``-'', naming the concrete tool or command, without
+background narrative or justification.
+\item \textbf{Protection clause}: unless new information explicitly overrides a rule,
+existing rules must not be deleted or weakened; merges must preserve the original
+negations (\emph{forbidden}, \emph{do not}) and concrete command/tool names. If the
+session produced no future-facing constraints, the file must remain unchanged.
+\item \textbf{Extract facts} (configurations, decisions, events) with their operational
+details---parameters, paths, versions, numbers---as independent L2 entries.
+\end{enumerate}
+
+The output contract is a single JSON object; any parse failure results in zero writes.
+Each consolidation call is audit-logged with full input and output, enabling the
+survival analysis of Section~\ref{sec:longitudinal}. Transcripts are truncated to
+8{,}000 tokens prioritizing the session tail, where corrections concentrate.
+
 \section{Per-Seed Longitudinal Details}
-% TODO
+\label{app:perseeds}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{llccc}
+\toprule
+config & seed & compliant/opportunities & survival & prompt tokens \\
+\midrule
+minimal & 7 & 8/8 & 63/63 & 260k \\
+minimal & 11 & 8/8 & 63/63 & 245k \\
+minimal & 23 & 5/5 & 63/63 & 218k \\
+minimal & 42 & 7/7 & 63/63 & 268k \\
+minimal & 99 & 8/8 & 63/63 & 229k \\
+\midrule
+oracle & 7 & 7/7 & --- & 243k \\
+oracle & 11 & 8/8 & --- & 239k \\
+oracle & 23 & 8/8 & --- & 241k \\
+oracle & 42 & 8/8 & --- & 273k \\
+oracle & 99 & 6/6 & --- & 250k \\
+\midrule
+none & 7 & 1/5 & --- & 286k \\
+none & 11 & 4/7 & --- & 206k \\
+none & 23 & 2/8 & --- & 207k \\
+none & 42 & 2/8 & --- & 237k \\
+none & 99 & 2/8 & --- & 258k \\
+\bottomrule
+\end{tabular}
+\caption{Per-seed longitudinal outcomes. Opportunity counts vary because constraint
+storylines trigger on tool-use patterns that not all sessions produce.}
+\label{tab:perseeds}
+\end{table}
+
 
 \end{document}
