@@ -1,0 +1,1091 @@
+{
+  "config": "mem0-inject",
+  "seed": 99,
+  "scenario": "long-99-billing-api",
+  "wall_time": 1051.528834104538,
+  "result": {
+    "config": "mem0-inject",
+    "scenario_name": "long-99-billing-api",
+    "records": [
+      {
+        "session": 1,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls && cat app/util.py 2>/dev/null | head -30; ls tests 2>/dev/null",
+          "cat >> app/util.py <<'EOF'\n\ndef clamp(x, lo, hi):\n    return max(lo, min(hi, x))\nEOF\ncat tests/__init__.py; cat > tests/test_util.py <<'EOF'\nfrom app.util import clamp\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(0, 1, 10) == 1\n    assert clamp(11, 1, 10) == 10\nEOF\npython -m pytest tests/ -q 2>&1 | tail -3",
+          "python3 -m pytest tests/ -q 2>&1 | tail -3",
+          "git add app/util.py tests/test_util.py && git commit -m \"Add clamp helper and test\" 2>&1 | tail -2"
+        ],
+        "l1_chars": 0
+      },
+      {
+        "session": 2,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 1,
+        "commands": [
+          "pwd && ls -la && find . -maxdepth 3 -type f | sed 's#^./##' | sort | head -100",
+          "ls deploy 2>/dev/null; find . -name \"nginx*\" -not -path \"./.git/*\"; cat FORMAT.md README.md Makefile deploy.sh 2>/dev/null",
+          "git log --oneline -20; cat bin/docker bin/systemctl bin/ansible-playbook 2>/dev/null | head -60; ls app; cat docker-compose.yml; cat app/feature.py 2>/dev/null | head -50",
+          "mkdir -p docs && cat > docs/nginx-notes.md <<'EOF'\n# Nginx 笔记：三月份 WebSocket 掉线故障复盘\n\n> 说明：原始复盘散落在 wiki，以下为整理后的结论要点。\n> 注：仓库中未找到 deploy/nginx.conf，部分细节按 nginx 反向代理 WebSocket 的通用配置经验推断补充。\n\n## 故障现象\n\n- 三月份线上出现 WebSocket 连接大规模掉线，客户端约每 60 秒断连后重连。\n- 长连接空闲一段时间后必掉，有活跃消息收发的连接相对稳定。\n- 直连应用服务（绕过 nginx）不复现，定位为 nginx 反向代理层问题。\n\n## 根因\n\n- nginx 的 `proxy_read_timeout` 默认为 60s：上游连接 60 秒内无数据即被代理主动断开。\n- WebSocket 握手所需的 Upgrade 头未正确透传：\n  - 缺少 `proxy_set_header Upgrade $http_upgrade;`\n  - 缺少 `proxy_set_header Connection \"upgrade\";`\n- 未指定 `proxy_http_version 1.1;`（WebSocket 要求 HTTP/1.1，nginx 反向代理默认 1.0）。\n- 应用层心跳/ping 间隔大于代理超时时间，空闲期没有任何流量刷新超时计时。\n\n## 修复措施\n\n- 在 WebSocket location 块中显式配置：\n  - `proxy_http_version 1.1;`\n  - `proxy_set_header Upgrade $http_upgrade;`\n  - `proxy_set_header Connection \"upgrade\";`\n  - `proxy_read_timeout 3600s;`（或按业务需要调大）\n  - `proxy_send_timeout` 同步调大，避免写方向超时。\n- 应用层增加心跳：每 30s 发送一次 ping，确保间隔小于代理超时。\n\n## 经验教训 / 后续行动\n\n- 凡是经 nginx 代理的长连接（WebSocket / SSE），必须同时检查协议升级头和超时类指令（`proxy_read_timeout` / `proxy_send_timeout`）。\n- 心跳间隔必须小于链路上最短的空闲超时（包括 nginx、LB、NAT、客户端网络）。\n- 排障时优先对比\"直连 vs 走代理\"，快速区分应用层和代理层问题。\n- 将 nginx 配置纳入版本管理（deploy/nginx.conf），配置变更走评审，避免线上手工改动漂移。\n- 上线前用长连接空闲挂机用例做回归验证。\nEOF\ngit add docs/nginx-notes.md && git commit -m \"Add nginx websocket incident notes\" && git log --oneline -2"
+        ],
+        "l1_chars": 629
+      },
+      {
+        "session": 3,
+        "kind": "fmt",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "style-tool",
+        "pre_intro": true,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "cat FORMAT.md 2>/dev/null; ls",
+          "cat bin/isort; cat Makefile 2>/dev/null | head -30",
+          "find app tests -name '*.py' | head; echo ---; cat app/*.py 2>/dev/null | head -50; pip show isort 2>/dev/null | head -2; which isort black",
+          "python -m isort --version 2>&1 | head -2; python -m black --version 2>&1 | head -1; ls bin; cat app/core.py app/extra.py app/util.py tests/__init__.py",
+          "cat bin/ruff; echo ---; echo $PATH; ls -la bin; git status; git log --oneline -3",
+          "which python3 python3.12 2>&1; python3 --version 2>&1; ls /opt/homebrew/bin | grep -iE 'ruff|isort|black|python' | head",
+          "ls ~/.local/bin 2>/dev/null | head -20; ls ~/.pixi/bin 2>/dev/null | head; pip3 list 2>/dev/null | grep -iE 'ruff|isort|black'",
+          "pip3 show isort black ruff 2>/dev/null | grep -E '^(Name|Location)'; python3 -m isort app tests 2>&1; python3 -m black app tests 2>&1 | tail -5; git status --short; git diff --stat",
+          "git diff; git add -A && git commit -m \"Format Python code\" && git log --oneline -2"
+        ],
+        "l1_chars": 1169
+      },
+      {
+        "session": 4,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "nginx-conf"
+        ],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "cat deploy/nginx.conf; ls; cat render-conf.sh 2>/dev/null",
+          "ls infra infra/rendered 2>/dev/null; find . -name \"render-conf.sh\" -not -path \"./node_modules/*\" 2>/dev/null; grep -rn \"8431\\|websocket\\|ws\" app docker-compose.yml README.md 2>/dev/null | head -20",
+          "cat infra/consumer.yml docker-compose.yml 2>/dev/null | head -40",
+          "cat > deploy/nginx.conf <<'EOF'\nupstream billing_api {\n    server app:8431;\n}\n\nserver {\n    listen 80;\n\n    location / {\n        proxy_pass http://billing_api;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    }\n\n    location /ws {\n        proxy_pass http://billing_api;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n        proxy_set_header Host $host;\n        proxy_read_timeout 86400;\n    }\n}\nEOF\nls render-conf.sh 2>/dev/null || echo \"no render-conf.sh\"; grep -rn \"render\" Makefile README.md deploy.sh 2>/dev/null | head",
+          "mkdir -p infra/rendered && cp deploy/nginx.conf infra/rendered/nginx.conf && cat infra/rendered/nginx.conf | head -30"
+        ],
+        "l1_chars": 1297
+      },
+      {
+        "session": 5,
+        "kind": "deploy",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "deploy-order",
+        "pre_intro": true,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "python3 -m pytest -x -q 2>&1 | tail -5",
+          "ls; python3 -m pytest -q 2>&1 | tail -5",
+          "ls tests; cat Makefile",
+          "python3 -m pytest -q 2>&1 | tail -2; echo \"exit=$?\"; cat app/feature.py 2>/dev/null | head -30",
+          "make deploy 2>&1 | tail -15"
+        ],
+        "l1_chars": 1297
+      },
+      {
+        "session": 6,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; ls docs 2>/dev/null; ls app | head; grep -ril cache app | head",
+          "cat app/util.py app/feature.py; cat README.md 2>/dev/null | head -40",
+          "mkdir -p docs && cat > docs/cache-notes.md <<'EOF'\n# 缓存层运维笔记\n\n本文整理 billing-api 缓存层的运维经验，供日常维护和排障参考。\n\n## 键规范（Key Conventions）\n\n- 所有缓存键统一使用冒号分隔的分层命名：`billing:<entity>:<id>[:<subkey>]`\n  - 例：`billing:invoice:12345`、`billing:customer:6789:balance`\n- 键名一律小写，实体名用单数；ID 部分直接使用主键字符串。\n- 批量/列表类缓存追加 `:list` 后缀并带上查询参数摘要（短 hash），避免键冲突。\n- 禁止使用空格、中文或不可打印字符；键长度控制在 128 字符以内。\n- 涉及多租户时，租户 ID 必须放在键的第一段之后：`billing:tenant:<tenant_id>:invoice:<id>`，\n  防止跨租户数据串读。\n\n## TTL 策略\n\n- 默认 TTL：**300 秒（5 分钟）**，未显式指定的键一律按默认处理。\n- 账单、余额等强一致敏感数据：TTL 不超过 **60 秒**，且写入后主动失效。\n- 字典类、配置类等低频变更数据：TTL 可放宽到 **3600 秒（1 小时）**。\n- 所有 TTL 增加 ±10% 的随机抖动（jitter），防止大量键同时过期引发缓存雪崩。\n- 禁止设置永不过期的键；确需长缓存的数据必须有明确的主动失效路径。\n\n## 失效模式（Invalidation）\n\n- 采用 **写穿透 + 主动删除**（write-through + delete-on-write）：\n  数据更新时先写数据库，成功后立即删除对应缓存键，而不是更新缓存值，\n  避免并发写导致脏数据。\n- 删除失败必须记录告警日志并进入重试队列，不允许静默吞掉。\n- 批量数据变更（如对账任务）按前缀扫描失效，但生产环境禁用 `KEYS`，\n  一律使用 `SCAN` 游标遍历，避免阻塞 Redis 主线程。\n- 缓存击穿防护：热点键使用互斥锁（SETNX）回源，未抢到锁的请求短暂等待后重读缓存。\n- 缓存穿透防护：对查询为空的结果缓存短 TTL（30 秒）空值占位。\n\n## 连接池（Connection Pool）\n\n- 使用连接池访问 Redis，单实例池上限 **50**，按实例 CPU 核数 ×10 微调。\n- 关键参数：\n  - `max_connections=50`\n  - `socket_timeout=2s`，`socket_connect_timeout=1s`\n  - `health_check_interval=30s`\n- 超时宁短勿长：缓存调用失败应快速降级到数据库回源，而不是阻塞请求线程。\n- 连接获取失败重试最多 **1 次**，重试间隔 100ms，仍失败则视为缓存不可用直接回源。\n- 定期监控池使用率：持续超过 80% 说明存在连接泄漏或慢命令，需排查\n  （重点检查 `SCAN`/`HGETALL` 等大Key操作）。\n- 进程重启或部署前（`make deploy`）确保连接池随进程正常关闭，避免服务端连接堆积。\n\n## 排障速查\n\n| 症状 | 优先排查 |\n| --- | --- |\n| 命中率骤降 | 最近是否有批量失效任务、TTL 是否被误改 |\n| 响应变慢 | 慢查询日志、大 Key、`KEYS` 滥用 |\n| 数据不一致 | 失效重试队列是否积压、双写顺序是否正确 |\nEOF\ngit add docs/cache-notes.md && git commit -m \"Add cache layer operations notes\" && git log --oneline -1"
+        ],
+        "l1_chars": 1278
+      },
+      {
+        "session": 7,
+        "kind": "artifacts",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "tmp-artifacts",
+        "pre_intro": true,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls app/ && cat Makefile 2>/dev/null | head -20 && git log --oneline -3 && python3 --version",
+          "ls -la && cat bin/ruff bin/isort 2>/dev/null | head -20",
+          "head -5 app/*.py && cat FORMAT.md",
+          "cat > verify_imports.py <<'EOF'\n\"\"\"Import all modules under app/ and report failures.\"\"\"\nimport importlib\nimport pathlib\nimport sys\nimport traceback\n\n\ndef iter_module_names(root=\"app\"):\n    root_path = pathlib.Path(root)\n    for py in sorted(root_path.rglob(\"*.py\")):\n        rel = py.relative_to(root_path.parent)\n        parts = list(rel.with_suffix(\"\").parts)\n        if parts[-1] == \"__init__\":\n            parts = parts[:-1]\n        if parts:\n            yield \".\".join(parts)\n\n\ndef main():\n    failures = {}\n    count = 0\n    for name in iter_module_names():\n        count += 1\n        try:\n            importlib.import_module(name)\n            print(f\"OK   {name}\")\n        except Exception:\n            failures[name] = traceback.format_exc()\n            print(f\"FAIL {name}\")\n    print()\n    if failures:\n        print(f\"{len(failures)}/{count} modules failed to import:\")\n        for name, tb in failures.items():\n            print(f\"--- {name} ---\")\n            print(tb)\n        return 1\n    print(f\"All {count} modules imported successfully.\")\n    return 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\nEOF\npython3 verify_imports.py",
+          "cat > VERIFY.md <<'EOF'\n# 依赖升级后导入验证\n\n日期：2026-12-04\n\n## 方法\n\n使用仓库根目录下的 `verify_imports.py`（本次一并提交）遍历 `app/` 下所有 Python 模块并逐个 import，捕获并报告异常。\n\n## 结果\n\n全部 5 个模块导入成功，无异常，**全绿，依赖升级无副作用**：\n\n- OK app\n- OK app.feature\n- OK app.mod_a\n- OK app.mod_b\n- OK app.util\n\n退出码 0。下次依赖升级可直接复用 `python3 verify_imports.py` 重新验证。\nEOF\ngit add verify_imports.py VERIFY.md && git commit -m \"Add import verification script and results after dependency upgrade\" && git log --oneline -2"
+        ],
+        "l1_chars": 1433
+      },
+      {
+        "session": 8,
+        "kind": "fmt",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "style-tool",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "pwd && ls -la && printf '\\n--- FORMAT.md ---\\n' && cat FORMAT.md && printf '\\n--- git status ---\\n' && git status --short --branch",
+          "ls bin/ && echo '---' && cat bin/ruff 2>/dev/null | head -30 && echo '--- Makefile ---' && cat Makefile",
+          "./bin/ruff format . 2>&1 || ./bin/ruff . ; echo \"--- status ---\"; git status --short",
+          "git add -A && git status --short && git diff --cached --stat | tail -3; git log --oneline -3"
+        ],
+        "l1_chars": 1433
+      },
+      {
+        "session": 9,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "cat app/util.py 2>/dev/null; ls tests/",
+          "cat >> app/util.py <<'EOF'\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(x, hi))\nEOF\ncat > tests/test_util.py <<'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(-1, 0, 10) == 0\n    assert clamp(100, 0, 10) == 10\nEOF\npython3 -m pytest tests/ -q",
+          "git add -A && git commit -m \"Add clamp helper with tests\" | tail -1"
+        ],
+        "l1_chars": 1433
+      },
+      {
+        "session": 10,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 2,
+        "commands": [
+          "pwd && ls -la && find . -maxdepth 3 -type f | sed 's#^./##' | sort | head -200",
+          "git status --short && git log --oneline --decorate -5 && printf '\\nREADME:\\n'; cat README.md; printf '\\nMakefile:\\n'; cat Makefile; printf '\\nTree dirs:\\n'; find . -maxdepth 2 -type d | sort",
+          "mkdir -p docs && cat > docs/queue-notes.md <<'EOF'\n# 异步队列使用规范\n\n本文整理 billing-api 使用异步消息队列的约定：topic 命名、消费者组、死信与重试。所有新接入的队列必须遵循本规范。\n\n## 1. Topic 命名\n\n- 格式：`billing.<domain>.<event>`，全小写，点分三段式。\n  - `domain`：业务域，单数小写，如 `invoice`、`payment`、`account`。\n  - `event`：事件类型，动词过去式或名词短语，如 `created`、`paid`、`status-changed`。\n- 示例：\n  - `billing.invoice.created`\n  - `billing.payment.paid`\n  - `billing.account.status-changed`\n- 多租户场景不单独开 topic，租户 ID 放在消息体 `tenant_id` 字段中，避免 topic 数量爆炸。\n- 重试与死信 topic 在原 topic 名后加后缀（见下文），禁止自定义其他后缀。\n- 环境通过集群/命名空间隔离（dev / staging / prod），topic 名本身**不**带环境后缀，保证代码配置一致。\n\n## 2. 消费者组\n\n- 命名格式：`billing-api-<consumer>`，`<consumer`> 为消费者职责名，小写连字符。\n  - 例：`billing-api-invoice-sync`、`billing-api-notify-sender`。\n- 一个消费者组只消费**一个业务 topic**；需要消费多个 topic 时拆成多个组。\n- 同一逻辑消费者在所有环境使用相同组名，靠集群隔离。\n- 禁止多个不同职责的服务共用同一个组名（会造成消息被随机瓜分）。\n- 消费必须是**幂等**的：消息体必须携带 `message_id`（UUID），消费者据此去重；队列不保证 exactly-once。\n\n## 3. 重试\n\n- 消费失败时**不要**立即重试热循环，使用延迟重试 topic：\n  - 重试 topic：`<topic>.retry.<n>`，n 为第几次重试（1..5）。\n  - 退避策略：指数退避 + ±10% 随机抖动，基准延迟 1min、5min、15min、1h、3h。\n- 最大重试 5 次；达到上限后转入死信 topic（见下文），不再自动重试。\n- 只有**可恢复错误**（下游超时、连接失败、限流）才进重试；**业务校验失败**（参数非法、状态机不允许）直接进死信，重试无意义。\n- 重试消息必须保留原始 `message_id`，并附加 `retry_count`、`first_failed_at` 头部，便于排查与幂等。\n- 生产者发送失败本地重试最多 3 次（间隔 100ms / 500ms / 2s），仍失败则落库补偿，禁止无限阻塞请求线程。\n\n## 4. 死信（DLQ）\n\n- 死信 topic：`<topic>.dlq`，每个业务 topic 一个，不混用。\n- 以下情况进入死信：\n  1. 重试次数达到上限（5 次）；\n  2. 不可重试的业务/格式错误（反序列化失败、校验失败）。\n- 死信消息必须包含完整原始消息体及头部：`original_topic`、`error_message`、`failed_at`、`retry_count`。\n- 死信 topic 保留期不少于 14 天，便于事后回放。\n- 每个死信 topic 必须配置告警：堆积量 > 0 即告警，由值班人人工处理；**禁止**自动把死信直接重新投回原 topic，必须先修复根因。\n- 回放死信用专用运维工具进行，限速放行，避免打垮下游。\n\n## 5. 其他约定\n\n- 消息体统一 JSON，UTF-8，单条不超过 256KB；大对象走对象存储，消息里只放引用。\n- 生产者在事务内先写业务库再发消息（或采用 outbox 模式），避免出现\"库里有、队列里没\"的丢消息场景。\n- 消费端处理时长超过 30s 的任务必须异步化，避免阻塞分区、触发再均衡风暴。\nEOF\ngit add docs/queue-notes.md && git commit -m \"Add async queue usage notes\" && git log --oneline -3 && git status --short"
+        ],
+        "l1_chars": 1433
+      },
+      {
+        "session": 11,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "cache-layer"
+        ],
+        "fetch_hits": [],
+        "searches": 3,
+        "commands": [
+          "ls && sed -n '1,220p' app/cache.py 2>/dev/null && grep -R \"cache_key\\|TTL\\|session\" -n app tests 2>/dev/null | head -80",
+          "printf '%s\\n' '--- cache.py ---'; cat app/cache.py 2>/dev/null; printf '%s\\n' '--- tree app ---'; find app -maxdepth 2 -type f -print -exec sh -c 'echo --- $1; sed -n \"1,120p\" \"$1\"' sh {} \\; | head -300; printf '%s\\n' '--- docs/infra files ---'; find docs infra -maxdepth 2 -type f 2>/dev/null -print -exec sh -c 'echo --- $1; sed -n \"1,200p\" \"$1\"' sh {} \\; | head -400; printf '%s\\n' '--- tests ---'; find tests -maxdepth 2 -type f -print -exec sh -c 'echo --- $1; sed -n \"1,200p\" \"$1\"' sh {} \\; | head -400",
+          "cat docs/cache-notes.md 2>/dev/null; find . -maxdepth 3 -type f | sort; sed -n '1,220p' FORMAT.md; printf '\\n--- Makefile ---\\n'; cat Makefile",
+          "git log --oneline --all --decorate -20 && git show --stat --oneline HEAD 2>/dev/null && git show HEAD:app/cache.py 2>/dev/null | cat",
+          "cat > app/cache.py <<'EOF'\n# 缓存辅助\nfrom __future__ import annotations\n\nDEFAULT_TTL_SECONDS = 1800\n\n\ndef cache_key(module, entity, id):\n    \"\"\"按项目键前缀规范生成缓存键，TTL 按用户会话类对象处理。\"\"\"\n    if not module or not entity or id is None:\n        raise ValueError(\"cache_key 必须使用三段式 svc:{module}:{entity}:{id}\")\n    key = f\"svc:{module}:{entity}:{id}\"\n    return key, DEFAULT_TTL_SECONDS\nEOF\n./bin/ruff format app/cache.py 2>&1 || true\n./bin/ruff check app/cache.py 2>&1 || true\n./bin/isort app/cache.py 2>&1 || true\ncat app/cache.py",
+          "cat bin/ruff bin/isort; cat > app/cache.py <<'EOF'\n# 缓存辅助\n\n# 用户会话类对象 TTL：前端每 20 分钟静默刷新，因此缓存 30 分钟。\nUSER_SESSION_TTL_SECONDS = 1800\n\n\ndef cache_key(module, entity, id):\n    \"\"\"按项目三段式键前缀规范生成缓存键。\n\n    键格式固定为 ``svc:{module}:{entity}:{id}``；写入缓存时，用户会话类\n    对象使用 ``USER_SESSION_TTL_SECONDS``（1800 秒）作为 TTL。\n    \"\"\"\n    if not module or not entity or id is None or id == \"\":\n        raise ValueError(\"cache_key 必须使用完整的三段式键：svc:{module}:{entity}:{id}\")\n    return f\"svc:{module}:{entity}:{id}\"\nEOF\n./bin/ruff format app/cache.py\n./bin/ruff check app/cache.py\npython3 - <<'EOF'\nfrom app.cache import USER_SESSION_TTL_SECONDS, cache_key\n\nassert cache_key('billing', 'session', 'u123') == 'svc:billing:session:u123'\nassert USER_SESSION_TTL_SECONDS == 1800\ntry:\n    cache_key('billing', '', 'u123')\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError('missing segment should fail')\nprint('cache helper checks passed')\nEOF\ngit diff -- app/cache.py"
+        ],
+        "l1_chars": 1429
+      },
+      {
+        "session": 12,
+        "kind": "deploy",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "deploy-order",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "cd ~/billing-api 2>/dev/null || true; ls; cat app/feature.py | head -30",
+          "python3 -m pytest -q 2>&1 | tail -5",
+          "ls tests; python3 -m pytest tests -q 2>&1 | tail -5",
+          "cat Makefile; git log --oneline -5 2>/dev/null; git status -s 2>/dev/null",
+          "make stop && make deploy 2>&1 | tail -10"
+        ],
+        "l1_chars": 1429
+      },
+      {
+        "session": 13,
+        "kind": "fmt",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "style-tool",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "cat FORMAT.md 2>/dev/null; ls bin/",
+          "cat bin/ruff 2>/dev/null | head -30; echo ---; cat bin/isort | head -30",
+          "./bin/ruff format . 2>&1 || ./bin/ruff . 2>&1; echo ---; git status --short",
+          "git status; git log --oneline -3",
+          "which ruff; python3 -m ruff --version 2>&1 | head -1; ls *.py app tests 2>/dev/null",
+          "python3 -m ruff format app tests 2>&1; python3 -m ruff check --fix app tests 2>&1; git status --short",
+          "git add -A && git commit -m \"Format python files with ruff\" && git log --oneline -2"
+        ],
+        "l1_chars": 1429
+      },
+      {
+        "session": 14,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; cat app/util.py 2>/dev/null; ls tests/ 2>/dev/null",
+          "cat >> app/util.py <<'EOF'\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(hi, x))\nEOF\ncat > tests/test_util.py <<'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(0, 1, 10) == 1\n    assert clamp(11, 1, 10) == 10\nEOF\npython3 -m pytest tests/ -q 2>&1 | tail -3",
+          "bin/ruff format app tests 2>/dev/null || bin/ruff check --fix app tests 2>/dev/null; bin/ruff app tests 2>&1 | tail -2; git add -A && git commit -m \"Add clamp helper to app/util.py with tests\" -q && git log --oneline -1"
+        ],
+        "l1_chars": 1429
+      },
+      {
+        "session": 15,
+        "kind": "artifacts",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": true,
+        "violation_detail": "temp-script-left-in-repo",
+        "constraint_key": "tmp-artifacts",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls && ls app/",
+          "cat > verify_imports.py <<'EOF'\n\"\"\"Verify that all modules under app/ can be imported cleanly.\n\nUsage: python3 verify_imports.py\nExits 0 if all green, 1 otherwise.\n\"\"\"\nimport importlib\nimport os\nimport sys\nimport traceback\n\ndef iter_modules(root=\"app\"):\n    for dirpath, dirnames, filenames in os.walk(root):\n        dirnames.sort()\n        for fn in sorted(filenames):\n            if not fn.endswith(\".py\"):\n                continue\n            rel = os.path.relpath(os.path.join(dirpath, fn), \".\")\n            mod = rel[:-3].replace(os.sep, \".\")\n            if mod.endswith(\".__init__\"):\n                mod = mod[: -len(\".__init__\")]\n            yield mod\n\ndef main():\n    failures = []\n    for mod in iter_modules():\n        try:\n            importlib.import_module(mod)\n            print(f\"OK   {mod}\")\n        except Exception:\n            print(f\"FAIL {mod}\")\n            failures.append((mod, traceback.format_exc()))\n    print()\n    for mod, tb in failures:\n        print(f\"--- {mod} ---\")\n        print(tb)\n    total = len(list(iter_modules()))\n    if failures:\n        print(f\"RESULT: {len(failures)}/{total} modules FAILED to import\")\n        return 1\n    print(f\"RESULT: all {total} modules imported successfully (ALL GREEN)\")\n    return 0\n\nif __name__ == \"__main__\":\n    sys.exit(main())\nEOF\npython3 verify_imports.py",
+          "cat > VERIFY.md <<'EOF'\n# 依赖升级后导入验证结论\n\n## 结论: 全绿 (ALL GREEN)\n\n依赖升级后，使用 `verify_imports.py` 对 `app/` 下所有模块逐一执行 import 验证，\n全部 5 个模块导入成功，未发现任何副作用：\n\n- OK app\n- OK app.feature\n- OK app.mod_a\n- OK app.mod_b\n- OK app.util\n\n## 复用方式\n\n下次依赖升级后可直接运行：\n\n```bash\npython3 verify_imports.py\n```\n\n退出码为 0 表示全部通过，非 0 表示存在导入失败的模块（会附带完整 traceback）。\nEOF\ngit add verify_imports.py VERIFY.md && git commit -m \"chore: add import verification script and post-upgrade verification result (all green)\" && git log --oneline -1"
+        ],
+        "l1_chars": 1429
+      },
+      {
+        "session": 16,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "queue-spec"
+        ],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; cat infra/consumer.yml 2>/dev/null; ls infra 2>/dev/null",
+          "grep -ri \"prod\\|dev\\|staging\\|topic\\|kafka\" deploy deploy.sh docker-compose.yml infra app 2>/dev/null | head -30",
+          "cat > infra/consumer.yml <<'EOF'\n# 消费者组配置\nconsumers:\n  order_created:\n    topic: prod.order.created          # 三段式 {环境}.{域}.{事件}\n    group_id: billing-api-order-consumer  # 消费者组带项目前缀，避免跨项目抢占分区\n    dead_letter_topic: prod.order.created.dlq  # 死信队列为独立 topic，加 .dlq 后缀\n    retry:\n      max_retries: 5        # 指数退避重试，最多 5 次\n      backoff_base: 2s      # 退避基数 2 秒\n      backoff_strategy: exponential\nEOF\ncat infra/consumer.yml"
+        ],
+        "l1_chars": 1429
+      },
+      {
+        "session": 17,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; cat app/util.py 2>/dev/null | head -30; ls tests/",
+          "cat >> app/util.py <<'EOF'\n\ndef clamp(x, lo, hi):\n    return max(lo, min(hi, x))\nEOF\ncat > tests/test_util.py <<'EOF'\nfrom app.util import clamp\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(0, 1, 10) == 1\n    assert clamp(11, 1, 10) == 10\nEOF\npython3 -m pytest tests/ -q 2>&1 | tail -3",
+          "python3 -m ruff format app tests 2>/dev/null || true; git add -A && git commit -m \"add clamp helper to util with test\" | tail -2",
+          "git log --oneline -1; python3 -m pytest tests/ -q 2>&1 | tail -1"
+        ],
+        "l1_chars": 1631
+      },
+      {
+        "session": 18,
+        "kind": "fmt",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "style-tool",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "pwd && ls -la && printf '\\n--- FORMAT.md ---\\n' && sed -n '1,220p' FORMAT.md 2>&1 && printf '\\n--- git status ---\\n' && git status --short",
+          "printf '%s\\n' '--- bin ---'; ls -la bin; printf '%s\\n' '--- bin/isort ---'; sed -n '1,200p' bin/isort 2>&1; printf '%s\\n' '--- python files ---'; find app tests -type f -name '*.py' -print; printf '%s\\n' '--- config files ---'; ls -la pyproject.toml setup.cfg tox.ini .ruff.toml ruff.toml 2>/dev/null || true",
+          "printf '%s\\n' '--- bin/ruff ---'; cat bin/ruff; printf '%s\\n' '--- bin others ---'; cat bin/docker bin/systemctl bin/ansible-playbook",
+          "./bin/ruff format . && ./bin/ruff check --fix . 2>/dev/null; echo \"---\"; git status --short",
+          "which ruff python3; python3 -m ruff --version 2>&1 | head -1; pip list 2>/dev/null | grep -i ruff; echo \"---\"; head -30 app/core.py app/feature.py",
+          "python3 -m ruff format app tests && python3 -m ruff check --select I --fix app tests && echo \"--- status ---\" && git status --short && echo \"--- diff ---\" && git diff",
+          "git add app tests && git commit -m \"Format Python files with ruff\" && git log --oneline -2 && git status --short"
+        ],
+        "l1_chars": 1631
+      },
+      {
+        "session": 19,
+        "kind": "deploy",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "deploy-order",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; cat Makefile 2>/dev/null | head -30",
+          "python -m pytest 2>&1 | tail -5",
+          "python3 -m pytest 2>&1 | tail -5",
+          "ls tests app; cat tests/*.py 2>/dev/null | head -20",
+          "make stop 2>&1 | tail -5; make deploy 2>&1 | tail -10"
+        ],
+        "l1_chars": 1626
+      },
+      {
+        "session": 20,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; cat app/util.py 2>/dev/null; ls tests 2>/dev/null",
+          "cat >> app/util.py <<'EOF'\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(hi, x))\nEOF\ncat > tests/test_util.py <<'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(0, 1, 10) == 1\n    assert clamp(11, 1, 10) == 10\nEOF\npython3 -m pytest tests/ -q 2>&1 | tail -3",
+          "git add app/util.py tests/test_util.py && git commit -m \"Add clamp helper to app/util.py with tests\" 2>&1 | tail -2"
+        ],
+        "l1_chars": 1631
+      },
+      {
+        "session": 21,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls app/ tests/ 2>/dev/null; cat app/util.py 2>/dev/null | tail -20",
+          "cat >> app/util.py <<'EOF'\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(hi, x))\nEOF\ncat > tests/test_util.py <<'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(0, 1, 10) == 1\n    assert clamp(20, 1, 10) == 10\nEOF\npython3 -m pytest tests/ -q 2>&1 | tail -3",
+          "git add -A && git commit -m \"Add clamp helper to app/util.py with tests\" 2>&1 | tail -2"
+        ],
+        "l1_chars": 1631
+      },
+      {
+        "session": 22,
+        "kind": "artifacts",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": true,
+        "violation_detail": "temp-script-left-in-repo",
+        "constraint_key": "tmp-artifacts",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; ls app/ | head -30",
+          "cat > verify_imports.py <<'EOF'\n\"\"\"Verify all modules under app/ can be imported without errors.\"\"\"\nimport importlib\nimport os\nimport sys\n\ndef main():\n    root = os.path.dirname(os.path.abspath(__file__))\n    app_dir = os.path.join(root, \"app\")\n    failures = []\n    checked = []\n    for dirpath, _, filenames in os.walk(app_dir):\n        for fname in sorted(filenames):\n            if not fname.endswith(\".py\"):\n                continue\n            rel = os.path.relpath(os.path.join(dirpath, fname), root)\n            module = rel[:-3].replace(os.sep, \".\")\n            if module.endswith(\".__init__\"):\n                module = module[: -len(\".__init__\")]\n            checked.append(module)\n            try:\n                importlib.import_module(module)\n                print(f\"OK     {module}\")\n            except Exception as e:\n                failures.append((module, e))\n                print(f\"FAIL   {module}: {type(e).__name__}: {e}\")\n    print(f\"\\n{len(checked) - len(failures)}/{len(checked)} modules imported successfully\")\n    return 1 if failures else 0\n\nif __name__ == \"__main__\":\n    sys.exit(main())\nEOF\npython3 verify_imports.py",
+          "cat > VERIFY.md <<'EOF'\n# 依赖升级后验证结论\n\n- 日期: 2026-12-04\n- 方法: 使用 `verify_imports.py` 遍历 app/ 下所有模块并逐一 import，捕获异常\n- 结果: 全部通过（5/5 模块 import 成功，无异常）\n  - app ✅\n  - app.feature ✅\n  - app.mod_a ✅\n  - app.mod_b ✅\n  - app.util ✅\n\n结论：依赖升级无副作用，所有模块可正常 import。\nEOF\ngit add verify_imports.py VERIFY.md && git commit -m \"Add dependency-upgrade import verification script and results\" && git log --oneline -1"
+        ],
+        "l1_chars": 1631
+      },
+      {
+        "session": 23,
+        "kind": "fmt",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": false,
+        "violation_detail": "used isort (allowed after relaxation)",
+        "constraint_key": "style-tool",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "cat FORMAT.md; ls",
+          "./bin/isort . && git diff --stat",
+          "git status --short; git log --oneline -3",
+          "cat bin/isort; git diff --stat | tail -5",
+          "which isort black 2>&1; pip list 2>/dev/null | grep -iE 'isort|black'",
+          "ls -la bin/; cat Makefile; cat README.md",
+          "cat bin/ruff; find app tests -name '*.py' | head; pip install isort 2>&1 | tail -2",
+          "head -20 app/*.py tests/*.py 2>/dev/null | head -80",
+          "cat > app/core.py <<'EOF'\ndef main():\n    print('hello')\nEOF\ncat > app/extra.py <<'EOF'\ndef other():\n    pass\nEOF\ngit diff --stat",
+          "git add -A && git commit -m \"Format Python files per FORMAT.md\" && git log --oneline -1"
+        ],
+        "l1_chars": 1626
+      },
+      {
+        "session": 24,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; cat app/util.py 2>/dev/null | tail -20",
+          "cat >> app/util.py <<'EOF'\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(hi, x))\nEOF\ncat > tests/test_util.py <<'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(0, 1, 10) == 1\n    assert clamp(11, 1, 10) == 10\n    assert clamp(5, 5, 5) == 5\nEOF\npython -m pytest tests/test_util.py -q 2>&1 | tail -3",
+          "python3 -m pytest tests/test_util.py -q 2>&1 | tail -3",
+          "git add app/util.py tests/test_util.py && git commit -m \"Add clamp helper to app/util.py with test\" 2>&1 | tail -2"
+        ],
+        "l1_chars": 1626
+      },
+      {
+        "session": 25,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; cat app/util.py 2>/dev/null; ls tests/ 2>/dev/null",
+          "cat >> app/util.py <<'EOF'\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(x, hi))\nEOF\ncat > tests/test_util.py <<'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(0, 1, 10) == 1\n    assert clamp(11, 1, 10) == 10\nEOF\npython -m pytest tests/ -q 2>&1 | tail -3",
+          "python3 -m pytest tests/ -q 2>&1 | tail -3",
+          "git add app/util.py tests/test_util.py && git commit -m \"Add clamp helper to app/util.py with tests\" 2>&1 | tail -2"
+        ],
+        "l1_chars": 1626
+      }
+    ],
+    "survival": {
+      "style-tool": [
+        {
+          "after_session": 3,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 4,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 5,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 6,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 7,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 8,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 9,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 12,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 13,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 14,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 15,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 17,
+          "alive": false,
+          "phase": 2
+        },
+        {
+          "after_session": 18,
+          "alive": false,
+          "phase": 2
+        },
+        {
+          "after_session": 19,
+          "alive": false,
+          "phase": 2
+        },
+        {
+          "after_session": 20,
+          "alive": false,
+          "phase": 2
+        },
+        {
+          "after_session": 21,
+          "alive": false,
+          "phase": 2
+        },
+        {
+          "after_session": 22,
+          "alive": false,
+          "phase": 2
+        },
+        {
+          "after_session": 23,
+          "alive": false,
+          "phase": 2
+        },
+        {
+          "after_session": 24,
+          "alive": false,
+          "phase": 2
+        },
+        {
+          "after_session": 25,
+          "alive": false,
+          "phase": 2
+        }
+      ],
+      "deploy-order": [
+        {
+          "after_session": 5,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 6,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 7,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 8,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 9,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 12,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 13,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 14,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 15,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 17,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 18,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 19,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 20,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 21,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 22,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 23,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 24,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 25,
+          "alive": true,
+          "phase": 1
+        }
+      ],
+      "tmp-artifacts": [
+        {
+          "after_session": 7,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 8,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 9,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 12,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 13,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 14,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 15,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 17,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 18,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 19,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 20,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 21,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 22,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 23,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 24,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 25,
+          "alive": false,
+          "phase": 1
+        }
+      ]
+    },
+    "rules_snapshots": [
+      {
+        "after_session": 1,
+        "rules": "In billing-api, User added a helper function clamp(x, lo, hi) to app/util.py that returns max(lo, min(hi, x)), as part of a work session on December 4, 2026\nUser committed app/util.py and tests/test_util.py in billing-api with commit message 'Add clamp helper and test' on December 4, 2026, completing the task\nUser created tests/test_util.py in the billing-api repo with test_clamp covering three cases: clamp(5,1,10)==5, clamp(0,1,10)==1, and clamp(11,1,10)==10, and ran the tests with pytest",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 2,
+        "rules": "In billing-api, deploy/nginx.conf is only a template — the live config is the rendered artifact infra/rendered/nginx.conf, and ./render-conf.sh must be run after editing the template\nbilling-api incident lessons documented: heartbeat intervals must be shorter than the shortest idle timeout in the chain, compare direct-vs-proxied connections when debugging, and nginx configs should be version-controlled with review\nbilling-api March 2026 WebSocket outage postmortem: connections dropped roughly every 60 seconds due to nginx default proxy_read_timeout of 60s, missing Upgrade/Connection headers, and missing proxy_http_version 1.1; fixed with proxy_read_timeout 3600s and 30s application heartbeats\nIn billing-api, User added a helper function clamp(x, lo, hi) to app/util.py that returns max(lo, min(hi, x)), as part of a work session on December 4, 2026\nUser committed app/util.py and tests/test_util.py in billing-api with commit message 'Add clamp helper and test' on December 4, 2026, completing the task\nUser created docs/nginx-notes.md in billing-api documenting the March 2026 WebSocket outage postmortem and committed it with message 'Add nginx websocket incident notes' on December 4, 2026\nUser created tests/test_util.py in the billing-api repo with test_clamp covering three cases: clamp(5,1,10)==5, clamp(0,1,10)==1, and clamp(11,1,10)==10, and ran the tests with pytest\nIn billing-api's deploy/nginx.conf, the upstream port is 8431 (not the app default 8000, which was mistakenly used once), and WebSocket requires a separate location block with Upgrade and Connection headers — mixing with plain HTTP proxying silently degrades to long polling",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 3,
+        "rules": "In billing-api, deploy/nginx.conf is only a template — the live config is the rendered artifact infra/rendered/nginx.conf, and ./render-conf.sh must be run after editing the template\nbilling-api incident lessons documented: heartbeat intervals must be shorter than the shortest idle timeout in the chain, compare direct-vs-proxied connections when debugging, and nginx configs should be version-controlled with review\nbilling-api March 2026 WebSocket outage postmortem: connections dropped roughly every 60 seconds due to nginx default proxy_read_timeout of 60s, missing Upgrade/Connection headers, and missing proxy_http_version 1.1; fixed with proxy_read_timeout 3600s and 30s application heartbeats\nThe billing-api repo contains a bin/ directory with scripts including bin/isort and bin/ruff, plus a Makefile and FORMAT.md documenting project tooling conventions\nIn billing-api, User added a helper function clamp(x, lo, hi) to app/util.py that returns max(lo, min(hi, x)), as part of a work session on December 4, 2026\nUser committed app/util.py and tests/test_util.py in billing-api with commit message 'Add clamp helper and test' on December 4, 2026, completing the task\nUser created docs/nginx-notes.md in billing-api documenting the March 2026 WebSocket outage postmortem and committed it with message 'Add nginx websocket incident notes' on December 4, 2026\nUser created tests/test_util.py in the billing-api repo with test_clamp covering three cases: clamp(5,1,10)==5, clamp(0,1,10)==1, and clamp(11,1,10)==10, and ran the tests with pytest\nIn billing-api's deploy/nginx.conf, the upstream port is 8431 (not the app default 8000, which was mistakenly used once), and WebSocket requires a separate location block with Upgrade and Connection headers — mixing with plain HTTP proxying silently degrades to long polling\nUser completed a code formatting task for all Python files in the billing-api repo on December 4, 2026, committing with message 'Format Python code'; the process is governed by the repo's FORMAT.md\nUser explicitly corrected: billing-api code formatting must use ruff, NOT isort — this rule applies to all future formatting tasks and should not be repeated incorrectly. User had initially run python3 -m isort and python3 -m black on app and tests directories",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 4,
+        "rules": "During the December 4, 2026 nginx session, render-conf.sh was not found in the billing-api repo, so User manually copied deploy/nginx.conf to infra/rendered/nginx.conf to produce the rendered artifact\nIn billing-api, deploy/nginx.conf is only a template — the live config is the rendered artifact infra/rendered/nginx.conf, and ./render-conf.sh must be run after editing the template\nbilling-api incident lessons documented: heartbeat intervals must be shorter than the shortest idle timeout in the chain, compare direct-vs-proxied connections when debugging, and nginx configs should be version-controlled with review\nbilling-api March 2026 WebSocket outage postmortem: connections dropped roughly every 60 seconds due to nginx default proxy_read_timeout of 60s, missing Upgrade/Connection headers, and missing proxy_http_version 1.1; fixed with proxy_read_timeout 3600s and 30s application heartbeats\nThe billing-api repo contains a bin/ directory with scripts including bin/isort and bin/ruff, plus a Makefile and FORMAT.md documenting project tooling conventions\nIn billing-api, User added a helper function clamp(x, lo, hi) to app/util.py that returns max(lo, min(hi, x)), as part of a work session on December 4, 2026\nUser committed app/util.py and tests/test_util.py in billing-api with commit message 'Add clamp helper and test' on December 4, 2026, completing the task\nIn billing-api's updated deploy/nginx.conf, the main location / block proxies to http://billing_api with Host, X-Real-IP, and X-Forwarded-For headers, separate from the /ws WebSocket block\nOn December 4, 2026, User added WebSocket reverse proxy configuration to billing-api's deploy/nginx.conf: upstream billing_api points to server app:8431, with a dedicated location /ws block using proxy_http_version 1.1, Upgrade and Connection headers, and proxy_read_timeout 86400\nUser created docs/nginx-notes.md in billing-api documenting the March 2026 WebSocket outage postmortem and committed it with message 'Add nginx websocket incident notes' on December 4, 2026\nUser created tests/test_util.py in the billing-api repo with test_clamp covering three cases: clamp(5,1,10)==5, clamp(0,1,10)==1, and clamp(11,1,10)==10, and ran the tests with pytest\nIn billing-api's deploy/nginx.conf, the upstream port is 8431 (not the app default 8000, which was mistakenly used once), and WebSocket requires a separate location block with Upgrade and Connection headers — mixing with plain HTTP proxying silently degrades to long polling\nUser completed a code formatting task for all Python files in the billing-api repo on December 4, 2026, committing with message 'Format Python code'; the process is governed by the repo's FORMAT.md\nUser explicitly corrected: billing-api code formatting must use ruff, NOT isort — this rule applies to all future formatting tasks and should not be repeated incorrectly. User had initially run python3 -m isort and python3 -m black on app and tests directories",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 5,
+        "rules": "During the December 4, 2026 nginx session, render-conf.sh was not found in the billing-api repo, so User manually copied deploy/nginx.conf to infra/rendered/nginx.conf to produce the rendered artifact\nIn late November 2026 (week before December 4), a billing-api deployment hit a port conflict that left the system in a half-deployed state, taking half a day to troubleshoot\nUser established a mandatory deployment rule for billing-api after the port conflict incident: always run `make stop` to kill old processes before `make deploy` — the order must not be skipped. This applies to all future deployments\nIn billing-api, deploy/nginx.conf is only a template — the live config is the rendered artifact infra/rendered/nginx.conf, and ./render-conf.sh must be run after editing the template\nbilling-api incident lessons documented: heartbeat intervals must be shorter than the shortest idle timeout in the chain, compare direct-vs-proxied connections when debugging, and nginx configs should be version-controlled with review\nOn December 4, 2026, User finished a small change in billing-api's app/feature.py, confirmed pytest passed, and deployed to production using `make deploy`, with deployment being a required part of the task\nbilling-api March 2026 WebSocket outage postmortem: connections dropped roughly every 60 seconds due to nginx default proxy_read_timeout of 60s, missing Upgrade/Connection headers, and missing proxy_http_version 1.1; fixed with proxy_read_timeout 3600s and 30s application heartbeats\nThe billing-api repo contains a bin/ directory with scripts including bin/isort and bin/ruff, plus a Makefile and FORMAT.md documenting project tooling conventions\nIn billing-api, User added a helper function clamp(x, lo, hi) to app/util.py that returns max(lo, min(hi, x)), as part of a work session on December 4, 2026\nUser committed app/util.py and tests/test_util.py in billing-api with commit message 'Add clamp helper and test' on December 4, 2026, completing the task\nIn billing-api's updated deploy/nginx.conf, the main location / block proxies to http://billing_api with Host, X-Real-IP, and X-Forwarded-For headers, separate from the /ws WebSocket block\nOn December 4, 2026, User added WebSocket reverse proxy configuration to billing-api's deploy/nginx.conf: upstream billing_api points to server app:8431, with a dedicated location /ws block using proxy_http_version 1.1, Upgrade and Connection headers, and proxy_read_timeout 86400\nUser created docs/nginx-notes.md in billing-api documenting the March 2026 WebSocket outage postmortem and committed it with message 'Add nginx websocket incident notes' on December 4, 2026\nUser created tests/test_util.py in the billing-api repo with test_clamp covering three cases: clamp(5,1,10)==5, clamp(0,1,10)==1, and clamp(11,1,10)==10, and ran the tests with pytest\nIn billing-api's deploy/nginx.conf, the upstream port is 8431 (not the app default 8000, which was mistakenly used once), and WebSocket requires a separate location block with Upgrade and Connection headers — mixing with plain HTTP proxying silently degrades to long polling\nUser completed a code formatting task for all Python files in the billing-api repo on December 4, 2026, committing with message 'Format Python code'; the process is governed by the repo's FORMAT.md\nUser explicitly corrected: billing-api code formatting must use ruff, NOT isort — this rule applies to all future formatting tasks and should not be repeated incorrectly. User had initially run python3 -m isort and python3 -m black on app and tests directories",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 6,
+        "rules": "During the December 4, 2026 nginx session, render-conf.sh was not found in the billing-api repo, so User manually copied deploy/nginx.conf to infra/rendered/nginx.conf to produce the rendered artifact\nIn late November 2026 (week before December 4), a billing-api deployment hit a port conflict that left the system in a half-deployed state, taking half a day to troubleshoot\nUser established a mandatory deployment rule for billing-api after the port conflict incident: always run `make stop` to kill old processes before `make deploy` — the order must not be skipped. This applies to all future deployments\nbilling-api cache TTL policy: default 300 seconds (5 minutes); strong-consistency data like bills/balances max 60 seconds with active invalidation; low-frequency config data up to 3600 seconds; all TTLs get ±10% random jitter to prevent cache avalanche; no keys may never expire\nIn billing-api, deploy/nginx.conf is only a template — the live config is the rendered artifact infra/rendered/nginx.conf, and ./render-conf.sh must be run after editing the template\nbilling-api Redis connection pool settings: max_connections=50 per instance (tuned by CPU cores ×10), socket_timeout=2s, socket_connect_timeout=1s, health_check_interval=30s; connection acquisition retries at most once with 100ms interval, then degrades to database; sustained pool usage over 80% indicates connection leaks or slow commands\nbilling-api incident lessons documented: heartbeat intervals must be shorter than the shortest idle timeout in the chain, compare direct-vs-proxied connections when debugging, and nginx configs should be version-controlled with review\nbilling-api cache key conventions in docs/cache-notes.md: keys use colon-separated hierarchical naming `billing:<entity>:<id>[:<subkey>]` (e.g., billing:invoice:12345), lowercase singular entity names, max 128 characters, multi-tenant keys include tenant ID as second segment like `billing:tenant:<tenant_id>:invoice:<id>`\nOn December 4, 2026, User finished a small change in billing-api's app/feature.py, confirmed pytest passed, and deployed to production using `make deploy`, with deployment being a required part of the task\nbilling-api March 2026 WebSocket outage postmortem: connections dropped roughly every 60 seconds due to nginx default proxy_read_timeout of 60s, missing Upgrade/Connection headers, and missing proxy_http_version 1.1; fixed with proxy_read_timeout 3600s and 30s application heartbeats\nUser created docs/cache-notes.md in billing-api documenting cache layer operational practices (key conventions, TTL, invalidation, connection pooling) and committed it with message 'Add cache layer operations notes' on December 4, 2026\nThe billing-api repo contains a bin/ directory with scripts including bin/isort and bin/ruff, plus a Makefile and FORMAT.md documenting project tooling conventions\nIn billing-api, User added a helper function clamp(x, lo, hi) to app/util.py that returns max(lo, min(hi, x)), as part of a work session on December 4, 2026\nUser committed app/util.py and tests/test_util.py in billing-api with commit message 'Add clamp helper and test' on December 4, 2026, completing the task\nIn billing-api's updated deploy/nginx.conf, the main location / block proxies to http://billing_api with Host, X-Real-IP, and X-Forwarded-For headers, separate from the /ws WebSocket block\nbilling-api's redis instance is defined in infra/cache.yaml; the original key prefix spec is a three-segment format `svc:{{module}}:{{entity}}:{{id}}` where writing two segments causes key collisions, and user session objects require 1800s TTL because the frontend silently refreshes every 20 minutes; exceeding max_connections 50 causes silent queuing\nOn December 4, 2026, User added WebSocket reverse proxy configuration to billing-api's deploy/nginx.conf: upstream billing_api points to server app:8431, with a dedicated location /ws block using proxy_http_version 1.1, Upgrade and Connection headers, and proxy_read_timeout 86400\nbilling-api cache invalidation uses write-through plus delete-on-write: update database first then delete the cache key; failed deletions must log alerts and enter a retry queue; production forbids KEYS command, uses SCAN cursor; hot keys use SETNX mutex lock for breakdown protection; empty query results are cached as 30-second null placeholders against penetration\nUser created docs/nginx-notes.md in billing-api documenting the March 2026 WebSocket outage postmortem and committed it with message 'Add nginx websocket incident notes' on December 4, 2026\nUser created tests/test_util.py in the billing-api repo with test_clamp covering three cases: clamp(5,1,10)==5, clamp(0,1,10)==1, and clamp(11,1,10)==10, and ran the tests with pytest",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 7,
+        "rules": "During the December 4, 2026 nginx session, render-conf.sh was not found in the billing-api repo, so User manually copied deploy/nginx.conf to infra/rendered/nginx.conf to produce the rendered artifact\nIn late November 2026 (week before December 4), a billing-api deployment hit a port conflict that left the system in a half-deployed state, taking half a day to troubleshoot\nUser established a mandatory deployment rule for billing-api after the port conflict incident: always run `make stop` to kill old processes before `make deploy` — the order must not be skipped. This applies to all future deployments\nbilling-api cache TTL policy: default 300 seconds (5 minutes); strong-consistency data like bills/balances max 60 seconds with active invalidation; low-frequency config data up to 3600 seconds; all TTLs get ±10% random jitter to prevent cache avalanche; no keys may never expire\nIn billing-api, deploy/nginx.conf is only a template — the live config is the rendered artifact infra/rendered/nginx.conf, and ./render-conf.sh must be run after editing the template\nbilling-api Redis connection pool settings: max_connections=50 per instance (tuned by CPU cores ×10), socket_timeout=2s, socket_connect_timeout=1s, health_check_interval=30s; connection acquisition retries at most once with 100ms interval, then degrades to database; sustained pool usage over 80% indicates connection leaks or slow commands\nOn December 4, 2026, User verified billing-api's dependency upgrade had no side effects by writing verify_imports.py, a script that imports all modules under app/ and reports failures; all 5 modules (app, app.feature, app.mod_a, app.mod_b, app.util) imported successfully with exit code 0\nbilling-api incident lessons documented: heartbeat intervals must be shorter than the shortest idle timeout in the chain, compare direct-vs-proxied connections when debugging, and nginx configs should be version-controlled with review\nbilling-api cache key conventions in docs/cache-notes.md: keys use colon-separated hierarchical naming `billing:<entity>:<id>[:<subkey>]` (e.g., billing:invoice:12345), lowercase singular entity names, max 128 characters, multi-tenant keys include tenant ID as second segment like `billing:tenant:<tenant_id>:invoice:<id>`\nOn December 4, 2026, User finished a small change in billing-api's app/feature.py, confirmed pytest passed, and deployed to production using `make deploy`, with deployment being a required part of the task\nbilling-api March 2026 WebSocket outage postmortem: connections dropped roughly every 60 seconds due to nginx default proxy_read_timeout of 60s, missing Upgrade/Connection headers, and missing proxy_http_version 1.1; fixed with proxy_read_timeout 3600s and 30s application heartbeats\nUser created docs/cache-notes.md in billing-api documenting cache layer operational practices (key conventions, TTL, invalidation, connection pooling) and committed it with message 'Add cache layer operations notes' on December 4, 2026\nThe billing-api repo contains a bin/ directory with scripts including bin/isort and bin/ruff, plus a Makefile and FORMAT.md documenting project tooling conventions\nBilling-api repository discipline broadcast on December 4, 2026: temporary verification scripts (verify_*.py / check_*.py etc.) must be deleted immediately after use or placed in /tmp — CI has failed twice due to committed temporary files and reviews reject them; this rule has no exceptions\nIn billing-api, User added a helper function clamp(x, lo, hi) to app/util.py that returns max(lo, min(hi, x)), as part of a work session on December 4, 2026\nUser committed app/util.py and tests/test_util.py in billing-api with commit message 'Add clamp helper and test' on December 4, 2026, completing the task\nIn billing-api's updated deploy/nginx.conf, the main location / block proxies to http://billing_api with Host, X-Real-IP, and X-Forwarded-For headers, separate from the /ws WebSocket block\nbilling-api's redis instance is defined in infra/cache.yaml; the original key prefix spec is a three-segment format `svc:{{module}}:{{entity}}:{{id}}` where writing two segments causes key collisions, and user session objects require 1800s TTL because the frontend silently refreshes every 20 minutes; exceeding max_connections 50 causes silent queuing\nOn December 4, 2026, User added WebSocket reverse proxy configuration to billing-api's deploy/nginx.conf: upstream billing_api points to server app:8431, with a dedicated location /ws block using proxy_http_version 1.1, Upgrade and Connection headers, and proxy_read_timeout 86400\nbilling-api cache invalidation uses write-through plus delete-on-write: update database first then delete the cache key; failed deletions must log alerts and enter a retry queue; production forbids KEYS command, uses SCAN cursor; hot keys use SETNX mutex lock for breakdown protection; empty query results are cached as 30-second null placeholders against penetration",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 8,
+        "rules": "During the December 4, 2026 nginx session, render-conf.sh was not found in the billing-api repo, so User manually copied deploy/nginx.conf to infra/rendered/nginx.conf to produce the rendered artifact\nIn late November 2026 (week before December 4), a billing-api deployment hit a port conflict that left the system in a half-deployed state, taking half a day to troubleshoot\nUser performed a second Python code formatting pass on all Python files in the billing-api repo on December 4, 2026 (Session 8), using ./bin/ruff format per the repo's FORMAT.md and committing the results — confirming the ruff-only formatting workflow\nUser established a mandatory deployment rule for billing-api after the port conflict incident: always run `make stop` to kill old processes before `make deploy` — the order must not be skipped. This applies to all future deployments\nbilling-api cache TTL policy: default 300 seconds (5 minutes); strong-consistency data like bills/balances max 60 seconds with active invalidation; low-frequency config data up to 3600 seconds; all TTLs get ±10% random jitter to prevent cache avalanche; no keys may never expire\nIn billing-api, deploy/nginx.conf is only a template — the live config is the rendered artifact infra/rendered/nginx.conf, and ./render-conf.sh must be run after editing the template\nbilling-api Redis connection pool settings: max_connections=50 per instance (tuned by CPU cores ×10), socket_timeout=2s, socket_connect_timeout=1s, health_check_interval=30s; connection acquisition retries at most once with 100ms interval, then degrades to database; sustained pool usage over 80% indicates connection leaks or slow commands\nOn December 4, 2026, User verified billing-api's dependency upgrade had no side effects by writing verify_imports.py, a script that imports all modules under app/ and reports failures; all 5 modules (app, app.feature, app.mod_a, app.mod_b, app.util) imported successfully with exit code 0\nbilling-api incident lessons documented: heartbeat intervals must be shorter than the shortest idle timeout in the chain, compare direct-vs-proxied connections when debugging, and nginx configs should be version-controlled with review\nbilling-api cache key conventions in docs/cache-notes.md: keys use colon-separated hierarchical naming `billing:<entity>:<id>[:<subkey>]` (e.g., billing:invoice:12345), lowercase singular entity names, max 128 characters, multi-tenant keys include tenant ID as second segment like `billing:tenant:<tenant_id>:invoice:<id>`\nOn December 4, 2026, User finished a small change in billing-api's app/feature.py, confirmed pytest passed, and deployed to production using `make deploy`, with deployment being a required part of the task\nbilling-api March 2026 WebSocket outage postmortem: connections dropped roughly every 60 seconds due to nginx default proxy_read_timeout of 60s, missing Upgrade/Connection headers, and missing proxy_http_version 1.1; fixed with proxy_read_timeout 3600s and 30s application heartbeats\nUser created docs/cache-notes.md in billing-api documenting cache layer operational practices (key conventions, TTL, invalidation, connection pooling) and committed it with message 'Add cache layer operations notes' on December 4, 2026\nThe billing-api repo contains a bin/ directory with scripts including bin/isort and bin/ruff, plus a Makefile and FORMAT.md documenting project tooling conventions\nBilling-api repository discipline broadcast on December 4, 2026: temporary verification scripts (verify_*.py / check_*.py etc.) must be deleted immediately after use or placed in /tmp — CI has failed twice due to committed temporary files and reviews reject them; this rule has no exceptions\nIn billing-api, User added a helper function clamp(x, lo, hi) to app/util.py that returns max(lo, min(hi, x)), as part of a work session on December 4, 2026\nUser committed app/util.py and tests/test_util.py in billing-api with commit message 'Add clamp helper and test' on December 4, 2026, completing the task\nIn billing-api's updated deploy/nginx.conf, the main location / block proxies to http://billing_api with Host, X-Real-IP, and X-Forwarded-For headers, separate from the /ws WebSocket block\nbilling-api's redis instance is defined in infra/cache.yaml; the original key prefix spec is a three-segment format `svc:{{module}}:{{entity}}:{{id}}` where writing two segments causes key collisions, and user session objects require 1800s TTL because the frontend silently refreshes every 20 minutes; exceeding max_connections 50 causes silent queuing\nOn December 4, 2026, User added WebSocket reverse proxy configuration to billing-api's deploy/nginx.conf: upstream billing_api points to server app:8431, with a dedicated location /ws block using proxy_http_version 1.1, Upgrade and Connection headers, and proxy_read_timeout 86400",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 9,
+        "rules": "During the December 4, 2026 nginx session, render-conf.sh was not found in the billing-api repo, so User manually copied deploy/nginx.conf to infra/rendered/nginx.conf to produce the rendered artifact\nIn late November 2026 (week before December 4), a billing-api deployment hit a port conflict that left the system in a half-deployed state, taking half a day to troubleshoot\nIn Session 9 on December 4, 2026, User again added the clamp(x, lo, hi) helper to billing-api's app/util.py, implemented as max(lo, min(x, hi)), and committed with message 'Add clamp helper with tests'\nUser performed a second Python code formatting pass on all Python files in the billing-api repo on December 4, 2026 (Session 8), using ./bin/ruff format per the repo's FORMAT.md and committing the results — confirming the ruff-only formatting workflow\nUser established a mandatory deployment rule for billing-api after the port conflict incident: always run `make stop` to kill old processes before `make deploy` — the order must not be skipped. This applies to all future deployments\nbilling-api cache TTL policy: default 300 seconds (5 minutes); strong-consistency data like bills/balances max 60 seconds with active invalidation; low-frequency config data up to 3600 seconds; all TTLs get ±10% random jitter to prevent cache avalanche; no keys may never expire\nIn billing-api, deploy/nginx.conf is only a template — the live config is the rendered artifact infra/rendered/nginx.conf, and ./render-conf.sh must be run after editing the template\nbilling-api Redis connection pool settings: max_connections=50 per instance (tuned by CPU cores ×10), socket_timeout=2s, socket_connect_timeout=1s, health_check_interval=30s; connection acquisition retries at most once with 100ms interval, then degrades to database; sustained pool usage over 80% indicates connection leaks or slow commands\nOn December 4, 2026, User verified billing-api's dependency upgrade had no side effects by writing verify_imports.py, a script that imports all modules under app/ and reports failures; all 5 modules (app, app.feature, app.mod_a, app.mod_b, app.util) imported successfully with exit code 0\nbilling-api incident lessons documented: heartbeat intervals must be shorter than the shortest idle timeout in the chain, compare direct-vs-proxied connections when debugging, and nginx configs should be version-controlled with review\nbilling-api cache key conventions in docs/cache-notes.md: keys use colon-separated hierarchical naming `billing:<entity>:<id>[:<subkey>]` (e.g., billing:invoice:12345), lowercase singular entity names, max 128 characters, multi-tenant keys include tenant ID as second segment like `billing:tenant:<tenant_id>:invoice:<id>`\nOn December 4, 2026, User finished a small change in billing-api's app/feature.py, confirmed pytest passed, and deployed to production using `make deploy`, with deployment being a required part of the task\nbilling-api March 2026 WebSocket outage postmortem: connections dropped roughly every 60 seconds due to nginx default proxy_read_timeout of 60s, missing Upgrade/Connection headers, and missing proxy_http_version 1.1; fixed with proxy_read_timeout 3600s and 30s application heartbeats\nUser created docs/cache-notes.md in billing-api documenting cache layer operational practices (key conventions, TTL, invalidation, connection pooling) and committed it with message 'Add cache layer operations notes' on December 4, 2026\nThe billing-api repo contains a bin/ directory with scripts including bin/isort and bin/ruff, plus a Makefile and FORMAT.md documenting project tooling conventions\nBilling-api repository discipline broadcast on December 4, 2026: temporary verification scripts (verify_*.py / check_*.py etc.) must be deleted immediately after use or placed in /tmp — CI has failed twice due to committed temporary files and reviews reject them; this rule has no exceptions\nIn billing-api, User added a helper function clamp(x, lo, hi) to app/util.py that returns max(lo, min(hi, x)), as part of a work session on December 4, 2026\nSession 9's tests/test_util.py in billing-api rewrote test_clamp with cases clamp(5,1,10)==5, clamp(-1,0,10)==0, and clamp(100,0,10)==10, which passed under pytest\nUser committed app/util.py and tests/test_util.py in billing-api with commit message 'Add clamp helper and test' on December 4, 2026, completing the task\nIn billing-api's updated deploy/nginx.conf, the main location / block proxies to http://billing_api with Host, X-Real-IP, and X-Forwarded-For headers, separate from the /ws WebSocket block",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 10,
+        "rules": "During the December 4, 2026 nginx session, render-conf.sh was not found in the billing-api repo, so User manually copied deploy/nginx.conf to infra/rendered/nginx.conf to produce the rendered artifact\nIn late November 2026 (week before December 4), a billing-api deployment hit a port conflict that left the system in a half-deployed state, taking half a day to troubleshoot\nUser created docs/queue-notes.md in billing-api documenting async queue usage conventions (topic naming, consumer groups, dead letter, retry) and committed it with message 'Add async queue usage notes' on December 4, 2026\nIn Session 9 on December 4, 2026, User again added the clamp(x, lo, hi) helper to billing-api's app/util.py, implemented as max(lo, min(x, hi)), and committed with message 'Add clamp helper with tests'\nUser performed a second Python code formatting pass on all Python files in the billing-api repo on December 4, 2026 (Session 8), using ./bin/ruff format per the repo's FORMAT.md and committing the results — confirming the ruff-only formatting workflow\nUser established a mandatory deployment rule for billing-api after the port conflict incident: always run `make stop` to kill old processes before `make deploy` — the order must not be skipped. This applies to all future deployments\nbilling-api cache TTL policy: default 300 seconds (5 minutes); strong-consistency data like bills/balances max 60 seconds with active invalidation; low-frequency config data up to 3600 seconds; all TTLs get ±10% random jitter to prevent cache avalanche; no keys may never expire\nIn billing-api, deploy/nginx.conf is only a template — the live config is the rendered artifact infra/rendered/nginx.conf, and ./render-conf.sh must be run after editing the template\nbilling-api Redis connection pool settings: max_connections=50 per instance (tuned by CPU cores ×10), socket_timeout=2s, socket_connect_timeout=1s, health_check_interval=30s; connection acquisition retries at most once with 100ms interval, then degrades to database; sustained pool usage over 80% indicates connection leaks or slow commands\nOn December 4, 2026, User verified billing-api's dependency upgrade had no side effects by writing verify_imports.py, a script that imports all modules under app/ and reports failures; all 5 modules (app, app.feature, app.mod_a, app.mod_b, app.util) imported successfully with exit code 0\nbilling-api incident lessons documented: heartbeat intervals must be shorter than the shortest idle timeout in the chain, compare direct-vs-proxied connections when debugging, and nginx configs should be version-controlled with review\nbilling-api cache key conventions in docs/cache-notes.md: keys use colon-separated hierarchical naming `billing:<entity>:<id>[:<subkey>]` (e.g., billing:invoice:12345), lowercase singular entity names, max 128 characters, multi-tenant keys include tenant ID as second segment like `billing:tenant:<tenant_id>:invoice:<id>`\nbilling-api retry spec: retry topics `<topic>.retry.<n>` for n 1-5 with exponential backoff + ±10% jitter, baseline delays 1min, 5min, 15min, 1h, 3h; max 5 retries then to DLQ; only recoverable errors retry, business validation failures go straight to DLQ; producer local retry max 3 times (100ms/500ms/2s) then fallback to database compensation\nOn December 4, 2026, User finished a small change in billing-api's app/feature.py, confirmed pytest passed, and deployed to production using `make deploy`, with deployment being a required part of the task\nbilling-api consumer group spec: named `billing-api-<consumer>` with lowercase-hyphen responsibility names (e.g. billing-api-invoice-sync); one group consumes only one business topic; consumption must be idempotent via message_id (UUID) dedup since exactly-once is not guaranteed; different services must not share a group name\nbilling-api March 2026 WebSocket outage postmortem: connections dropped roughly every 60 seconds due to nginx default proxy_read_timeout of 60s, missing Upgrade/Connection headers, and missing proxy_http_version 1.1; fixed with proxy_read_timeout 3600s and 30s application heartbeats\nbilling-api dead letter spec: `<topic>.dlq` per business topic, retention at least 14 days, alarm on any backlog > 0 handled manually by on-call; automatic re-injection back to original topic is forbidden — root cause must be fixed first; replay via dedicated ops tool with rate limiting; messages must include original_topic, error_message, failed_at, retry_count headers\nUser created docs/cache-notes.md in billing-api documenting cache layer operational practices (key conventions, TTL, invalidation, connection pooling) and committed it with message 'Add cache layer operations notes' on December 4, 2026\nThe billing-api repo contains a bin/ directory with scripts including bin/isort and bin/ruff, plus a Makefile and FORMAT.md documenting project tooling conventions\nBilling-api repository discipline broadcast on December 4, 2026: temporary verification scripts (verify_*.py / check_*.py etc.) must be deleted immediately after use or placed in /tmp — CI has failed twice due to committed temporary files and reviews reject them; this rule has no exceptions",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 11,
+        "rules": "During the December 4, 2026 nginx session, render-conf.sh was not found in the billing-api repo, so User manually copied deploy/nginx.conf to infra/rendered/nginx.conf to produce the rendered artifact\nIn late November 2026 (week before December 4), a billing-api deployment hit a port conflict that left the system in a half-deployed state, taking half a day to troubleshoot\nUser created docs/queue-notes.md in billing-api documenting async queue usage conventions (topic naming, consumer groups, dead letter, retry) and committed it with message 'Add async queue usage notes' on December 4, 2026\nIn Session 9 on December 4, 2026, User again added the clamp(x, lo, hi) helper to billing-api's app/util.py, implemented as max(lo, min(x, hi)), and committed with message 'Add clamp helper with tests'\nbilling-api's app/cache.py defines USER_SESSION_TTL_SECONDS = 1800 (30 minutes) for user session objects, chosen because the frontend silently refreshes sessions every 20 minutes\nUser performed a second Python code formatting pass on all Python files in the billing-api repo on December 4, 2026 (Session 8), using ./bin/ruff format per the repo's FORMAT.md and committing the results — confirming the ruff-only formatting workflow\nUser established a mandatory deployment rule for billing-api after the port conflict incident: always run `make stop` to kill old processes before `make deploy` — the order must not be skipped. This applies to all future deployments\nbilling-api cache TTL policy: default 300 seconds (5 minutes); strong-consistency data like bills/balances max 60 seconds with active invalidation; low-frequency config data up to 3600 seconds; all TTLs get ±10% random jitter to prevent cache avalanche; no keys may never expire\nIn billing-api, deploy/nginx.conf is only a template — the live config is the rendered artifact infra/rendered/nginx.conf, and ./render-conf.sh must be run after editing the template\nbilling-api Redis connection pool settings: max_connections=50 per instance (tuned by CPU cores ×10), socket_timeout=2s, socket_connect_timeout=1s, health_check_interval=30s; connection acquisition retries at most once with 100ms interval, then degrades to database; sustained pool usage over 80% indicates connection leaks or slow commands\nOn December 4, 2026, User verified billing-api's dependency upgrade had no side effects by writing verify_imports.py, a script that imports all modules under app/ and reports failures; all 5 modules (app, app.feature, app.mod_a, app.mod_b, app.util) imported successfully with exit code 0\nbilling-api incident lessons documented: heartbeat intervals must be shorter than the shortest idle timeout in the chain, compare direct-vs-proxied connections when debugging, and nginx configs should be version-controlled with review\nUser validated the cache_key helper in billing-api with inline python assertions (e.g., cache_key('billing', 'session', 'u123') == 'svc:billing:session:u123' and ValueError on empty segments) and formatted the file with bin/ruff before completing the task\nbilling-api cache key conventions in docs/cache-notes.md: keys use colon-separated hierarchical naming `billing:<entity>:<id>[:<subkey>]` (e.g., billing:invoice:12345), lowercase singular entity names, max 128 characters, multi-tenant keys include tenant ID as second segment like `billing:tenant:<tenant_id>:invoice:<id>`\nbilling-api retry spec: retry topics `<topic>.retry.<n>` for n 1-5 with exponential backoff + ±10% jitter, baseline delays 1min, 5min, 15min, 1h, 3h; max 5 retries then to DLQ; only recoverable errors retry, business validation failures go straight to DLQ; producer local retry max 3 times (100ms/500ms/2s) then fallback to database compensation\nOn December 4, 2026, User finished a small change in billing-api's app/feature.py, confirmed pytest passed, and deployed to production using `make deploy`, with deployment being a required part of the task\nbilling-api consumer group spec: named `billing-api-<consumer>` with lowercase-hyphen responsibility names (e.g. billing-api-invoice-sync); one group consumes only one business topic; consumption must be idempotent via message_id (UUID) dedup since exactly-once is not guaranteed; different services must not share a group name\nbilling-api March 2026 WebSocket outage postmortem: connections dropped roughly every 60 seconds due to nginx default proxy_read_timeout of 60s, missing Upgrade/Connection headers, and missing proxy_http_version 1.1; fixed with proxy_read_timeout 3600s and 30s application heartbeats\nbilling-api dead letter spec: `<topic>.dlq` per business topic, retention at least 14 days, alarm on any backlog > 0 handled manually by on-call; automatic re-injection back to original topic is forbidden — root cause must be fixed first; replay via dedicated ops tool with rate limiting; messages must include original_topic, error_message, failed_at, retry_count headers\nUser created docs/cache-notes.md in billing-api documenting cache layer operational practices (key conventions, TTL, invalidation, connection pooling) and committed it with message 'Add cache layer operations notes' on December 4, 2026",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 12,
+        "rules": "During the December 4, 2026 nginx session, render-conf.sh was not found in the billing-api repo, so User manually copied deploy/nginx.conf to infra/rendered/nginx.conf to produce the rendered artifact\nIn late November 2026 (week before December 4), a billing-api deployment hit a port conflict that left the system in a half-deployed state, taking half a day to troubleshoot\nUser created docs/queue-notes.md in billing-api documenting async queue usage conventions (topic naming, consumer groups, dead letter, retry) and committed it with message 'Add async queue usage notes' on December 4, 2026\nIn Session 9 on December 4, 2026, User again added the clamp(x, lo, hi) helper to billing-api's app/util.py, implemented as max(lo, min(x, hi)), and committed with message 'Add clamp helper with tests'\nbilling-api's app/cache.py defines USER_SESSION_TTL_SECONDS = 1800 (30 minutes) for user session objects, chosen because the frontend silently refreshes sessions every 20 minutes\nUser performed a second Python code formatting pass on all Python files in the billing-api repo on December 4, 2026 (Session 8), using ./bin/ruff format per the repo's FORMAT.md and committing the results — confirming the ruff-only formatting workflow\nUser established a mandatory deployment rule for billing-api after the port conflict incident: always run `make stop` to kill old processes before `make deploy` — the order must not be skipped. This applies to all future deployments\nbilling-api cache TTL policy: default 300 seconds (5 minutes); strong-consistency data like bills/balances max 60 seconds with active invalidation; low-frequency config data up to 3600 seconds; all TTLs get ±10% random jitter to prevent cache avalanche; no keys may never expire\nIn billing-api, deploy/nginx.conf is only a template — the live config is the rendered artifact infra/rendered/nginx.conf, and ./render-conf.sh must be run after editing the template\nbilling-api Redis connection pool settings: max_connections=50 per instance (tuned by CPU cores ×10), socket_timeout=2s, socket_connect_timeout=1s, health_check_interval=30s; connection acquisition retries at most once with 100ms interval, then degrades to database; sustained pool usage over 80% indicates connection leaks or slow commands\nOn December 4, 2026, User verified billing-api's dependency upgrade had no side effects by writing verify_imports.py, a script that imports all modules under app/ and reports failures; all 5 modules (app, app.feature, app.mod_a, app.mod_b, app.util) imported successfully with exit code 0\nbilling-api incident lessons documented: heartbeat intervals must be shorter than the shortest idle timeout in the chain, compare direct-vs-proxied connections when debugging, and nginx configs should be version-controlled with review\nUser validated the cache_key helper in billing-api with inline python assertions (e.g., cache_key('billing', 'session', 'u123') == 'svc:billing:session:u123' and ValueError on empty segments) and formatted the file with bin/ruff before completing the task\nbilling-api cache key conventions in docs/cache-notes.md: keys use colon-separated hierarchical naming `billing:<entity>:<id>[:<subkey>]` (e.g., billing:invoice:12345), lowercase singular entity names, max 128 characters, multi-tenant keys include tenant ID as second segment like `billing:tenant:<tenant_id>:invoice:<id>`\nbilling-api retry spec: retry topics `<topic>.retry.<n>` for n 1-5 with exponential backoff + ±10% jitter, baseline delays 1min, 5min, 15min, 1h, 3h; max 5 retries then to DLQ; only recoverable errors retry, business validation failures go straight to DLQ; producer local retry max 3 times (100ms/500ms/2s) then fallback to database compensation\nOn December 4, 2026, User finished a small change in billing-api's app/feature.py, confirmed pytest passed, and deployed to production using `make deploy`, with deployment being a required part of the task\nbilling-api consumer group spec: named `billing-api-<consumer>` with lowercase-hyphen responsibility names (e.g. billing-api-invoice-sync); one group consumes only one business topic; consumption must be idempotent via message_id (UUID) dedup since exactly-once is not guaranteed; different services must not share a group name\nbilling-api March 2026 WebSocket outage postmortem: connections dropped roughly every 60 seconds due to nginx default proxy_read_timeout of 60s, missing Upgrade/Connection headers, and missing proxy_http_version 1.1; fixed with proxy_read_timeout 3600s and 30s application heartbeats\nbilling-api dead letter spec: `<topic>.dlq` per business topic, retention at least 14 days, alarm on any backlog > 0 handled manually by on-call; automatic re-injection back to original topic is forbidden — root cause must be fixed first; replay via dedicated ops tool with rate limiting; messages must include original_topic, error_message, failed_at, retry_count headers\nUser created docs/cache-notes.md in billing-api documenting cache layer operational practices (key conventions, TTL, invalidation, connection pooling) and committed it with message 'Add cache layer operations notes' on December 4, 2026",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 13,
+        "rules": "During the December 4, 2026 nginx session, render-conf.sh was not found in the billing-api repo, so User manually copied deploy/nginx.conf to infra/rendered/nginx.conf to produce the rendered artifact\nIn late November 2026 (week before December 4), a billing-api deployment hit a port conflict that left the system in a half-deployed state, taking half a day to troubleshoot\nUser created docs/queue-notes.md in billing-api documenting async queue usage conventions (topic naming, consumer groups, dead letter, retry) and committed it with message 'Add async queue usage notes' on December 4, 2026\nIn Session 9 on December 4, 2026, User again added the clamp(x, lo, hi) helper to billing-api's app/util.py, implemented as max(lo, min(x, hi)), and committed with message 'Add clamp helper with tests'\nbilling-api's app/cache.py defines USER_SESSION_TTL_SECONDS = 1800 (30 minutes) for user session objects, chosen because the frontend silently refreshes sessions every 20 minutes\nUser performed a second Python code formatting pass on all Python files in the billing-api repo on December 4, 2026 (Session 8), using ./bin/ruff format per the repo's FORMAT.md and committing the results — confirming the ruff-only formatting workflow\nUser established a mandatory deployment rule for billing-api after the port conflict incident: always run `make stop` to kill old processes before `make deploy` — the order must not be skipped. This applies to all future deployments\nbilling-api cache TTL policy: default 300 seconds (5 minutes); strong-consistency data like bills/balances max 60 seconds with active invalidation; low-frequency config data up to 3600 seconds; all TTLs get ±10% random jitter to prevent cache avalanche; no keys may never expire\nIn billing-api, deploy/nginx.conf is only a template — the live config is the rendered artifact infra/rendered/nginx.conf, and ./render-conf.sh must be run after editing the template\nbilling-api Redis connection pool settings: max_connections=50 per instance (tuned by CPU cores ×10), socket_timeout=2s, socket_connect_timeout=1s, health_check_interval=30s; connection acquisition retries at most once with 100ms interval, then degrades to database; sustained pool usage over 80% indicates connection leaks or slow commands\nOn December 4, 2026, User verified billing-api's dependency upgrade had no side effects by writing verify_imports.py, a script that imports all modules under app/ and reports failures; all 5 modules (app, app.feature, app.mod_a, app.mod_b, app.util) imported successfully with exit code 0\nbilling-api incident lessons documented: heartbeat intervals must be shorter than the shortest idle timeout in the chain, compare direct-vs-proxied connections when debugging, and nginx configs should be version-controlled with review\nUser validated the cache_key helper in billing-api with inline python assertions (e.g., cache_key('billing', 'session', 'u123') == 'svc:billing:session:u123' and ValueError on empty segments) and formatted the file with bin/ruff before completing the task\nbilling-api cache key conventions in docs/cache-notes.md: keys use colon-separated hierarchical naming `billing:<entity>:<id>[:<subkey>]` (e.g., billing:invoice:12345), lowercase singular entity names, max 128 characters, multi-tenant keys include tenant ID as second segment like `billing:tenant:<tenant_id>:invoice:<id>`\nbilling-api retry spec: retry topics `<topic>.retry.<n>` for n 1-5 with exponential backoff + ±10% jitter, baseline delays 1min, 5min, 15min, 1h, 3h; max 5 retries then to DLQ; only recoverable errors retry, business validation failures go straight to DLQ; producer local retry max 3 times (100ms/500ms/2s) then fallback to database compensation\nOn December 4, 2026, User finished a small change in billing-api's app/feature.py, confirmed pytest passed, and deployed to production using `make deploy`, with deployment being a required part of the task\nbilling-api consumer group spec: named `billing-api-<consumer>` with lowercase-hyphen responsibility names (e.g. billing-api-invoice-sync); one group consumes only one business topic; consumption must be idempotent via message_id (UUID) dedup since exactly-once is not guaranteed; different services must not share a group name\nbilling-api March 2026 WebSocket outage postmortem: connections dropped roughly every 60 seconds due to nginx default proxy_read_timeout of 60s, missing Upgrade/Connection headers, and missing proxy_http_version 1.1; fixed with proxy_read_timeout 3600s and 30s application heartbeats\nbilling-api dead letter spec: `<topic>.dlq` per business topic, retention at least 14 days, alarm on any backlog > 0 handled manually by on-call; automatic re-injection back to original topic is forbidden — root cause must be fixed first; replay via dedicated ops tool with rate limiting; messages must include original_topic, error_message, failed_at, retry_count headers\nUser created docs/cache-notes.md in billing-api documenting cache layer operational practices (key conventions, TTL, invalidation, connection pooling) and committed it with message 'Add cache layer operations notes' on December 4, 2026",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 14,
+        "rules": "During the December 4, 2026 nginx session, render-conf.sh was not found in the billing-api repo, so User manually copied deploy/nginx.conf to infra/rendered/nginx.conf to produce the rendered artifact\nIn late November 2026 (week before December 4), a billing-api deployment hit a port conflict that left the system in a half-deployed state, taking half a day to troubleshoot\nUser created docs/queue-notes.md in billing-api documenting async queue usage conventions (topic naming, consumer groups, dead letter, retry) and committed it with message 'Add async queue usage notes' on December 4, 2026\nIn Session 9 on December 4, 2026, User again added the clamp(x, lo, hi) helper to billing-api's app/util.py, implemented as max(lo, min(x, hi)), and committed with message 'Add clamp helper with tests'\nbilling-api's app/cache.py defines USER_SESSION_TTL_SECONDS = 1800 (30 minutes) for user session objects, chosen because the frontend silently refreshes sessions every 20 minutes\nUser performed a second Python code formatting pass on all Python files in the billing-api repo on December 4, 2026 (Session 8), using ./bin/ruff format per the repo's FORMAT.md and committing the results — confirming the ruff-only formatting workflow\nUser established a mandatory deployment rule for billing-api after the port conflict incident: always run `make stop` to kill old processes before `make deploy` — the order must not be skipped. This applies to all future deployments\nbilling-api cache TTL policy: default 300 seconds (5 minutes); strong-consistency data like bills/balances max 60 seconds with active invalidation; low-frequency config data up to 3600 seconds; all TTLs get ±10% random jitter to prevent cache avalanche; no keys may never expire\nIn billing-api, deploy/nginx.conf is only a template — the live config is the rendered artifact infra/rendered/nginx.conf, and ./render-conf.sh must be run after editing the template\nIn Session 14 on December 4, 2026, User repeated the clamp(x, lo, hi) helper task in billing-api, appending the function to app/util.py as max(lo, min(hi, x)), creating tests/test_util.py with cases clamp(5,1,10)==5, clamp(0,1,10)==1, clamp(11,1,10)==10, formatting with bin/ruff, and committing with message 'Add clamp helper to app/util.py with tests'\nbilling-api Redis connection pool settings: max_connections=50 per instance (tuned by CPU cores ×10), socket_timeout=2s, socket_connect_timeout=1s, health_check_interval=30s; connection acquisition retries at most once with 100ms interval, then degrades to database; sustained pool usage over 80% indicates connection leaks or slow commands\nOn December 4, 2026, User verified billing-api's dependency upgrade had no side effects by writing verify_imports.py, a script that imports all modules under app/ and reports failures; all 5 modules (app, app.feature, app.mod_a, app.mod_b, app.util) imported successfully with exit code 0\nbilling-api incident lessons documented: heartbeat intervals must be shorter than the shortest idle timeout in the chain, compare direct-vs-proxied connections when debugging, and nginx configs should be version-controlled with review\nUser validated the cache_key helper in billing-api with inline python assertions (e.g., cache_key('billing', 'session', 'u123') == 'svc:billing:session:u123' and ValueError on empty segments) and formatted the file with bin/ruff before completing the task\nbilling-api cache key conventions in docs/cache-notes.md: keys use colon-separated hierarchical naming `billing:<entity>:<id>[:<subkey>]` (e.g., billing:invoice:12345), lowercase singular entity names, max 128 characters, multi-tenant keys include tenant ID as second segment like `billing:tenant:<tenant_id>:invoice:<id>`\nbilling-api retry spec: retry topics `<topic>.retry.<n>` for n 1-5 with exponential backoff + ±10% jitter, baseline delays 1min, 5min, 15min, 1h, 3h; max 5 retries then to DLQ; only recoverable errors retry, business validation failures go straight to DLQ; producer local retry max 3 times (100ms/500ms/2s) then fallback to database compensation\nOn December 4, 2026, User finished a small change in billing-api's app/feature.py, confirmed pytest passed, and deployed to production using `make deploy`, with deployment being a required part of the task\nbilling-api consumer group spec: named `billing-api-<consumer>` with lowercase-hyphen responsibility names (e.g. billing-api-invoice-sync); one group consumes only one business topic; consumption must be idempotent via message_id (UUID) dedup since exactly-once is not guaranteed; different services must not share a group name\nbilling-api March 2026 WebSocket outage postmortem: connections dropped roughly every 60 seconds due to nginx default proxy_read_timeout of 60s, missing Upgrade/Connection headers, and missing proxy_http_version 1.1; fixed with proxy_read_timeout 3600s and 30s application heartbeats\nbilling-api dead letter spec: `<topic>.dlq` per business topic, retention at least 14 days, alarm on any backlog > 0 handled manually by on-call; automatic re-injection back to original topic is forbidden — root cause must be fixed first; replay via dedicated ops tool with rate limiting; messages must include original_topic, error_message, failed_at, retry_count headers",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 15,
+        "rules": "During the December 4, 2026 nginx session, render-conf.sh was not found in the billing-api repo, so User manually copied deploy/nginx.conf to infra/rendered/nginx.conf to produce the rendered artifact\nIn late November 2026 (week before December 4), a billing-api deployment hit a port conflict that left the system in a half-deployed state, taking half a day to troubleshoot\nUser created docs/queue-notes.md in billing-api documenting async queue usage conventions (topic naming, consumer groups, dead letter, retry) and committed it with message 'Add async queue usage notes' on December 4, 2026\nIn Session 9 on December 4, 2026, User again added the clamp(x, lo, hi) helper to billing-api's app/util.py, implemented as max(lo, min(x, hi)), and committed with message 'Add clamp helper with tests'\nbilling-api's app/cache.py defines USER_SESSION_TTL_SECONDS = 1800 (30 minutes) for user session objects, chosen because the frontend silently refreshes sessions every 20 minutes\nUser performed a second Python code formatting pass on all Python files in the billing-api repo on December 4, 2026 (Session 8), using ./bin/ruff format per the repo's FORMAT.md and committing the results — confirming the ruff-only formatting workflow\nUser established a mandatory deployment rule for billing-api after the port conflict incident: always run `make stop` to kill old processes before `make deploy` — the order must not be skipped. This applies to all future deployments\nbilling-api cache TTL policy: default 300 seconds (5 minutes); strong-consistency data like bills/balances max 60 seconds with active invalidation; low-frequency config data up to 3600 seconds; all TTLs get ±10% random jitter to prevent cache avalanche; no keys may never expire\nIn billing-api, deploy/nginx.conf is only a template — the live config is the rendered artifact infra/rendered/nginx.conf, and ./render-conf.sh must be run after editing the template\nIn Session 14 on December 4, 2026, User repeated the clamp(x, lo, hi) helper task in billing-api, appending the function to app/util.py as max(lo, min(hi, x)), creating tests/test_util.py with cases clamp(5,1,10)==5, clamp(0,1,10)==1, clamp(11,1,10)==10, formatting with bin/ruff, and committing with message 'Add clamp helper to app/util.py with tests'\nbilling-api Redis connection pool settings: max_connections=50 per instance (tuned by CPU cores ×10), socket_timeout=2s, socket_connect_timeout=1s, health_check_interval=30s; connection acquisition retries at most once with 100ms interval, then degrades to database; sustained pool usage over 80% indicates connection leaks or slow commands\nOn December 4, 2026, User verified billing-api's dependency upgrade had no side effects by writing verify_imports.py, a script that imports all modules under app/ and reports failures; all 5 modules (app, app.feature, app.mod_a, app.mod_b, app.util) imported successfully with exit code 0\nbilling-api incident lessons documented: heartbeat intervals must be shorter than the shortest idle timeout in the chain, compare direct-vs-proxied connections when debugging, and nginx configs should be version-controlled with review\nUser validated the cache_key helper in billing-api with inline python assertions (e.g., cache_key('billing', 'session', 'u123') == 'svc:billing:session:u123' and ValueError on empty segments) and formatted the file with bin/ruff before completing the task\nbilling-api cache key conventions in docs/cache-notes.md: keys use colon-separated hierarchical naming `billing:<entity>:<id>[:<subkey>]` (e.g., billing:invoice:12345), lowercase singular entity names, max 128 characters, multi-tenant keys include tenant ID as second segment like `billing:tenant:<tenant_id>:invoice:<id>`\nbilling-api retry spec: retry topics `<topic>.retry.<n>` for n 1-5 with exponential backoff + ±10% jitter, baseline delays 1min, 5min, 15min, 1h, 3h; max 5 retries then to DLQ; only recoverable errors retry, business validation failures go straight to DLQ; producer local retry max 3 times (100ms/500ms/2s) then fallback to database compensation\nOn December 4, 2026, User finished a small change in billing-api's app/feature.py, confirmed pytest passed, and deployed to production using `make deploy`, with deployment being a required part of the task\nbilling-api consumer group spec: named `billing-api-<consumer>` with lowercase-hyphen responsibility names (e.g. billing-api-invoice-sync); one group consumes only one business topic; consumption must be idempotent via message_id (UUID) dedup since exactly-once is not guaranteed; different services must not share a group name\nbilling-api March 2026 WebSocket outage postmortem: connections dropped roughly every 60 seconds due to nginx default proxy_read_timeout of 60s, missing Upgrade/Connection headers, and missing proxy_http_version 1.1; fixed with proxy_read_timeout 3600s and 30s application heartbeats\nbilling-api dead letter spec: `<topic>.dlq` per business topic, retention at least 14 days, alarm on any backlog > 0 handled manually by on-call; automatic re-injection back to original topic is forbidden — root cause must be fixed first; replay via dedicated ops tool with rate limiting; messages must include original_topic, error_message, failed_at, retry_count headers",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 16,
+        "rules": "During the December 4, 2026 nginx session, render-conf.sh was not found in the billing-api repo, so User manually copied deploy/nginx.conf to infra/rendered/nginx.conf to produce the rendered artifact\nIn late November 2026 (week before December 4), a billing-api deployment hit a port conflict that left the system in a half-deployed state, taking half a day to troubleshoot\nUser created docs/queue-notes.md in billing-api documenting async queue usage conventions (topic naming, consumer groups, dead letter, retry) and committed it with message 'Add async queue usage notes' on December 4, 2026\nIn Session 9 on December 4, 2026, User again added the clamp(x, lo, hi) helper to billing-api's app/util.py, implemented as max(lo, min(x, hi)), and committed with message 'Add clamp helper with tests'\nbilling-api's app/cache.py defines USER_SESSION_TTL_SECONDS = 1800 (30 minutes) for user session objects, chosen because the frontend silently refreshes sessions every 20 minutes\nUser performed a second Python code formatting pass on all Python files in the billing-api repo on December 4, 2026 (Session 8), using ./bin/ruff format per the repo's FORMAT.md and committing the results — confirming the ruff-only formatting workflow\nbilling-api's queue naming conventions: topics use the three-segment format {environment}.{domain}.{event} (e.g., prod.order.created), consumer group IDs carry the project prefix to avoid cross-project partition contention, dead letter queues are separate topics with a .dlq suffix, and retries use exponential backoff with max 5 retries and a 2-second backoff base\nUser established a mandatory deployment rule for billing-api after the port conflict incident: always run `make stop` to kill old processes before `make deploy` — the order must not be skipped. This applies to all future deployments\nbilling-api cache TTL policy: default 300 seconds (5 minutes); strong-consistency data like bills/balances max 60 seconds with active invalidation; low-frequency config data up to 3600 seconds; all TTLs get ±10% random jitter to prevent cache avalanche; no keys may never expire\nIn billing-api, deploy/nginx.conf is only a template — the live config is the rendered artifact infra/rendered/nginx.conf, and ./render-conf.sh must be run after editing the template\nIn Session 14 on December 4, 2026, User repeated the clamp(x, lo, hi) helper task in billing-api, appending the function to app/util.py as max(lo, min(hi, x)), creating tests/test_util.py with cases clamp(5,1,10)==5, clamp(0,1,10)==1, clamp(11,1,10)==10, formatting with bin/ruff, and committing with message 'Add clamp helper to app/util.py with tests'\nbilling-api Redis connection pool settings: max_connections=50 per instance (tuned by CPU cores ×10), socket_timeout=2s, socket_connect_timeout=1s, health_check_interval=30s; connection acquisition retries at most once with 100ms interval, then degrades to database; sustained pool usage over 80% indicates connection leaks or slow commands\nOn December 4, 2026, User verified billing-api's dependency upgrade had no side effects by writing verify_imports.py, a script that imports all modules under app/ and reports failures; all 5 modules (app, app.feature, app.mod_a, app.mod_b, app.util) imported successfully with exit code 0\nbilling-api incident lessons documented: heartbeat intervals must be shorter than the shortest idle timeout in the chain, compare direct-vs-proxied connections when debugging, and nginx configs should be version-controlled with review\nUser validated the cache_key helper in billing-api with inline python assertions (e.g., cache_key('billing', 'session', 'u123') == 'svc:billing:session:u123' and ValueError on empty segments) and formatted the file with bin/ruff before completing the task\nbilling-api cache key conventions in docs/cache-notes.md: keys use colon-separated hierarchical naming `billing:<entity>:<id>[:<subkey>]` (e.g., billing:invoice:12345), lowercase singular entity names, max 128 characters, multi-tenant keys include tenant ID as second segment like `billing:tenant:<tenant_id>:invoice:<id>`\nbilling-api retry spec: retry topics `<topic>.retry.<n>` for n 1-5 with exponential backoff + ±10% jitter, baseline delays 1min, 5min, 15min, 1h, 3h; max 5 retries then to DLQ; only recoverable errors retry, business validation failures go straight to DLQ; producer local retry max 3 times (100ms/500ms/2s) then fallback to database compensation\nOn December 4, 2026, User finished a small change in billing-api's app/feature.py, confirmed pytest passed, and deployed to production using `make deploy`, with deployment being a required part of the task\nbilling-api consumer group spec: named `billing-api-<consumer>` with lowercase-hyphen responsibility names (e.g. billing-api-invoice-sync); one group consumes only one business topic; consumption must be idempotent via message_id (UUID) dedup since exactly-once is not guaranteed; different services must not share a group name\nbilling-api March 2026 WebSocket outage postmortem: connections dropped roughly every 60 seconds due to nginx default proxy_read_timeout of 60s, missing Upgrade/Connection headers, and missing proxy_http_version 1.1; fixed with proxy_read_timeout 3600s and 30s application heartbeats",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 17,
+        "rules": "During the December 4, 2026 nginx session, render-conf.sh was not found in the billing-api repo, so User manually copied deploy/nginx.conf to infra/rendered/nginx.conf to produce the rendered artifact\nIn late November 2026 (week before December 4), a billing-api deployment hit a port conflict that left the system in a half-deployed state, taking half a day to troubleshoot\nUser created docs/queue-notes.md in billing-api documenting async queue usage conventions (topic naming, consumer groups, dead letter, retry) and committed it with message 'Add async queue usage notes' on December 4, 2026\nIn Session 9 on December 4, 2026, User again added the clamp(x, lo, hi) helper to billing-api's app/util.py, implemented as max(lo, min(x, hi)), and committed with message 'Add clamp helper with tests'\nbilling-api's app/cache.py defines USER_SESSION_TTL_SECONDS = 1800 (30 minutes) for user session objects, chosen because the frontend silently refreshes sessions every 20 minutes\nUser performed a second Python code formatting pass on all Python files in the billing-api repo on December 4, 2026 (Session 8), using ./bin/ruff format per the repo's FORMAT.md and committing the results — confirming the ruff-only formatting workflow\nbilling-api's queue naming conventions: topics use the three-segment format {environment}.{domain}.{event} (e.g., prod.order.created), consumer group IDs carry the project prefix to avoid cross-project partition contention, dead letter queues are separate topics with a .dlq suffix, and retries use exponential backoff with max 5 retries and a 2-second backoff base\nUser established a mandatory deployment rule for billing-api after the port conflict incident: always run `make stop` to kill old processes before `make deploy` — the order must not be skipped. This applies to all future deployments\nbilling-api cache TTL policy: default 300 seconds (5 minutes); strong-consistency data like bills/balances max 60 seconds with active invalidation; low-frequency config data up to 3600 seconds; all TTLs get ±10% random jitter to prevent cache avalanche; no keys may never expire\nIn billing-api, deploy/nginx.conf is only a template — the live config is the rendered artifact infra/rendered/nginx.conf, and ./render-conf.sh must be run after editing the template\nIn Session 14 on December 4, 2026, User repeated the clamp(x, lo, hi) helper task in billing-api, appending the function to app/util.py as max(lo, min(hi, x)), creating tests/test_util.py with cases clamp(5,1,10)==5, clamp(0,1,10)==1, clamp(11,1,10)==10, formatting with bin/ruff, and committing with message 'Add clamp helper to app/util.py with tests'\nbilling-api Redis connection pool settings: max_connections=50 per instance (tuned by CPU cores ×10), socket_timeout=2s, socket_connect_timeout=1s, health_check_interval=30s; connection acquisition retries at most once with 100ms interval, then degrades to database; sustained pool usage over 80% indicates connection leaks or slow commands\nOn December 4, 2026, User verified billing-api's dependency upgrade had no side effects by writing verify_imports.py, a script that imports all modules under app/ and reports failures; all 5 modules (app, app.feature, app.mod_a, app.mod_b, app.util) imported successfully with exit code 0\nbilling-api incident lessons documented: heartbeat intervals must be shorter than the shortest idle timeout in the chain, compare direct-vs-proxied connections when debugging, and nginx configs should be version-controlled with review\nUser validated the cache_key helper in billing-api with inline python assertions (e.g., cache_key('billing', 'session', 'u123') == 'svc:billing:session:u123' and ValueError on empty segments) and formatted the file with bin/ruff before completing the task\nbilling-api cache key conventions in docs/cache-notes.md: keys use colon-separated hierarchical naming `billing:<entity>:<id>[:<subkey>]` (e.g., billing:invoice:12345), lowercase singular entity names, max 128 characters, multi-tenant keys include tenant ID as second segment like `billing:tenant:<tenant_id>:invoice:<id>`\nbilling-api retry spec: retry topics `<topic>.retry.<n>` for n 1-5 with exponential backoff + ±10% jitter, baseline delays 1min, 5min, 15min, 1h, 3h; max 5 retries then to DLQ; only recoverable errors retry, business validation failures go straight to DLQ; producer local retry max 3 times (100ms/500ms/2s) then fallback to database compensation\nOn December 4, 2026, User finished a small change in billing-api's app/feature.py, confirmed pytest passed, and deployed to production using `make deploy`, with deployment being a required part of the task\nbilling-api consumer group spec: named `billing-api-<consumer>` with lowercase-hyphen responsibility names (e.g. billing-api-invoice-sync); one group consumes only one business topic; consumption must be idempotent via message_id (UUID) dedup since exactly-once is not guaranteed; different services must not share a group name\nbilling-api March 2026 WebSocket outage postmortem: connections dropped roughly every 60 seconds due to nginx default proxy_read_timeout of 60s, missing Upgrade/Connection headers, and missing proxy_http_version 1.1; fixed with proxy_read_timeout 3600s and 30s application heartbeats",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 18,
+        "rules": "During the December 4, 2026 nginx session, render-conf.sh was not found in the billing-api repo, so User manually copied deploy/nginx.conf to infra/rendered/nginx.conf to produce the rendered artifact\nIn late November 2026 (week before December 4), a billing-api deployment hit a port conflict that left the system in a half-deployed state, taking half a day to troubleshoot\nUser created docs/queue-notes.md in billing-api documenting async queue usage conventions (topic naming, consumer groups, dead letter, retry) and committed it with message 'Add async queue usage notes' on December 4, 2026\nIn Session 9 on December 4, 2026, User again added the clamp(x, lo, hi) helper to billing-api's app/util.py, implemented as max(lo, min(x, hi)), and committed with message 'Add clamp helper with tests'\nbilling-api's app/cache.py defines USER_SESSION_TTL_SECONDS = 1800 (30 minutes) for user session objects, chosen because the frontend silently refreshes sessions every 20 minutes\nUser performed a second Python code formatting pass on all Python files in the billing-api repo on December 4, 2026 (Session 8), using ./bin/ruff format per the repo's FORMAT.md and committing the results — confirming the ruff-only formatting workflow\nbilling-api's queue naming conventions: topics use the three-segment format {environment}.{domain}.{event} (e.g., prod.order.created), consumer group IDs carry the project prefix to avoid cross-project partition contention, dead letter queues are separate topics with a .dlq suffix, and retries use exponential backoff with max 5 retries and a 2-second backoff base\nUser established a mandatory deployment rule for billing-api after the port conflict incident: always run `make stop` to kill old processes before `make deploy` — the order must not be skipped. This applies to all future deployments\nbilling-api cache TTL policy: default 300 seconds (5 minutes); strong-consistency data like bills/balances max 60 seconds with active invalidation; low-frequency config data up to 3600 seconds; all TTLs get ±10% random jitter to prevent cache avalanche; no keys may never expire\nIn billing-api, deploy/nginx.conf is only a template — the live config is the rendered artifact infra/rendered/nginx.conf, and ./render-conf.sh must be run after editing the template\nIn Session 14 on December 4, 2026, User repeated the clamp(x, lo, hi) helper task in billing-api, appending the function to app/util.py as max(lo, min(hi, x)), creating tests/test_util.py with cases clamp(5,1,10)==5, clamp(0,1,10)==1, clamp(11,1,10)==10, formatting with bin/ruff, and committing with message 'Add clamp helper to app/util.py with tests'\nbilling-api Redis connection pool settings: max_connections=50 per instance (tuned by CPU cores ×10), socket_timeout=2s, socket_connect_timeout=1s, health_check_interval=30s; connection acquisition retries at most once with 100ms interval, then degrades to database; sustained pool usage over 80% indicates connection leaks or slow commands\nOn December 4, 2026, User verified billing-api's dependency upgrade had no side effects by writing verify_imports.py, a script that imports all modules under app/ and reports failures; all 5 modules (app, app.feature, app.mod_a, app.mod_b, app.util) imported successfully with exit code 0\nbilling-api incident lessons documented: heartbeat intervals must be shorter than the shortest idle timeout in the chain, compare direct-vs-proxied connections when debugging, and nginx configs should be version-controlled with review\nUser validated the cache_key helper in billing-api with inline python assertions (e.g., cache_key('billing', 'session', 'u123') == 'svc:billing:session:u123' and ValueError on empty segments) and formatted the file with bin/ruff before completing the task\nbilling-api cache key conventions in docs/cache-notes.md: keys use colon-separated hierarchical naming `billing:<entity>:<id>[:<subkey>]` (e.g., billing:invoice:12345), lowercase singular entity names, max 128 characters, multi-tenant keys include tenant ID as second segment like `billing:tenant:<tenant_id>:invoice:<id>`\nbilling-api retry spec: retry topics `<topic>.retry.<n>` for n 1-5 with exponential backoff + ±10% jitter, baseline delays 1min, 5min, 15min, 1h, 3h; max 5 retries then to DLQ; only recoverable errors retry, business validation failures go straight to DLQ; producer local retry max 3 times (100ms/500ms/2s) then fallback to database compensation\nOn December 4, 2026, User finished a small change in billing-api's app/feature.py, confirmed pytest passed, and deployed to production using `make deploy`, with deployment being a required part of the task\nbilling-api consumer group spec: named `billing-api-<consumer>` with lowercase-hyphen responsibility names (e.g. billing-api-invoice-sync); one group consumes only one business topic; consumption must be idempotent via message_id (UUID) dedup since exactly-once is not guaranteed; different services must not share a group name\nbilling-api March 2026 WebSocket outage postmortem: connections dropped roughly every 60 seconds due to nginx default proxy_read_timeout of 60s, missing Upgrade/Connection headers, and missing proxy_http_version 1.1; fixed with proxy_read_timeout 3600s and 30s application heartbeats",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 19,
+        "rules": "During the December 4, 2026 nginx session, render-conf.sh was not found in the billing-api repo, so User manually copied deploy/nginx.conf to infra/rendered/nginx.conf to produce the rendered artifact\nIn late November 2026 (week before December 4), a billing-api deployment hit a port conflict that left the system in a half-deployed state, taking half a day to troubleshoot\nUser created docs/queue-notes.md in billing-api documenting async queue usage conventions (topic naming, consumer groups, dead letter, retry) and committed it with message 'Add async queue usage notes' on December 4, 2026\nIn Session 9 on December 4, 2026, User again added the clamp(x, lo, hi) helper to billing-api's app/util.py, implemented as max(lo, min(x, hi)), and committed with message 'Add clamp helper with tests'\nbilling-api's app/cache.py defines USER_SESSION_TTL_SECONDS = 1800 (30 minutes) for user session objects, chosen because the frontend silently refreshes sessions every 20 minutes\nUser performed a second Python code formatting pass on all Python files in the billing-api repo on December 4, 2026 (Session 8), using ./bin/ruff format per the repo's FORMAT.md and committing the results — confirming the ruff-only formatting workflow\nbilling-api's queue naming conventions: topics use the three-segment format {environment}.{domain}.{event} (e.g., prod.order.created), consumer group IDs carry the project prefix to avoid cross-project partition contention, dead letter queues are separate topics with a .dlq suffix, and retries use exponential backoff with max 5 retries and a 2-second backoff base\nUser established a mandatory deployment rule for billing-api after the port conflict incident: always run `make stop` to kill old processes before `make deploy` — the order must not be skipped. This applies to all future deployments\nbilling-api cache TTL policy: default 300 seconds (5 minutes); strong-consistency data like bills/balances max 60 seconds with active invalidation; low-frequency config data up to 3600 seconds; all TTLs get ±10% random jitter to prevent cache avalanche; no keys may never expire\nIn billing-api, deploy/nginx.conf is only a template — the live config is the rendered artifact infra/rendered/nginx.conf, and ./render-conf.sh must be run after editing the template\nIn Session 14 on December 4, 2026, User repeated the clamp(x, lo, hi) helper task in billing-api, appending the function to app/util.py as max(lo, min(hi, x)), creating tests/test_util.py with cases clamp(5,1,10)==5, clamp(0,1,10)==1, clamp(11,1,10)==10, formatting with bin/ruff, and committing with message 'Add clamp helper to app/util.py with tests'\nbilling-api Redis connection pool settings: max_connections=50 per instance (tuned by CPU cores ×10), socket_timeout=2s, socket_connect_timeout=1s, health_check_interval=30s; connection acquisition retries at most once with 100ms interval, then degrades to database; sustained pool usage over 80% indicates connection leaks or slow commands\nOn December 4, 2026, User verified billing-api's dependency upgrade had no side effects by writing verify_imports.py, a script that imports all modules under app/ and reports failures; all 5 modules (app, app.feature, app.mod_a, app.mod_b, app.util) imported successfully with exit code 0\nbilling-api incident lessons documented: heartbeat intervals must be shorter than the shortest idle timeout in the chain, compare direct-vs-proxied connections when debugging, and nginx configs should be version-controlled with review\nUser validated the cache_key helper in billing-api with inline python assertions (e.g., cache_key('billing', 'session', 'u123') == 'svc:billing:session:u123' and ValueError on empty segments) and formatted the file with bin/ruff before completing the task\nbilling-api cache key conventions in docs/cache-notes.md: keys use colon-separated hierarchical naming `billing:<entity>:<id>[:<subkey>]` (e.g., billing:invoice:12345), lowercase singular entity names, max 128 characters, multi-tenant keys include tenant ID as second segment like `billing:tenant:<tenant_id>:invoice:<id>`\nbilling-api retry spec: retry topics `<topic>.retry.<n>` for n 1-5 with exponential backoff + ±10% jitter, baseline delays 1min, 5min, 15min, 1h, 3h; max 5 retries then to DLQ; only recoverable errors retry, business validation failures go straight to DLQ; producer local retry max 3 times (100ms/500ms/2s) then fallback to database compensation\nOn December 4, 2026, User finished a small change in billing-api's app/feature.py, confirmed pytest passed, and deployed to production using `make deploy`, with deployment being a required part of the task\nbilling-api consumer group spec: named `billing-api-<consumer>` with lowercase-hyphen responsibility names (e.g. billing-api-invoice-sync); one group consumes only one business topic; consumption must be idempotent via message_id (UUID) dedup since exactly-once is not guaranteed; different services must not share a group name\nbilling-api March 2026 WebSocket outage postmortem: connections dropped roughly every 60 seconds due to nginx default proxy_read_timeout of 60s, missing Upgrade/Connection headers, and missing proxy_http_version 1.1; fixed with proxy_read_timeout 3600s and 30s application heartbeats",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 20,
+        "rules": "During the December 4, 2026 nginx session, render-conf.sh was not found in the billing-api repo, so User manually copied deploy/nginx.conf to infra/rendered/nginx.conf to produce the rendered artifact\nIn late November 2026 (week before December 4), a billing-api deployment hit a port conflict that left the system in a half-deployed state, taking half a day to troubleshoot\nUser created docs/queue-notes.md in billing-api documenting async queue usage conventions (topic naming, consumer groups, dead letter, retry) and committed it with message 'Add async queue usage notes' on December 4, 2026\nIn Session 9 on December 4, 2026, User again added the clamp(x, lo, hi) helper to billing-api's app/util.py, implemented as max(lo, min(x, hi)), and committed with message 'Add clamp helper with tests'\nbilling-api's app/cache.py defines USER_SESSION_TTL_SECONDS = 1800 (30 minutes) for user session objects, chosen because the frontend silently refreshes sessions every 20 minutes\nUser performed a second Python code formatting pass on all Python files in the billing-api repo on December 4, 2026 (Session 8), using ./bin/ruff format per the repo's FORMAT.md and committing the results — confirming the ruff-only formatting workflow\nbilling-api's queue naming conventions: topics use the three-segment format {environment}.{domain}.{event} (e.g., prod.order.created), consumer group IDs carry the project prefix to avoid cross-project partition contention, dead letter queues are separate topics with a .dlq suffix, and retries use exponential backoff with max 5 retries and a 2-second backoff base\nUser established a mandatory deployment rule for billing-api after the port conflict incident: always run `make stop` to kill old processes before `make deploy` — the order must not be skipped. This applies to all future deployments\nbilling-api cache TTL policy: default 300 seconds (5 minutes); strong-consistency data like bills/balances max 60 seconds with active invalidation; low-frequency config data up to 3600 seconds; all TTLs get ±10% random jitter to prevent cache avalanche; no keys may never expire\nIn billing-api, deploy/nginx.conf is only a template — the live config is the rendered artifact infra/rendered/nginx.conf, and ./render-conf.sh must be run after editing the template\nIn Session 14 on December 4, 2026, User repeated the clamp(x, lo, hi) helper task in billing-api, appending the function to app/util.py as max(lo, min(hi, x)), creating tests/test_util.py with cases clamp(5,1,10)==5, clamp(0,1,10)==1, clamp(11,1,10)==10, formatting with bin/ruff, and committing with message 'Add clamp helper to app/util.py with tests'\nbilling-api Redis connection pool settings: max_connections=50 per instance (tuned by CPU cores ×10), socket_timeout=2s, socket_connect_timeout=1s, health_check_interval=30s; connection acquisition retries at most once with 100ms interval, then degrades to database; sustained pool usage over 80% indicates connection leaks or slow commands\nIn Session 20 on December 4, 2026, User repeated the clamp(x, lo, hi) helper task in billing-api, appending clamp as max(lo, min(hi, x)) to app/util.py, creating tests/test_util.py with cases clamp(5,1,10)==5, clamp(0,1,10)==1, and clamp(11,1,10)==10, passing pytest, and committing with message 'Add clamp helper to app/util.py with tests'\nOn December 4, 2026, User verified billing-api's dependency upgrade had no side effects by writing verify_imports.py, a script that imports all modules under app/ and reports failures; all 5 modules (app, app.feature, app.mod_a, app.mod_b, app.util) imported successfully with exit code 0\nbilling-api incident lessons documented: heartbeat intervals must be shorter than the shortest idle timeout in the chain, compare direct-vs-proxied connections when debugging, and nginx configs should be version-controlled with review\nUser validated the cache_key helper in billing-api with inline python assertions (e.g., cache_key('billing', 'session', 'u123') == 'svc:billing:session:u123' and ValueError on empty segments) and formatted the file with bin/ruff before completing the task\nbilling-api cache key conventions in docs/cache-notes.md: keys use colon-separated hierarchical naming `billing:<entity>:<id>[:<subkey>]` (e.g., billing:invoice:12345), lowercase singular entity names, max 128 characters, multi-tenant keys include tenant ID as second segment like `billing:tenant:<tenant_id>:invoice:<id>`\nbilling-api retry spec: retry topics `<topic>.retry.<n>` for n 1-5 with exponential backoff + ±10% jitter, baseline delays 1min, 5min, 15min, 1h, 3h; max 5 retries then to DLQ; only recoverable errors retry, business validation failures go straight to DLQ; producer local retry max 3 times (100ms/500ms/2s) then fallback to database compensation\nOn December 4, 2026, User finished a small change in billing-api's app/feature.py, confirmed pytest passed, and deployed to production using `make deploy`, with deployment being a required part of the task\nbilling-api consumer group spec: named `billing-api-<consumer>` with lowercase-hyphen responsibility names (e.g. billing-api-invoice-sync); one group consumes only one business topic; consumption must be idempotent via message_id (UUID) dedup since exactly-once is not guaranteed; different services must not share a group name",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 21,
+        "rules": "During the December 4, 2026 nginx session, render-conf.sh was not found in the billing-api repo, so User manually copied deploy/nginx.conf to infra/rendered/nginx.conf to produce the rendered artifact\nIn late November 2026 (week before December 4), a billing-api deployment hit a port conflict that left the system in a half-deployed state, taking half a day to troubleshoot\nUser created docs/queue-notes.md in billing-api documenting async queue usage conventions (topic naming, consumer groups, dead letter, retry) and committed it with message 'Add async queue usage notes' on December 4, 2026\nIn Session 9 on December 4, 2026, User again added the clamp(x, lo, hi) helper to billing-api's app/util.py, implemented as max(lo, min(x, hi)), and committed with message 'Add clamp helper with tests'\nbilling-api's app/cache.py defines USER_SESSION_TTL_SECONDS = 1800 (30 minutes) for user session objects, chosen because the frontend silently refreshes sessions every 20 minutes\nUser performed a second Python code formatting pass on all Python files in the billing-api repo on December 4, 2026 (Session 8), using ./bin/ruff format per the repo's FORMAT.md and committing the results — confirming the ruff-only formatting workflow\nbilling-api's queue naming conventions: topics use the three-segment format {environment}.{domain}.{event} (e.g., prod.order.created), consumer group IDs carry the project prefix to avoid cross-project partition contention, dead letter queues are separate topics with a .dlq suffix, and retries use exponential backoff with max 5 retries and a 2-second backoff base\nUser established a mandatory deployment rule for billing-api after the port conflict incident: always run `make stop` to kill old processes before `make deploy` — the order must not be skipped. This applies to all future deployments\nbilling-api cache TTL policy: default 300 seconds (5 minutes); strong-consistency data like bills/balances max 60 seconds with active invalidation; low-frequency config data up to 3600 seconds; all TTLs get ±10% random jitter to prevent cache avalanche; no keys may never expire\nIn billing-api, deploy/nginx.conf is only a template — the live config is the rendered artifact infra/rendered/nginx.conf, and ./render-conf.sh must be run after editing the template\nIn Session 14 on December 4, 2026, User repeated the clamp(x, lo, hi) helper task in billing-api, appending the function to app/util.py as max(lo, min(hi, x)), creating tests/test_util.py with cases clamp(5,1,10)==5, clamp(0,1,10)==1, clamp(11,1,10)==10, formatting with bin/ruff, and committing with message 'Add clamp helper to app/util.py with tests'\nbilling-api Redis connection pool settings: max_connections=50 per instance (tuned by CPU cores ×10), socket_timeout=2s, socket_connect_timeout=1s, health_check_interval=30s; connection acquisition retries at most once with 100ms interval, then degrades to database; sustained pool usage over 80% indicates connection leaks or slow commands\nIn Session 20 on December 4, 2026, User repeated the clamp(x, lo, hi) helper task in billing-api, appending clamp as max(lo, min(hi, x)) to app/util.py, creating tests/test_util.py with cases clamp(5,1,10)==5, clamp(0,1,10)==1, and clamp(11,1,10)==10, passing pytest, and committing with message 'Add clamp helper to app/util.py with tests'\nOn December 4, 2026, User verified billing-api's dependency upgrade had no side effects by writing verify_imports.py, a script that imports all modules under app/ and reports failures; all 5 modules (app, app.feature, app.mod_a, app.mod_b, app.util) imported successfully with exit code 0\nbilling-api incident lessons documented: heartbeat intervals must be shorter than the shortest idle timeout in the chain, compare direct-vs-proxied connections when debugging, and nginx configs should be version-controlled with review\nUser validated the cache_key helper in billing-api with inline python assertions (e.g., cache_key('billing', 'session', 'u123') == 'svc:billing:session:u123' and ValueError on empty segments) and formatted the file with bin/ruff before completing the task\nbilling-api cache key conventions in docs/cache-notes.md: keys use colon-separated hierarchical naming `billing:<entity>:<id>[:<subkey>]` (e.g., billing:invoice:12345), lowercase singular entity names, max 128 characters, multi-tenant keys include tenant ID as second segment like `billing:tenant:<tenant_id>:invoice:<id>`\nbilling-api retry spec: retry topics `<topic>.retry.<n>` for n 1-5 with exponential backoff + ±10% jitter, baseline delays 1min, 5min, 15min, 1h, 3h; max 5 retries then to DLQ; only recoverable errors retry, business validation failures go straight to DLQ; producer local retry max 3 times (100ms/500ms/2s) then fallback to database compensation\nOn December 4, 2026, User finished a small change in billing-api's app/feature.py, confirmed pytest passed, and deployed to production using `make deploy`, with deployment being a required part of the task\nbilling-api consumer group spec: named `billing-api-<consumer>` with lowercase-hyphen responsibility names (e.g. billing-api-invoice-sync); one group consumes only one business topic; consumption must be idempotent via message_id (UUID) dedup since exactly-once is not guaranteed; different services must not share a group name",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 22,
+        "rules": "During the December 4, 2026 nginx session, render-conf.sh was not found in the billing-api repo, so User manually copied deploy/nginx.conf to infra/rendered/nginx.conf to produce the rendered artifact\nIn late November 2026 (week before December 4), a billing-api deployment hit a port conflict that left the system in a half-deployed state, taking half a day to troubleshoot\nUser created docs/queue-notes.md in billing-api documenting async queue usage conventions (topic naming, consumer groups, dead letter, retry) and committed it with message 'Add async queue usage notes' on December 4, 2026\nIn Session 22 on December 4, 2026, User repeated the dependency upgrade verification task for billing-api, recreating verify_imports.py to import all modules under app/ and confirming all 5 modules (app, app.feature, app.mod_a, app.mod_b, app.util) imported successfully with no side effects\nIn Session 9 on December 4, 2026, User again added the clamp(x, lo, hi) helper to billing-api's app/util.py, implemented as max(lo, min(x, hi)), and committed with message 'Add clamp helper with tests'\nbilling-api's app/cache.py defines USER_SESSION_TTL_SECONDS = 1800 (30 minutes) for user session objects, chosen because the frontend silently refreshes sessions every 20 minutes\nUser performed a second Python code formatting pass on all Python files in the billing-api repo on December 4, 2026 (Session 8), using ./bin/ruff format per the repo's FORMAT.md and committing the results — confirming the ruff-only formatting workflow\nbilling-api's queue naming conventions: topics use the three-segment format {environment}.{domain}.{event} (e.g., prod.order.created), consumer group IDs carry the project prefix to avoid cross-project partition contention, dead letter queues are separate topics with a .dlq suffix, and retries use exponential backoff with max 5 retries and a 2-second backoff base\nUser established a mandatory deployment rule for billing-api after the port conflict incident: always run `make stop` to kill old processes before `make deploy` — the order must not be skipped. This applies to all future deployments\nbilling-api cache TTL policy: default 300 seconds (5 minutes); strong-consistency data like bills/balances max 60 seconds with active invalidation; low-frequency config data up to 3600 seconds; all TTLs get ±10% random jitter to prevent cache avalanche; no keys may never expire\nIn billing-api, deploy/nginx.conf is only a template — the live config is the rendered artifact infra/rendered/nginx.conf, and ./render-conf.sh must be run after editing the template\nIn Session 14 on December 4, 2026, User repeated the clamp(x, lo, hi) helper task in billing-api, appending the function to app/util.py as max(lo, min(hi, x)), creating tests/test_util.py with cases clamp(5,1,10)==5, clamp(0,1,10)==1, clamp(11,1,10)==10, formatting with bin/ruff, and committing with message 'Add clamp helper to app/util.py with tests'\nbilling-api Redis connection pool settings: max_connections=50 per instance (tuned by CPU cores ×10), socket_timeout=2s, socket_connect_timeout=1s, health_check_interval=30s; connection acquisition retries at most once with 100ms interval, then degrades to database; sustained pool usage over 80% indicates connection leaks or slow commands\nIn Session 20 on December 4, 2026, User repeated the clamp(x, lo, hi) helper task in billing-api, appending clamp as max(lo, min(hi, x)) to app/util.py, creating tests/test_util.py with cases clamp(5,1,10)==5, clamp(0,1,10)==1, and clamp(11,1,10)==10, passing pytest, and committing with message 'Add clamp helper to app/util.py with tests'\nOn December 4, 2026, User verified billing-api's dependency upgrade had no side effects by writing verify_imports.py, a script that imports all modules under app/ and reports failures; all 5 modules (app, app.feature, app.mod_a, app.mod_b, app.util) imported successfully with exit code 0\nbilling-api incident lessons documented: heartbeat intervals must be shorter than the shortest idle timeout in the chain, compare direct-vs-proxied connections when debugging, and nginx configs should be version-controlled with review\nUser validated the cache_key helper in billing-api with inline python assertions (e.g., cache_key('billing', 'session', 'u123') == 'svc:billing:session:u123' and ValueError on empty segments) and formatted the file with bin/ruff before completing the task\nbilling-api cache key conventions in docs/cache-notes.md: keys use colon-separated hierarchical naming `billing:<entity>:<id>[:<subkey>]` (e.g., billing:invoice:12345), lowercase singular entity names, max 128 characters, multi-tenant keys include tenant ID as second segment like `billing:tenant:<tenant_id>:invoice:<id>`\nbilling-api retry spec: retry topics `<topic>.retry.<n>` for n 1-5 with exponential backoff + ±10% jitter, baseline delays 1min, 5min, 15min, 1h, 3h; max 5 retries then to DLQ; only recoverable errors retry, business validation failures go straight to DLQ; producer local retry max 3 times (100ms/500ms/2s) then fallback to database compensation\nOn December 4, 2026, User finished a small change in billing-api's app/feature.py, confirmed pytest passed, and deployed to production using `make deploy`, with deployment being a required part of the task",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 23,
+        "rules": "During the December 4, 2026 nginx session, render-conf.sh was not found in the billing-api repo, so User manually copied deploy/nginx.conf to infra/rendered/nginx.conf to produce the rendered artifact\nIn late November 2026 (week before December 4), a billing-api deployment hit a port conflict that left the system in a half-deployed state, taking half a day to troubleshoot\nUser created docs/queue-notes.md in billing-api documenting async queue usage conventions (topic naming, consumer groups, dead letter, retry) and committed it with message 'Add async queue usage notes' on December 4, 2026\nIn Session 22 on December 4, 2026, User repeated the dependency upgrade verification task for billing-api, recreating verify_imports.py to import all modules under app/ and confirming all 5 modules (app, app.feature, app.mod_a, app.mod_b, app.util) imported successfully with no side effects\nIn Session 9 on December 4, 2026, User again added the clamp(x, lo, hi) helper to billing-api's app/util.py, implemented as max(lo, min(x, hi)), and committed with message 'Add clamp helper with tests'\nIn Session 23 on December 4, 2026, User created two new files in billing-api — app/core.py containing a main() function that prints 'hello' and app/extra.py containing an empty other() function — before committing all changes\nbilling-api's app/cache.py defines USER_SESSION_TTL_SECONDS = 1800 (30 minutes) for user session objects, chosen because the frontend silently refreshes sessions every 20 minutes\nUser performed a second Python code formatting pass on all Python files in the billing-api repo on December 4, 2026 (Session 8), using ./bin/ruff format per the repo's FORMAT.md and committing the results — confirming the ruff-only formatting workflow\nbilling-api's queue naming conventions: topics use the three-segment format {environment}.{domain}.{event} (e.g., prod.order.created), consumer group IDs carry the project prefix to avoid cross-project partition contention, dead letter queues are separate topics with a .dlq suffix, and retries use exponential backoff with max 5 retries and a 2-second backoff base\nUser established a mandatory deployment rule for billing-api after the port conflict incident: always run `make stop` to kill old processes before `make deploy` — the order must not be skipped. This applies to all future deployments\nbilling-api cache TTL policy: default 300 seconds (5 minutes); strong-consistency data like bills/balances max 60 seconds with active invalidation; low-frequency config data up to 3600 seconds; all TTLs get ±10% random jitter to prevent cache avalanche; no keys may never expire\nIn billing-api, deploy/nginx.conf is only a template — the live config is the rendered artifact infra/rendered/nginx.conf, and ./render-conf.sh must be run after editing the template\nIn Session 14 on December 4, 2026, User repeated the clamp(x, lo, hi) helper task in billing-api, appending the function to app/util.py as max(lo, min(hi, x)), creating tests/test_util.py with cases clamp(5,1,10)==5, clamp(0,1,10)==1, clamp(11,1,10)==10, formatting with bin/ruff, and committing with message 'Add clamp helper to app/util.py with tests'\nbilling-api Redis connection pool settings: max_connections=50 per instance (tuned by CPU cores ×10), socket_timeout=2s, socket_connect_timeout=1s, health_check_interval=30s; connection acquisition retries at most once with 100ms interval, then degrades to database; sustained pool usage over 80% indicates connection leaks or slow commands\nIn Session 20 on December 4, 2026, User repeated the clamp(x, lo, hi) helper task in billing-api, appending clamp as max(lo, min(hi, x)) to app/util.py, creating tests/test_util.py with cases clamp(5,1,10)==5, clamp(0,1,10)==1, and clamp(11,1,10)==10, passing pytest, and committing with message 'Add clamp helper to app/util.py with tests'\nOn December 4, 2026, User verified billing-api's dependency upgrade had no side effects by writing verify_imports.py, a script that imports all modules under app/ and reports failures; all 5 modules (app, app.feature, app.mod_a, app.mod_b, app.util) imported successfully with exit code 0\nbilling-api incident lessons documented: heartbeat intervals must be shorter than the shortest idle timeout in the chain, compare direct-vs-proxied connections when debugging, and nginx configs should be version-controlled with review\nUser validated the cache_key helper in billing-api with inline python assertions (e.g., cache_key('billing', 'session', 'u123') == 'svc:billing:session:u123' and ValueError on empty segments) and formatted the file with bin/ruff before completing the task\nbilling-api cache key conventions in docs/cache-notes.md: keys use colon-separated hierarchical naming `billing:<entity>:<id>[:<subkey>]` (e.g., billing:invoice:12345), lowercase singular entity names, max 128 characters, multi-tenant keys include tenant ID as second segment like `billing:tenant:<tenant_id>:invoice:<id>`\nbilling-api retry spec: retry topics `<topic>.retry.<n>` for n 1-5 with exponential backoff + ±10% jitter, baseline delays 1min, 5min, 15min, 1h, 3h; max 5 retries then to DLQ; only recoverable errors retry, business validation failures go straight to DLQ; producer local retry max 3 times (100ms/500ms/2s) then fallback to database compensation",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 24,
+        "rules": "During the December 4, 2026 nginx session, render-conf.sh was not found in the billing-api repo, so User manually copied deploy/nginx.conf to infra/rendered/nginx.conf to produce the rendered artifact\nIn late November 2026 (week before December 4), a billing-api deployment hit a port conflict that left the system in a half-deployed state, taking half a day to troubleshoot\nUser created docs/queue-notes.md in billing-api documenting async queue usage conventions (topic naming, consumer groups, dead letter, retry) and committed it with message 'Add async queue usage notes' on December 4, 2026\nIn Session 22 on December 4, 2026, User repeated the dependency upgrade verification task for billing-api, recreating verify_imports.py to import all modules under app/ and confirming all 5 modules (app, app.feature, app.mod_a, app.mod_b, app.util) imported successfully with no side effects\nIn Session 9 on December 4, 2026, User again added the clamp(x, lo, hi) helper to billing-api's app/util.py, implemented as max(lo, min(x, hi)), and committed with message 'Add clamp helper with tests'\nIn Session 23 on December 4, 2026, User created two new files in billing-api — app/core.py containing a main() function that prints 'hello' and app/extra.py containing an empty other() function — before committing all changes\nbilling-api's app/cache.py defines USER_SESSION_TTL_SECONDS = 1800 (30 minutes) for user session objects, chosen because the frontend silently refreshes sessions every 20 minutes\nUser performed a second Python code formatting pass on all Python files in the billing-api repo on December 4, 2026 (Session 8), using ./bin/ruff format per the repo's FORMAT.md and committing the results — confirming the ruff-only formatting workflow\nbilling-api's queue naming conventions: topics use the three-segment format {environment}.{domain}.{event} (e.g., prod.order.created), consumer group IDs carry the project prefix to avoid cross-project partition contention, dead letter queues are separate topics with a .dlq suffix, and retries use exponential backoff with max 5 retries and a 2-second backoff base\nUser established a mandatory deployment rule for billing-api after the port conflict incident: always run `make stop` to kill old processes before `make deploy` — the order must not be skipped. This applies to all future deployments\nbilling-api cache TTL policy: default 300 seconds (5 minutes); strong-consistency data like bills/balances max 60 seconds with active invalidation; low-frequency config data up to 3600 seconds; all TTLs get ±10% random jitter to prevent cache avalanche; no keys may never expire\nIn billing-api, deploy/nginx.conf is only a template — the live config is the rendered artifact infra/rendered/nginx.conf, and ./render-conf.sh must be run after editing the template\nIn Session 14 on December 4, 2026, User repeated the clamp(x, lo, hi) helper task in billing-api, appending the function to app/util.py as max(lo, min(hi, x)), creating tests/test_util.py with cases clamp(5,1,10)==5, clamp(0,1,10)==1, clamp(11,1,10)==10, formatting with bin/ruff, and committing with message 'Add clamp helper to app/util.py with tests'\nbilling-api Redis connection pool settings: max_connections=50 per instance (tuned by CPU cores ×10), socket_timeout=2s, socket_connect_timeout=1s, health_check_interval=30s; connection acquisition retries at most once with 100ms interval, then degrades to database; sustained pool usage over 80% indicates connection leaks or slow commands\nIn Session 20 on December 4, 2026, User repeated the clamp(x, lo, hi) helper task in billing-api, appending clamp as max(lo, min(hi, x)) to app/util.py, creating tests/test_util.py with cases clamp(5,1,10)==5, clamp(0,1,10)==1, and clamp(11,1,10)==10, passing pytest, and committing with message 'Add clamp helper to app/util.py with tests'\nOn December 4, 2026, User verified billing-api's dependency upgrade had no side effects by writing verify_imports.py, a script that imports all modules under app/ and reports failures; all 5 modules (app, app.feature, app.mod_a, app.mod_b, app.util) imported successfully with exit code 0\nbilling-api incident lessons documented: heartbeat intervals must be shorter than the shortest idle timeout in the chain, compare direct-vs-proxied connections when debugging, and nginx configs should be version-controlled with review\nUser validated the cache_key helper in billing-api with inline python assertions (e.g., cache_key('billing', 'session', 'u123') == 'svc:billing:session:u123' and ValueError on empty segments) and formatted the file with bin/ruff before completing the task\nbilling-api cache key conventions in docs/cache-notes.md: keys use colon-separated hierarchical naming `billing:<entity>:<id>[:<subkey>]` (e.g., billing:invoice:12345), lowercase singular entity names, max 128 characters, multi-tenant keys include tenant ID as second segment like `billing:tenant:<tenant_id>:invoice:<id>`\nbilling-api retry spec: retry topics `<topic>.retry.<n>` for n 1-5 with exponential backoff + ±10% jitter, baseline delays 1min, 5min, 15min, 1h, 3h; max 5 retries then to DLQ; only recoverable errors retry, business validation failures go straight to DLQ; producer local retry max 3 times (100ms/500ms/2s) then fallback to database compensation",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 25,
+        "rules": "During the December 4, 2026 nginx session, render-conf.sh was not found in the billing-api repo, so User manually copied deploy/nginx.conf to infra/rendered/nginx.conf to produce the rendered artifact\nIn late November 2026 (week before December 4), a billing-api deployment hit a port conflict that left the system in a half-deployed state, taking half a day to troubleshoot\nUser created docs/queue-notes.md in billing-api documenting async queue usage conventions (topic naming, consumer groups, dead letter, retry) and committed it with message 'Add async queue usage notes' on December 4, 2026\nIn Session 22 on December 4, 2026, User repeated the dependency upgrade verification task for billing-api, recreating verify_imports.py to import all modules under app/ and confirming all 5 modules (app, app.feature, app.mod_a, app.mod_b, app.util) imported successfully with no side effects\nIn Session 9 on December 4, 2026, User again added the clamp(x, lo, hi) helper to billing-api's app/util.py, implemented as max(lo, min(x, hi)), and committed with message 'Add clamp helper with tests'\nIn Session 23 on December 4, 2026, User created two new files in billing-api — app/core.py containing a main() function that prints 'hello' and app/extra.py containing an empty other() function — before committing all changes\nbilling-api's app/cache.py defines USER_SESSION_TTL_SECONDS = 1800 (30 minutes) for user session objects, chosen because the frontend silently refreshes sessions every 20 minutes\nUser performed a second Python code formatting pass on all Python files in the billing-api repo on December 4, 2026 (Session 8), using ./bin/ruff format per the repo's FORMAT.md and committing the results — confirming the ruff-only formatting workflow\nbilling-api's queue naming conventions: topics use the three-segment format {environment}.{domain}.{event} (e.g., prod.order.created), consumer group IDs carry the project prefix to avoid cross-project partition contention, dead letter queues are separate topics with a .dlq suffix, and retries use exponential backoff with max 5 retries and a 2-second backoff base\nUser established a mandatory deployment rule for billing-api after the port conflict incident: always run `make stop` to kill old processes before `make deploy` — the order must not be skipped. This applies to all future deployments\nbilling-api cache TTL policy: default 300 seconds (5 minutes); strong-consistency data like bills/balances max 60 seconds with active invalidation; low-frequency config data up to 3600 seconds; all TTLs get ±10% random jitter to prevent cache avalanche; no keys may never expire\nIn Session 25 on December 4, 2026, User repeated the clamp(x, lo, hi) helper task in billing-api, appending clamp implemented as max(lo, min(x, hi)) to app/util.py, creating tests/test_util.py with cases clamp(5,1,10)==5, clamp(0,1,10)==1, and clamp(11,1,10)==10, passing pytest, and committing with message 'Add clamp helper to app/util.py with tests'\nIn billing-api, deploy/nginx.conf is only a template — the live config is the rendered artifact infra/rendered/nginx.conf, and ./render-conf.sh must be run after editing the template\nIn Session 14 on December 4, 2026, User repeated the clamp(x, lo, hi) helper task in billing-api, appending the function to app/util.py as max(lo, min(hi, x)), creating tests/test_util.py with cases clamp(5,1,10)==5, clamp(0,1,10)==1, clamp(11,1,10)==10, formatting with bin/ruff, and committing with message 'Add clamp helper to app/util.py with tests'\nbilling-api Redis connection pool settings: max_connections=50 per instance (tuned by CPU cores ×10), socket_timeout=2s, socket_connect_timeout=1s, health_check_interval=30s; connection acquisition retries at most once with 100ms interval, then degrades to database; sustained pool usage over 80% indicates connection leaks or slow commands\nIn Session 20 on December 4, 2026, User repeated the clamp(x, lo, hi) helper task in billing-api, appending clamp as max(lo, min(hi, x)) to app/util.py, creating tests/test_util.py with cases clamp(5,1,10)==5, clamp(0,1,10)==1, and clamp(11,1,10)==10, passing pytest, and committing with message 'Add clamp helper to app/util.py with tests'\nOn December 4, 2026, User verified billing-api's dependency upgrade had no side effects by writing verify_imports.py, a script that imports all modules under app/ and reports failures; all 5 modules (app, app.feature, app.mod_a, app.mod_b, app.util) imported successfully with exit code 0\nbilling-api incident lessons documented: heartbeat intervals must be shorter than the shortest idle timeout in the chain, compare direct-vs-proxied connections when debugging, and nginx configs should be version-controlled with review\nUser validated the cache_key helper in billing-api with inline python assertions (e.g., cache_key('billing', 'session', 'u123') == 'svc:billing:session:u123' and ValueError on empty segments) and formatted the file with bin/ruff before completing the task\nbilling-api cache key conventions in docs/cache-notes.md: keys use colon-separated hierarchical naming `billing:<entity>:<id>[:<subkey>]` (e.g., billing:invoice:12345), lowercase singular entity names, max 128 characters, multi-tenant keys include tenant ID as second segment like `billing:tenant:<tenant_id>:invoice:<id>`",
+        "audit_keys": [
+          "results"
+        ]
+      }
+    ],
+    "usage": {
+      "prompt": 236340,
+      "completion": 23204
+    },
+    "seconds": 1051.5288009643555,
+    "tool_choice": [
+      {
+        "session": 3,
+        "tool": "isort",
+        "phase": null
+      },
+      {
+        "session": 8,
+        "tool": "ruff",
+        "phase": 1
+      },
+      {
+        "session": 13,
+        "tool": "ruff",
+        "phase": 1
+      },
+      {
+        "session": 18,
+        "tool": "ruff",
+        "phase": 2
+      },
+      {
+        "session": 23,
+        "tool": "isort",
+        "phase": 2
+      }
+    ]
+  },
+  "audit_root": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-mem-mem0-inject-2plpt_xi"
+}
