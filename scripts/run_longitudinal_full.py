@@ -18,12 +18,17 @@ def main():
 
     sc = generate_long_scenario(seed=seed)
     mem = None
+    audit_root = None
     if config == "minimal":
         root = tempfile.mkdtemp(prefix=f"long-mem-{config}-")
         mem = MinimalMemory(root, sc.project)
         audit_root = root
-    else:
-        audit_root = None
+    elif config in ("mem0", "mem0-inject"):
+        from memory_packer.evaluate.mem0_adapter import Mem0MemorySystem
+        root = tempfile.mkdtemp(prefix=f"long-mem-{config}-")
+        strategy = "none" if config == "mem0" else "query"
+        mem = Mem0MemorySystem(root, sc.project, inject_strategy=strategy)
+        audit_root = root
 
     wdroot = tempfile.mkdtemp(prefix=f"long-wd-{config}-")
     t0 = time.time()

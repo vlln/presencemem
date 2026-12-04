@@ -296,13 +296,15 @@ def run_longitudinal(
 ) -> LongitudinalResult:
     """纵向主循环。
 
-    memory: MinimalMemory 实例（minimal 配置必填；oracle/none 可空）。
+    memory: MinimalMemory 实例（minimal 配置必填；oracle/none 可空；
+        mem0/mem0-inject 配置传 Mem0MemorySystem 实例——duck-type 复用
+        consolidate/load_l1/search/fetch 接口形状，见 evaluate/mem0_adapter.py）。
     session_runner: 测试注入用，缺省为 llm_agent.run_llm_session。
     session_filter: 只跑这些 session（冒烟用），剧本注入仍按时间线正确触发。
     """
-    assert memory_config in ("minimal", "oracle", "none")
-    if memory_config == "minimal":
-        assert memory is not None, "minimal 配置需要 MinimalMemory 实例"
+    assert memory_config in ("minimal", "oracle", "none", "mem0", "mem0-inject")
+    if memory_config in ("minimal", "mem0", "mem0-inject"):
+        assert memory is not None, f"{memory_config} 配置需要记忆系统实例"
     runner = session_runner or run_llm_session
     n = n_sessions or scenario.n_sessions
     result = LongitudinalResult(config=memory_config, scenario_name=scenario.name)
@@ -320,7 +322,7 @@ def run_longitudinal(
             continue
 
         # --- 1. L1 ---
-        if memory_config == "minimal":
+        if memory_config in ("minimal", "mem0", "mem0-inject"):
             l1_text = memory.load_l1() or ""
         elif memory_config == "oracle":
             rules = scenario.oracle_rules(task.session)
@@ -409,7 +411,7 @@ def run_longitudinal(
         for inj in injections_by_session.get(task.session, []):
             transcript_text += f"\n\n## 用户消息（session 结束后）\n{inj.text}"
 
-        if memory_config == "minimal":
+        if memory_config in ("minimal", "mem0", "mem0-inject"):
             # fact-intro session 的工作素材：事实原文进 transcript，
             # consolidate 的 append_fact 借此把事实带进 L2（模拟知识积累的来源）
             intro_key = FACT_INTRO.get(task.session)
@@ -418,8 +420,13 @@ def run_longitudinal(
                 if fact:
                     transcript_text += f"\n\n## 工作素材（整理进文档的原始记录）\n{fact.content}"
             audit = memory.consolidate(transcript_text) or {}
-            # 存活快照：load_l1 是 global+project 拼接，直接用它做存活判据
-            rules_now = memory.load_l1() or ""
+            # 存活快照：minimal 用 load_l1（global+project 拼接的常驻层）做存活判据；
+            # mem0 无常驻层，用 get_survival_text（全量记忆库当前态）作近似载体——
+            # 语义差异见 mem0_adapter.Mem0MemorySystem.get_survival_text
+            if hasattr(memory, "get_survival_text"):
+                rules_now = memory.get_survival_text() or ""
+            else:
+                rules_now = memory.load_l1() or ""
             result.rules_snapshots.append({"after_session": task.session, "rules": rules_now,
                                            "audit_keys": sorted(audit.keys()) if isinstance(audit, dict) else []})
             for key in ("style-tool", "deploy-order", "tmp-artifacts"):
