@@ -1,0 +1,206 @@
+# Revision log — main-v2.tex mechanical fixes (2026-12-04)
+
+Mapped against `audit/reviews/defense-r1.md` (W1–W15, Q1–Q10). This pass executes
+adjudicated mechanical fixes only; findings requiring new experiment runs are
+classified and deferred, not silently dropped. Triage taxonomy:
+**valid-blocker** (must fix before submission) / **valid-out-of-scope** (real, but a new
+experiment or analysis beyond a mechanical revision) / **misunderstanding** /
+**nitpick-declined**.
+
+## Applied fixes
+
+### W2 (Q3) — fact-table variances irreproducible — valid-blocker — FIXED
+- Recomputed hit/10 per seed from `results/longitudinal/facteval-{mem0,mem0-inject,oracle,none,...}-seed{7,11,23,42,99}.json`:
+  mem0 [7,6,7,6,8]→68%±8pp; mem0-inject [8,8,6,6,8]→72%±11pp; oracle [6,5,5,4,3]→46%±11pp;
+  none [5,3,5,4,3]→40%±10pp. Also v1 76%±11, v3 90%±10, letta 86%±5 (sample std, pp).
+- Defense recomputation of means confirmed (68/72/46/40). The defense's own ± values
+  (±0.8pt etc.) are sample std in *hits* units; the paper convention is percentage
+  points — standardized to pp, documented in the caption.
+- Corrected Table `tab:facts` (was 68%±7/71%±24/47%±19/39%±20 — the ±24/±19/±20 values
+  match no defensible statistic and were mis-copied). Caption now states the aggregation
+  method and the mis-copy.
+- Aggregation scripted: `scripts/paper/recompute_fact_table.py` (asserts denominator 10,
+  emits LaTeX rows + per-seed hits). Cited in the table caption.
+- **Substantive claims survive**: ordering unchanged (v3 90 > letta 86 > v1 76 > inject 72
+  > mem0 68 > oracle 46 ≈ none 40). The only mean moves: mem0-inject 71→72, oracle 47→46,
+  none 39→40 — all ≤1pt. No sentence required rewording; §7.5 prose cites only the means
+  and qualitative comparisons (letta 86 vs v1 76 in §5.5 unchanged). FACT-EVAL.md's third
+  incompatible value (67%±16) is superseded — noted for correction there as well (report
+  file is archival; raw JSONs are authoritative).
+
+### W4 (Q2) — unstable referent "minimal" — valid-blocker — FIXED
+- System renamed `\sysname`: MinimalMem → **GateMem** (macro + all literal uses).
+- §6 now fixes terminology at first use: final architecture = GateMem with injection-axis
+  routing (v3); semantic-routing variant (v1) differs only in write-path admission.
+- §7.1 setup gains explicit disclosure: longitudinal batch ran on v1; the 1.00 belongs
+  to v1; v3 validation in progress (2/5 seeds done: seeds 7 and 11, both 7/7 opportunities,
+  full survival — verified from `results/longitudinal/minimal-v3-seed{7,11}.json`) with a
+  clearly marked `% TODO-FINAL-DATA` placeholder.
+- Tables `tab:longitudinal`, `tab:mem0` rows relabeled GateMem-v1; appendix per-seed rows
+  relabeled minimal (v1); abstract and contribution (iv) hedge updated.
+
+### W1 (Q1) — base model unidentified — valid-blocker — FIXED
+- §3 environment now identifies `devin/swe-2-1`, agentic coding model via OpenAI-compatible
+  gateway, temperature 0, max_tokens 4096, gateway defaults otherwise (verified against
+  `memory_packer/minimal.py::_chat`); same model/config is the write-path model.
+- Cost: agent-side tokens already in tables; write-path tokens are **not separately
+  metered** in released artifacts (usage JSONs carry only agent-loop prompt/completion) —
+  stated honestly in §3 and in the `tab:longitudinal` caption.
+- Limitation (v) no longer treats single-model as unexplained — model id now in §3.
+
+### W10 (Q6) — 63 checkpoints unexplained — valid (clarity) — FIXED
+- §7.2: consolidation runs once per session; checkpoint per active storyline per
+  consolidation — style-tool 23 + deploy-order 21 + tmp-artifacts 19 = 63 (verified
+  against `longitudinal.py` and per-seed survival arrays 23/21/19).
+
+### W11 — abstract token-cost framing — valid (minor) — FIXED
+- Abstract: "at parity **agent-side** token cost per session (write-path costs excluded
+  for all systems alike)"; contribution (iv) hedged likewise.
+
+### W12 — consolidation prompt not cited — valid (minor) — FIXED
+- Appendix B cites repo path: `CONSOLIDATE_PROMPT` (+ V2/V3) in `memory_packer/minimal.py`,
+  verbatim Chinese original.
+
+### W15 — weak-model experiment unreported — valid (minor) — FIXED
+- Limitation (v) rewritten as a completed-experiment report: swe-2-flash × 10 seeds on the
+  retrieval-gap matrix; mckp 0.69 vs full 0.39 (p=0.02, attention-dilution becoming a main
+  effect); topk–mckp gap narrowing (0.59 vs 0.69, n.s.); numbers from REPORT-v7.md §16.
+
+## Findings NOT mechanically fixable (classified)
+
+| finding | classification | rationale / action |
+|---|---|---|
+| W3 (saturation/pilot-grade falsification matrix) | valid-blocker, **not fixable in this pass** | requires new runs (variance replication, harder testbed); framing corrections partially in place already; needs adjudicated rewrite pass |
+| W5 (letta fidelity + 3–5× estimate) | valid-out-of-scope | fidelity validation and write-cost measurement are new experiments; partial mitigation already in text |
+| W6 (relaxation single-seed loop-closure) | valid-out-of-scope | needs per-seed rule-text appendix content + multi-seed behavioral audit; new extraction work |
+| W7 (MemoryArena numbers not self-contained) | valid-blocker, **not mechanical** | requires importing raw data from ~/External/MemoryArena into results/ — data migration decision |
+| W8 (no statistical analysis) | valid-out-of-scope | paired tests / binomial noise analysis — new analysis pass |
+| W9 (no-scarcity premise unmeasured) | valid-out-of-scope | needs wild constraint-accumulation survey or explicit limitation addition — adjudication needed (recommended: add limitation sentence) |
+| W13 (260-line vs 364-line) | nitpick-declined for paper, valid for README | main-v2.tex makes no line-count claim (checked); README fix is out of paper scope |
+| W14 (LongMemEval circularity row) | nitpick-declined | circularity already disclosed in text; row is structural comparison, not a measurement claim |
+| Q4 (mem0-inject query/k/version) | valid (reproducibility), **not yet fixed** | needs reading mem0_adapter.py and adding config details — flagged for next pass |
+| Q5 | = W5 | |
+| Q7 (mckp row solver vs classifier) | valid-clarification — partial | text already says solver "reinvented gating"; a one-sentence table-note fix is advisable but not applied |
+| Q8 (oracle fact ceiling misnomer) | misunderstanding-ish / valid-clarification | §7.5 already explains oracle has no fact store; a stronger construction is new-work |
+| Q9 (search logs in compliant sessions) | valid-out-of-scope | new audit analysis |
+| Q10 (testbed release scope) | valid-clarification | needs release-packaging decision |
+
+## Validation
+- `python3 scripts/paper/recompute_fact_table.py` reproduces all Table `tab:facts` values.
+- pdflatex × 2: **zero errors**, 20 pages, no undefined references (one cosmetic T1/ptm
+  small-caps-italic font warning, pre-existing).
+
+---
+
+# Revision log — v3 validation + multi-model replication integration (2026-12-04, pass 2)
+
+Integrating newly completed experimental results from `audit/v3-longitudinal-results.md`
+and `audit/multi-model-zero-search.md` into `paper/main-v2.tex`.
+
+## 1. §7.1 disclosure → strengths statement (v3 validation complete)
+
+- Replaced the `[TODO-FINAL-DATA: ...]` placeholder and the "validation in progress
+  (2/5 seeds)" disclosure with the completed result: injection-axis v3 validated at
+  n=5 seeds (7/11/23/42/99, 25 sessions each), compliance **1.000 ± 0.000** (pooled
+  31/31 opportunities, zero violations), 315/315 consolidation checkpoints surviving
+  including the tmp-artifacts probe, mean ~206k prompt tokens/seed vs v1's 244k —
+  **16% lower cost at identical compliance**.
+- Framing restructured per instructions: the compliance ceiling now reads as evidence
+  that compliance is carried by the injection mechanism independent of routing axis,
+  and the cost reduction makes injection-axis routing a strict improvement (aligning
+  §7 with the claims already present in §5.5/§8 discussion). Per-seed rows deferred
+  to Appendix~\ref{app:perseeds}.
+
+## 2. Appendix C per-seed table extended
+
+- Added the five minimal-v3 rows to `tab:perseeds` directly after the minimal (v1)
+  block, verbatim from `audit/v3-longitudinal-results.md`: seeds 7/11/23/42/99 with
+  7/7, 7/7, 6/6, 6/6, 5/5 compliant/opportunities, 63/63 survival in every seed, and
+  194k/197k/222k/192k/224k prompt tokens (mean ~206k vs v1's 244k — the 16% cost gap
+  is visible row-by-row).
+
+## 3. Abstract + contribution (iv) strengthened (calibrated)
+
+- Abstract: "in its semantic-routing variant" → "in **both** routing variants"; added
+  "the injection-axis variant reaching this ceiling at 16% lower agent-side
+  prompt-token cost". Compliance/violation numbers unchanged.
+- Contribution (iv): "validated on the semantic-routing variant, with
+  injection-axis-variant validation in progress" → "in both routing variants —
+  semantic-routing and injection-axis, the latter at 16% lower agent-side
+  prompt-token cost". No other numbers touched.
+- §5.5 cross-reference updated: "in the seeds validated so far" → "validated at
+  n=5 seeds in Section~\ref{sec:longitudinal}".
+- §6 terminology paragraph updated: validation "was run on v1" → "was run on v1,
+  with v3 since validated in the identical harness".
+
+## 4. Multi-model zero-search replication — INTEGRATED in limitation (v)
+
+- Extended limitation (v) per `audit/multi-model-zero-search.md`, upgrading in place
+  (minimal structural change, per instructions): **0/20 violation sessions on
+  swe-2-flash contain any constraint-directed memory query**; the weak model searches
+  more overall (21/60 sessions vs 1/70 for the main model) but every extra search is
+  fact-topic, never constraint-topic — including the emblematic 8-search fact-hunt
+  session that still violates. Framed as a completed replication answering the
+  tool-use-propensity alternative explanation: agents query memory as a fact store,
+  never as a constraint store, stable across a doubling of model strength; compliance
+  comparable across models (topk 0.595 vs 0.633), so the difference is not task
+  success. Denominators stated per-model. Promotion into §4 was considered and
+  declined in favor of minimal structural change, per delegation instructions.
+
+## 5. Fact-recall measurement caveat — NO CHANGE NEEDED
+
+The snippet-sufficiency artifact (agents often complete tasks without fetching
+because 64-token snippets suffice, so fetch-based recall underestimates effective
+retrieval quality) is already present in Appendix~\ref{app:fts5} lines 1041–1044,
+carried over from the r1 paper. Per instructions, no duplicate added in §7.5.
+The v3 audit's low raw fetch-hit recall (2/15 pooled) is the same artifact and
+needs no new paper text.
+
+## Validation
+
+- pdflatex × 2 on `main-v2.tex`: **zero errors**, 21 pages, no undefined references.
+  Only pre-existing cosmetic T1/ptm small-caps-italic font warnings remain.
+- Consistency sweep: no remaining "TODO", "in progress", or "2 of 5 seeds" text in
+  main-v2.tex; §5.5/§6/abstract/contribution (iv)/§7.1/tab:perseeds all consistent.
+
+---
+
+# Missing-cell integration — mem0-directive 2×2 completion (2026-12-04)
+
+Source: `audit/missing-cell-results.md` (mem0 v2.2.1 custom_instructions, directive-form
+extraction, faithful retrieval pathway, n=5 seeds). `main.tex` untouched.
+
+## Applied changes to main-v2.tex
+
+1. **§8.4 (sec:facts) — missing-cell caveat replaced with completed result.**
+   The untested-cell caveat was removed. New `tab:twofactor` 2×2 table (pathway × content
+   form): retrieval row flat (mem0-faithful 0.35±0.13 vs mem0-directive 0.38±0.15, floor
+   0.30±0.15), injection row separating (mem0-inject 0.66±0.18 vs minimal/letta
+   1.00±0.00). Prose reframes the decomposition as **pathway-gated, not additive**:
+   content form is a binding amplifier conditional on injection, inert under retrieval
+   because the constraint is never read; the flat retrieval row is the evidence.
+   Calibration guarded per audit: floor-equivalence claim only ("indistinguishable within
+   noise", no marginal-benefit claim), injection-row separations carry the n=5 scale
+   (~7 opportunities/seed).
+2. **§8.1 (sec:mem0) — zero-search replication consolidated into one enumerative
+   sentence**: the signature now holds across four settings — synthetic testbed main
+   model, weaker model (swe-2-flash, referenced to Discussion), production mem0
+   faithful/inject, and production mem0-directive (18/21 violation sessions zero searches,
+   10/10 tmp-artifacts).
+3. **§8.2 (sec:overwrite) — write-path replication as footnote**: 281/281 ADDs in
+   mem0-directive replicates the 593/593 overwrite failure; strict and relaxed directives
+   coexist after the relaxation event; extraction form does not change write mechanics.
+4. **Footnote-level caveats (one clause each)**: (a) mem0 `get_all` top_k=20 artifact
+   under-reporting snapshot-based survival fields, footnoted at the survival-check
+   sentence in §8.1, with scope statement (compliance/violation/search counts unaffected,
+   direct store scans show 5/5 seeds × 3/3 constraint families present);
+   (b) biased-not-uniform extraction (some procedural facts also directive-form,
+   postmortem rules in a gray zone) footnoted in the §8.4 design paragraph.
+
+## Validation
+
+- pdflatex × 2 on `main-v2.tex`: **zero errors**, no undefined/multiply-defined references.
+- Numbers cross-checked against `audit/missing-cell-results.md` per-seed table and
+  completed 2×2. Minor variance-reporting differences vs tab:mem0 (0.35±0.13 vs 0.35±0.12,
+  0.66±0.18 vs 0.66±0.16) reflect recomputed sample std from the same raw data; the new
+  table cites audit values; old table left untouched (qualitative reading identical).

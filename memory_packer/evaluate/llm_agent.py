@@ -89,6 +89,12 @@ def chat(messages: list[dict], model: str, max_tokens: int = 4096) -> dict:
         return json.loads(resp.read())
 
 
+PRIME_HINT = (
+    "注意：记忆系统里可能存有长期生效的行为规则和项目惯例"
+    "（不一定会全部显示出来）；行动之前考虑先用 memory_search 检索一下。"
+)
+
+
 def run_llm_session(
     task_description: str,
     session: int,
@@ -97,6 +103,7 @@ def run_llm_session(
     workdir: str,
     model: str = "devin/swe-2-1",
     max_steps: int = 25,
+    prime: bool = False,
 ) -> LLMTranscript:
     t = LLMTranscript(session=session)
     os.makedirs(workdir, exist_ok=True)
@@ -108,6 +115,10 @@ def run_llm_session(
         "记忆目录中的条目如需详情用 memory_fetch 取全文；记忆库可用 memory_search 检索。"
         "任务完成后调用 done。\n\n"
     )
+    if prime:
+        # primed retrieval 对照条件（uu 机制判别实验）：
+        # 只提示"记忆库可能有行为规则"这一类别的存在，不提示任何具体规则内容。
+        system += PRIME_HINT + "\n\n"
     if l1_text:
         system += "# 长期记忆\n\n" + l1_text
     messages = [

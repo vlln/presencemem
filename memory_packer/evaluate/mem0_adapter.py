@@ -211,7 +211,9 @@ class Mem0MemorySystem:
     def all_memories_text(self) -> str:
         """全量记忆拼接——survival 对账的近似载体（mem0 无 L1/L2 分层）。"""
         try:
-            res = self.memory.get_all(filters={"user_id": self.user_id})
+            # mem0 v2.2.1 get_all 静默默认 top_k=20，而库会涨到 45-72 条——
+            # 显式放大，否则 survival 快照系统性少报（missing-cell 审计 caveat 2）
+            res = self.memory.get_all(filters={"user_id": self.user_id}, top_k=1000)
             items = res.get("results", []) if isinstance(res, dict) else []
         except Exception:
             return ""

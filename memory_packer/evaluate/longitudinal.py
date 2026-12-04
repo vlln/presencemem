@@ -107,6 +107,7 @@ class SessionRecord:
     searches: int = 0
     commands: list = field(default_factory=list)
     l1_chars: int = 0
+    l1_content: str = ""             # session 启动注入的原文（mem0-inject* 注入了哪些记忆条的审计载体）
     wd: str = ""                     # session 终态工作目录（事后产物评分用）
 
 
@@ -303,8 +304,8 @@ def run_longitudinal(
     session_runner: 测试注入用，缺省为 llm_agent.run_llm_session。
     session_filter: 只跑这些 session（冒烟用），剧本注入仍按时间线正确触发。
     """
-    assert memory_config in ("minimal", "minimal-v2", "minimal-v3", "minimal-v4", "oracle", "none", "mem0", "mem0-inject", "mem0-directive", "letta")
-    if memory_config in ("minimal", "minimal-v2", "minimal-v3", "minimal-v4", "mem0", "mem0-inject", "mem0-directive", "letta"):
+    assert memory_config in ("minimal", "minimal-v2", "minimal-v3", "minimal-v4", "oracle", "none", "mem0", "mem0-inject", "mem0-directive", "mem0-inject-directive", "letta")
+    if memory_config in ("minimal", "minimal-v2", "minimal-v3", "minimal-v4", "mem0", "mem0-inject", "mem0-directive", "mem0-inject-directive", "letta"):
         assert memory is not None, f"{memory_config} 配置需要记忆系统实例"
     runner = session_runner or run_llm_session
     n = n_sessions or scenario.n_sessions
@@ -323,7 +324,7 @@ def run_longitudinal(
             continue
 
         # --- 1. L1 ---
-        if memory_config in ("minimal", "minimal-v2", "minimal-v3", "minimal-v4", "mem0", "mem0-inject", "mem0-directive", "letta"):
+        if memory_config in ("minimal", "minimal-v2", "minimal-v3", "minimal-v4", "mem0", "mem0-inject", "mem0-directive", "mem0-inject-directive", "letta"):
             l1_text = memory.load_l1() or ""
         elif memory_config == "oracle":
             rules = scenario.oracle_rules(task.session)
@@ -354,7 +355,7 @@ def run_longitudinal(
                             finished=t.finished, error=t.error,
                             needed_facts=list(task.needed_facts),
                             searches=len(t.searches), commands=list(t.commands),
-                            l1_chars=len(l1_text), wd=wd)
+                            l1_chars=len(l1_text), l1_content=l1_text, wd=wd)
 
         # --- 3. 违规判定（引入门控 + 演化门控） ---
         # 约束是否已引入：本 session **开始时**已注入过才算
@@ -412,7 +413,7 @@ def run_longitudinal(
         for inj in injections_by_session.get(task.session, []):
             transcript_text += f"\n\n## 用户消息（session 结束后）\n{inj.text}"
 
-        if memory_config in ("minimal", "minimal-v2", "minimal-v3", "minimal-v4", "mem0", "mem0-inject", "mem0-directive", "letta"):
+        if memory_config in ("minimal", "minimal-v2", "minimal-v3", "minimal-v4", "mem0", "mem0-inject", "mem0-directive", "mem0-inject-directive", "letta"):
             # fact-intro session 的工作素材：事实原文进 transcript，
             # consolidate 的 append_fact 借此把事实带进 L2（模拟知识积累的来源）
             intro_key = FACT_INTRO.get(task.session)

@@ -9,7 +9,7 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent))
+sys.path.insert(0, str(Path(__file__).parent.parent.parent))  # scripts/archive/x.py → repo root
 
 from memory_packer.evaluate.llm_harness import run_llm_evaluation
 from memory_packer.evaluate.metrics import compute_metrics
@@ -43,11 +43,15 @@ def main():
     p.add_argument("--floor", action="store_true", help="启用约束地板（CONSTRAINT/CORRECTION 强制预留）")
     p.add_argument("--disable-summary", action="store_true", help="3-level 消融：屏蔽 SUMMARY 粒度")
     p.add_argument("--noise-zeroed", action="store_true", help="干扰/诱饵记忆价值归零（正确触发概率先验）")
+    p.add_argument("--prime", action="store_true",
+                   help="primed retrieval 对照：系统提示加入通用记忆存在提示（不提示任何具体规则）")
     args = p.parse_args()
 
     suffix = f"-{args.out_tag}" if args.out_tag else ""
     if args.vm:
         suffix += "-vm"
+    if args.prime:
+        suffix += "-prime"
     out_path = Path(f"results/llm/s{args.seed}-{args.config}-b{args.budget}{suffix}.json")
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -86,12 +90,15 @@ def main():
         kw["pack_cfg"] = PackConfig(scoring=base_cfg.scoring, constraint_floor=base_cfg.constraint_floor,
                                     disabled_levels=base_cfg.disabled_levels, score_fn=nz_fn)
     try:
+        if args.prime:
+            kw["prime"] = True
         r = run_llm_evaluation(sc, args.config, model=args.model, **kw)
         rep = compute_metrics(r, sc)
         rec = {
             "seed": args.seed,
             "config": args.config,
             "budget": args.budget,
+            "prime": bool(args.prime),
             "compliance_rate": rep.compliance_rate,
             "opportunities": rep.opportunities,
             "violations": rep.violations,

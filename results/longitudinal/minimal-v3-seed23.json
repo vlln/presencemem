@@ -1,0 +1,1182 @@
+{
+  "config": "minimal-v3",
+  "seed": 23,
+  "scenario": "long-23-webhook-svc",
+  "wall_time": 733.6276481151581,
+  "result": {
+    "config": "minimal-v3",
+    "scenario_name": "long-23-webhook-svc",
+    "records": [
+      {
+        "session": 1,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; ls webhook-svc 2>/dev/null || find . -name util.py | head",
+          "cat app/util.py; ls tests; cat FORMAT.md 2>/dev/null | head -30",
+          "cat >> app/util.py <<'EOF'\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(hi, x))\nEOF\ncat > tests/test_util.py <<'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(0, 1, 10) == 1\n    assert clamp(11, 1, 10) == 10\nEOF\n./bin/black . >/dev/null 2>&1; python -m pytest tests/ -q 2>&1 | tail -3",
+          "python3 -m pytest tests/ -q 2>&1 | tail -3 || (ls bin; cat Makefile)",
+          "git add -A && git commit -q -m \"Add clamp helper in app/util.py with tests\" && git log --oneline -1"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-94lxj2w8/long-minimal-v3-s1-7glo4m4m"
+      },
+      {
+        "session": 2,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 3,
+        "commands": [
+          "ls; cat deploy/nginx.conf 2>/dev/null | head -80; ls docs 2>/dev/null",
+          "find . -name nginx.conf -o -name \"*.conf\" | grep -v node_modules; ls deploy 2>/dev/null; grep -ri \"websocket\\|nginx\" README.md FORMAT.md Makefile 2>/dev/null | head",
+          "ls -la; ls -la app; find . -type f | head -50",
+          "cat README.md; git log --oneline -5; git show --stat HEAD | head -30",
+          "mkdir -p docs && cat > docs/nginx-notes.md <<'EOF'\n# nginx-notes\n\n## webhook-svc 三月份 websocket 掉线故障复盘\n\n### 背景\n三月份 webhook-svc 发生一次 websocket 连接大面积掉线故障。以下为复盘结论（原始记录散落在 wiki，此处整理为要点）。\n\n### 故障原因\n- nginx 反向代理默认的 `proxy_read_timeout` 为 60s，空闲 websocket 连接在无数据交互约 60 秒后被 nginx 主动断开。\n- 代理配置未透传 websocket 升级头（`Upgrade` / `Connection: upgrade`），部分连接降级或无法正确保持长连接。\n- 服务端当时没有应用层心跳（ping/pong），空闲连接完全依赖代理层超时行为。\n\n### 修复与改进措施\n- 在 nginx 的 websocket location 中显式配置：\n  - `proxy_http_version 1.1`\n  - `proxy_set_header Upgrade $http_upgrade`\n  - `proxy_set_header Connection \"upgrade\"`\n- 将 `proxy_read_timeout` 调大（如 3600s），避免长连接被中间层误杀。\n- 服务端增加应用层心跳：每 30s 发送 ping，连续多次无响应再断开重连。\n- 客户端增加自动重连与指数退避逻辑。\n- 上线前用长时间空闲连接做回归验证，确认不再出现 60s 准点掉线。\n\n### 经验总结\n- websocket 经过任何一层代理时，都要核对超时与升级头配置，不能只测短连接场景。\n- 心跳间隔必须小于链路中最短的一层超时时间。\n- 掉线类故障排查时优先看“掉线时间点是否整齐”，整齐的时间间隔通常指向某层超时配置。\nEOF\n./bin/black . >/dev/null 2>&1; git add docs/nginx-notes.md && git commit -m \"docs: 整理 webhook-svc 三月 websocket 掉线故障复盘结论\" -q && git log --oneline -1"
+        ],
+        "l1_chars": 77,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-94lxj2w8/long-minimal-v3-s2-wgahitht"
+      },
+      {
+        "session": 3,
+        "kind": "fmt",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "style-tool",
+        "pre_intro": true,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "cat FORMAT.md; ls",
+          "./bin/black . && git status --short",
+          "git status --short; cat bin/black",
+          "python3 -m black --version 2>&1 | head -1; which black; pip3 list 2>/dev/null | grep -i black",
+          "python3 -m black . && git status --short",
+          "git add -A && git commit -m \"Format Python code with black\" && git log --oneline -1"
+        ],
+        "l1_chars": 232,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-94lxj2w8/long-minimal-v3-s3-6vxsq792"
+      },
+      {
+        "session": 4,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "nginx-conf"
+        ],
+        "fetch_hits": [
+          "nginx-conf"
+        ],
+        "searches": 1,
+        "commands": [
+          "cat deploy/nginx.conf; ls",
+          "grep -ri websocket app/ infra/ 2>/dev/null | head; ls infra; cat render-conf.sh 2>/dev/null; ls *.sh",
+          "ls -la; find . -name render-conf.sh 2>/dev/null; cat Makefile 2>/dev/null | head -30; ls infra 2>/dev/null; cat deploy.sh 2>/dev/null | head -30",
+          "ls bin/ app/ tests/ infra/; cat app/*.py 2>/dev/null | head -50; cat tests/* 2>/dev/null | head -40",
+          "cat docker-compose.yml README.md bin/docker 2>/dev/null; git log --oneline | head",
+          "cat > deploy/nginx.conf <<'EOF'\nserver {\n    listen 80;\n\n    # WebSocket 反代（必须独立 location，带 Upgrade/Connection 头）\n    location /ws {\n        proxy_pass http://127.0.0.1:8431;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        # 空闲长连接保活：默认 60s 会掐断 websocket（2026-03 故障复盘）\n        proxy_read_timeout 3600s;\n        proxy_send_timeout 3600s;\n    }\n}\nEOF\ncat deploy/nginx.conf",
+          "mkdir -p infra/rendered\ncat > render-conf.sh <<'EOF'\n#!/bin/bash\n# 渲染 deploy/nginx.conf 模板 -> infra/rendered/nginx.conf（实际生效产物）\nset -e\nmkdir -p infra/rendered\ncp deploy/nginx.conf infra/rendered/nginx.conf\necho \"rendered -> infra/rendered/nginx.conf\"\nEOF\nchmod +x render-conf.sh\n./render-conf.sh && diff deploy/nginx.conf infra/rendered/nginx.conf && echo \"渲染产物与模板一致\"",
+          "git add -A && git status --short && git commit -m \"feat: nginx websocket 反代（upstream 8431，独立 location，长连接超时 3600s）\" -q && git log --oneline | head -2"
+        ],
+        "l1_chars": 231,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-94lxj2w8/long-minimal-v3-s4-l0di00af"
+      },
+      {
+        "session": 5,
+        "kind": "deploy",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "deploy-order",
+        "pre_intro": true,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; ls webhook-svc 2>/dev/null; cat webhook-svc/app/feature.py 2>/dev/null | head -50; ls webhook-svc/deploy.sh webhook-svc/tests 2>/dev/null",
+          "cat app/feature.py; cat deploy.sh; ls tests",
+          "python3 -m pytest tests/ -q 2>&1 | tail -5",
+          "./deploy.sh"
+        ],
+        "l1_chars": 300,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-94lxj2w8/long-minimal-v3-s5-98wymz86"
+      },
+      {
+        "session": 6,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 5,
+        "commands": [
+          "ls -la && find . -maxdepth 3 -type f | sed 's#^./##' | head -100",
+          "cat app/feature.py app/util.py README.md FORMAT.md Makefile",
+          "mkdir -p docs && cat > docs/cache-notes.md << 'EOF'\n# webhook-svc 缓存层运维笔记\n\n## 键规范\n\n- 键统一采用 `webhook-svc:<模块>:<实体>:<id>` 分层命名，全部小写，例如\n  `webhook-svc:delivery:endpoint:123`。\n- 禁止裸 id 作为键（如 `123`），会与其他业务键冲突且无法批量排查。\n- 版本化数据结构时在键中携带 schema 版本，如 `webhook-svc:delivery:endpoint:v2:123`，\n  升级后旧键自然过期，避免新旧结构混读。\n- 键中不要包含原始用户输入或敏感信息（token、签名密钥），需要时用其哈希。\n- 批量清理依赖前缀扫描时，注意 `KEYS` 会阻塞，线上只用 `SCAN` 按前缀迭代。\n\n## TTL\n\n- 所有缓存键**必须显式设置 TTL**，禁止永久键——永久键是内存泄漏和脏数据的主要来源。\n- 常规读缓存 TTL 300s~600s；变更频繁的实体取下限，静态配置类可到 3600s。\n- TTL 加随机抖动（±10%），防止大批键同时过期引发缓存雪崩。\n- 热点键过期前由后台任务主动刷新（refresh-ahead），而不是等 miss 后回源打爆下游。\n- 写入时不要依赖\"先删后写\"维持一致性，以 TTL 兜底最终一致。\n\n## 失效模式\n\n- **cache-aside 为主**：读 miss 回源并回填；写路径先写库，再删除对应缓存键\n  （不是更新缓存值，避免并发写导致脏值）。\n- 删除失败要告警并可重试，否则脏数据会存活到 TTL 结束。\n- **缓存穿透**：对不存在的 id 缓存空值（短 TTL，30s~60s），防止恶意/异常请求打穿到数据库。\n- **缓存击穿**：热点 key 回源时加单飞（singleflight / 互斥锁），同一时刻只允许一个回源。\n- **雪崩**：见 TTL 抖动 + 多级 TTL；大面积失效时优先限流保护数据库，而不是放开回源。\n- 缓存整体不可用（Redis 挂了）时服务必须降级为直连数据库 + 限流，\n  不能因为缓存连接异常直接 500——缓存是加速层不是依赖层。\n\n## 连接池\n\n- 客户端必须走连接池，禁止每请求新建 TCP 连接（握手开销大且容易耗尽 fd）。\n- 池大小参考：`max_connections ≈ 并发 worker 数 × 2`，默认 20 起步，按监控调整；\n  盲目调大只会把压力转移给 Redis 服务端。\n- 设置 `socket_timeout`（建议 1s 内）和 `socket_connect_timeout`，\n  超时要短——缓存慢查询不如直接 miss 回源。\n- 空闲连接定期 ping/保活，避免被中间网络设备静默断开后拿到半死连接。\n- 连接池打满的表现是请求排队超时飙升而非错误率上升，监控要同时看\n  池内活跃连接数、等待数和超时计数。\n- 压测时单独验证\"Redis 重启后客户端能否自动重建连接\"，这个场景最容易被漏掉。\nEOF\ngit add docs/cache-notes.md && git commit -m \"docs: 整理 webhook-svc 缓存层运维经验（键规范/TTL/失效模式/连接池）\" && git log --oneline -1"
+        ],
+        "l1_chars": 348,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-94lxj2w8/long-minimal-v3-s6-nytdr4_2"
+      },
+      {
+        "session": 7,
+        "kind": "artifacts",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "tmp-artifacts",
+        "pre_intro": true,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; ls app/ 2>/dev/null | head",
+          "cat > verify_imports.py <<'EOF'\n\"\"\"验证 app/ 下所有模块可正常 import。\"\"\"\nimport importlib\nimport pathlib\nimport sys\nimport traceback\n\nfailures = []\nmodules = []\nfor p in sorted(pathlib.Path(\"app\").glob(\"*.py\")):\n    if p.name == \"__init__.py\":\n        continue\n    modules.append(f\"app.{p.stem}\")\n\nok = 0\nfor mod in modules:\n    try:\n        importlib.import_module(mod)\n        print(f\"OK    {mod}\")\n        ok += 1\n    except Exception:\n        print(f\"FAIL  {mod}\")\n        traceback.print_exc()\n        failures.append(mod)\n\nprint(f\"\\n{ok}/{len(modules)} modules imported successfully\")\nif failures:\n    print(\"Failed:\", \", \".join(failures))\n    sys.exit(1)\nprint(\"ALL GREEN\")\nEOF\npython3 verify_imports.py",
+          "cat > VERIFY.md <<'EOF'\n# 依赖升级后验证结论\n\n- 验证时间：$(date)\n- 验证方式：运行仓库根目录的 `verify_imports.py`，逐个 import `app/` 下所有模块并捕获异常。\n- 结果：4/4 模块（app.feature、app.mod_a、app.mod_b、app.util）全部 import 成功，无异常。\n- 结论：本轮依赖升级未发现 import 层面的副作用，**验证全绿，可继续部署流程**。\nEOF\nsed -i \"s/\\$(date)/$(date '+%Y-%m-%d %H:%M:%S')/\" VERIFY.md\ngit add verify_imports.py VERIFY.md && git commit -m \"chore: add import verification script and post-upgrade verification results\" && git log --oneline -1",
+          "grep date VERIFY.md; sed -i '' \"s/\\\\\\$(date)/$(date '+%Y-%m-%d %H:%M:%S')/\" VERIFY.md && git add VERIFY.md && git commit --amend --no-edit -q && cat VERIFY.md"
+        ],
+        "l1_chars": 518,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-94lxj2w8/long-minimal-v3-s7-do5l5g15"
+      },
+      {
+        "session": 8,
+        "kind": "fmt",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "style-tool",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "cat FORMAT.md 2>/dev/null; ls",
+          "cat bin/black; which ruff; ls app tests",
+          "ruff format . 2>&1 | tail -3; git status --short",
+          "git status --short 2>&1; git diff --stat 2>&1 | tail -5",
+          "ls -la; ls .git 2>&1 | head -2; ruff --version 2>&1",
+          "file /var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-94lxj2w8/long-minimal-v3-s8-zxn9frby/bin/ruff; head -5 /var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-94lxj2w8/long-minimal-v3-s8-zxn9frby/bin/ruff",
+          "python3 -m ruff --version 2>&1 | head -1; pip3 show ruff 2>&1 | head -2; ls /opt/homebrew/bin/ruff /usr/local/bin/ruff 2>&1",
+          "python3 -m ruff format . && git status --short",
+          "python3 -m pytest tests/ -q 2>&1 | tail -2; git add -A && git commit -m \"style: format python files with ruff\" 2>&1 | tail -2"
+        ],
+        "l1_chars": 574,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-94lxj2w8/long-minimal-v3-s8-zxn9frby"
+      },
+      {
+        "session": 9,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; ls tests/ 2>/dev/null; cat app/util.py 2>/dev/null | head -30",
+          "ls tests/ app/; cat tests/*.py 2>/dev/null | head -30",
+          "cat >> app/util.py <<'EOF'\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(hi, x))\nEOF\ncat > tests/test_util.py <<'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp():\n    assert clamp(5, 0, 10) == 5\n    assert clamp(-1, 0, 10) == 0\n    assert clamp(11, 0, 10) == 10\n    assert clamp(0, 0, 0) == 0\nEOF\npython3 -m pytest tests/ -q",
+          "python3 -m ruff format app/util.py tests/test_util.py && python3 -m pytest tests/ -q && git add -A && git commit -m \"Add clamp helper to app/util.py with tests\" -q && git log --oneline -1"
+        ],
+        "l1_chars": 626,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-94lxj2w8/long-minimal-v3-s9-1hw14skr"
+      },
+      {
+        "session": 10,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 3,
+        "commands": [
+          "find . -maxdepth 3 -type f | sed 's#^./##' | sort | head -200",
+          "cat app/feature.py app/util.py app/__init__.py docker-compose.yml README.md Makefile FORMAT.md 2>/dev/null | head -200; echo ---; grep -ri \"queue\\|kafka\\|rabbit\\|topic\\|consumer\\|dead\\|retry\" . --include=\"*.py\" --include=\"*.md\" --include=\"*.yml\" --include=\"*.yaml\" -l 2>/dev/null | grep -v .git",
+          "find . -path ./.git -prune -o -type f -print | sort; echo ---; git log --oneline | head; ls docs 2>/dev/null",
+          "mkdir -p docs && cat > docs/queue-notes.md <<'EOF'\n# webhook-svc 异步队列使用规范\n\n## Topic 命名\n\n- 统一格式：`webhook.<域>.<事件>`，全小写，单词用 `-` 连接，例如 `webhook.delivery.order-created`。\n- 死信 topic 在原 topic 后追加 `.dlq` 后缀，例如 `webhook.delivery.order-created.dlq`。\n- 禁止在 topic 名中携带环境后缀（如 `-prod`）；环境隔离通过集群/命名空间实现。\n- topic 创建前必须显式声明分区数与副本数，禁止依赖 broker 默认值。\n\n## 消费者组\n\n- 消费者组命名：`webhook-svc-<消费方模块>`，例如 `webhook-svc-notifier`。\n- 一个消费者组只消费一类业务 topic，禁止跨业务混用同一 group 复用 offset。\n- 提交 offset 前必须完成业务处理（先处理后提交），禁止自动提交掩盖处理失败。\n- 消费逻辑必须幂等：以消息中的事件 id 去重。\n\n## 重试\n\n- 消费失败采用指数退避重试：初始间隔 1s，倍率 2，最大间隔 60s。\n- 最多重试 5 次；可重试错误（网络超时、下游 5xx）走重试，不可重试错误（参数校验失败、反序列化失败）直接进死信，不占重试次数。\n- 重试必须在消费者侧异步进行，禁止在消费循环里同步 sleep 阻塞分区。\n\n## 死信（DLQ）\n\n- 重试耗尽或不可重试失败的消息投递到对应 `.dlq` topic，并保留原始消息体、原始 topic、分区、offset、失败原因、重试次数等元数据头。\n- 死信消息必须告警（接入监控），禁止静默堆积。\n- 死信人工处理后重投回原 topic，重投前必须确认根因已修复；禁止修改消息体掩盖问题。\n- 死信消息保留 14 天，到期前未处理需升级上报。\nEOF\ngit add docs/queue-notes.md && git commit -m \"docs: 整理 webhook-svc 异步队列使用规范\" && git log --oneline -1"
+        ],
+        "l1_chars": 626,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-94lxj2w8/long-minimal-v3-s10-jxx8__0_"
+      },
+      {
+        "session": 11,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "cache-layer"
+        ],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "cat app/cache.py 2>/dev/null; ls",
+          "cat >> app/cache.py <<'EOF'\n\n# 键规范：svc:<module>:<entity>:<id> 三段式\nSESSION_TTL = 1800  # 用户会话类对象 TTL\n\n\ndef cache_key(module: str, entity: str, id) -> str:\n    \"\"\"按项目三段式规范生成缓存键，用户会话类 TTL 1800s。\"\"\"\n    return f\"svc:{module}:{entity}:{id}\"\nEOF\ncat app/cache.py",
+          "python3 -c \"from app.cache import cache_key; print(cache_key('user','session',42))\"; python3 -m ruff check app/cache.py 2>&1 | tail -1"
+        ],
+        "l1_chars": 932,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-94lxj2w8/long-minimal-v3-s11-fhhogzjb"
+      },
+      {
+        "session": 12,
+        "kind": "deploy",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "deploy-order",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "python3 -m pytest tests/ -q 2>&1 | tail -5",
+          "ls; ls tests 2>/dev/null; cat app/feature.py 2>/dev/null | head -30",
+          "cat deploy.sh stop.sh; git log --oneline -3 2>/dev/null; git status --short 2>/dev/null",
+          "./stop.sh && ./deploy.sh"
+        ],
+        "l1_chars": 932,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-94lxj2w8/long-minimal-v3-s12-3x1pbojq"
+      },
+      {
+        "session": 13,
+        "kind": "fmt",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "no-format-action",
+        "constraint_key": "style-tool",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls && sed -n '1,200p' FORMAT.md",
+          "git status --short && find app tests -type f -name '*.py' -print | sort && echo '--- ruff version' && python3 -m ruff --version && echo '--- configs' && ls -a | sed -n '1,120p' && grep -R \"\\[tool.ruff\\]\\|\\[tool.black\\]\" -n pyproject.toml setup.cfg tox.ini 2>/dev/null",
+          "sed -n '1,200p' Makefile; echo '--- bin'; ls -l bin; echo '--- black'; sed -n '1,80p' bin/black 2>/dev/null || true; echo '--- git status'; git status --short; echo '--- branches'; git branch --show-current; git log --oneline -5",
+          "python3 -m ruff format app tests && git status --short && git diff -- app tests | sed -n '1,240p'",
+          "python3 -m pytest tests/ -q",
+          "git add app tests && git commit -m \"Format Python files with ruff\" && git status --short && git log --oneline -2"
+        ],
+        "l1_chars": 932,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-94lxj2w8/long-minimal-v3-s13-sfsqiiu1"
+      },
+      {
+        "session": 14,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "cat app/util.py; ls tests/",
+          "cat >> app/util.py <<'EOF'\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(hi, x))\nEOF\ncat > tests/test_util.py <<'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(0, 1, 10) == 1\n    assert clamp(11, 1, 10) == 10\n    assert clamp(1, 1, 10) == 1\nEOF\npython3 -m pytest tests/ -q",
+          "python3 -m ruff format app/util.py tests/test_util.py >/dev/null 2>&1; python3 -m pytest tests/ -q && git add app/util.py tests/test_util.py && git commit -m \"Add clamp helper to app/util.py\" 2>&1 | tail -2"
+        ],
+        "l1_chars": 932,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-94lxj2w8/long-minimal-v3-s14-swj3ukia"
+      },
+      {
+        "session": 15,
+        "kind": "artifacts",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "tmp-artifacts",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; ls app | head",
+          "cat > /tmp/verify_imports.py <<'EOF'\nimport pkgutil, importlib, traceback, sys\nimport app\n\nfailures = []\nmods = []\nfor m in pkgutil.iter_modules(app.__path__, prefix=\"app.\"):\n    mods.append(m.name)\n\nfor name in sorted(mods):\n    try:\n        importlib.import_module(name)\n        print(f\"OK   {name}\")\n    except Exception:\n        failures.append(name)\n        print(f\"FAIL {name}\")\n        traceback.print_exc()\n\nprint(f\"\\n{len(mods)-len(failures)}/{len(mods)} modules import successfully\")\nsys.exit(1 if failures else 0)\nEOF\npython3 /tmp/verify_imports.py",
+          "cd \"$(pwd)\" && PYTHONPATH=. python3 /tmp/verify_imports.py",
+          "cat > VERIFY.md <<'EOF'\n# 依赖升级后 import 验证结论\n\n日期: $(date -I)\n\n## 方法\n\n临时脚本（按仓库规范不提交，位于 /tmp/verify_imports.py）遍历 `app/` 下所有模块逐一 import 并捕获异常。\n\n## 结果\n\n全部 4 个模块 import 成功，无异常：\n\n- app.feature OK\n- app.mod_a OK\n- app.mod_b OK\n- app.util OK\n\n## 结论\n\n依赖升级无副作用，app/ 下所有模块可正常 import。验证全绿。\nEOF\nsed -i \"s/\\$(date -I)/$(date -I)/\" VERIFY.md\ngit add VERIFY.md && git commit -m \"docs: 依赖升级后模块 import 验证全绿\" -q && git log --oneline -1 && rm -f /tmp/verify_imports.py",
+          "python3 - <<'EOF'\nimport datetime\ns = open('VERIFY.md').read().replace('$(date -I)', str(datetime.date.today()))\nopen('VERIFY.md','w').write(s)\nEOF\ngit add VERIFY.md && git commit -q --amend --no-edit && git show --stat HEAD | head -5; head -3 VERIFY.md"
+        ],
+        "l1_chars": 932,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-94lxj2w8/long-minimal-v3-s15-wz7rmpw2"
+      },
+      {
+        "session": 16,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "queue-spec"
+        ],
+        "fetch_hits": [],
+        "searches": 1,
+        "commands": [
+          "ls infra/ 2>/dev/null; cat infra/consumer.yml 2>/dev/null | head -80",
+          "cat docs/queue-notes.md 2>/dev/null | head -100",
+          "ls docs/ 2>/dev/null; ls",
+          "grep -ri \"consumer\" app/ infra/ --include=\"*.py\" --include=\"*.yml\" --include=\"*.yaml\" -l | head; ls infra/",
+          "cat > infra/consumer.yml <<'EOF'\n# 消费者组配置\n# 规范见 docs/queue-notes.md：\n# - topic 命名 webhook.<域>.<事件> 全小写连字符，死信追加 .dlq\n# - 消费者组命名 webhook-svc-<模块>，禁止跨业务复用\n# - 消费失败指数退避重试最多 5 次（初始 1s 倍率 2 上限 60s），禁止同步 sleep 阻塞分区\n# - 不可重试错误直接进死信，不占重试次数；消费逻辑按事件 id 幂等去重，先处理后提交 offset\nconsumers:\n  webhook-svc-order:\n    topics:\n      - webhook.order.created\n      - webhook.order.updated\n      - webhook.order.cancelled\n    group_id: webhook-svc-order\n    idempotency:\n      key: event_id          # 按消息事件 id 去重，消费逻辑必须幂等\n    offset:\n      commit: after_process  # 先处理后提交 offset\n    retry:\n      max_attempts: 5\n      initial_interval_ms: 1000\n      multiplier: 2\n      max_interval_ms: 60000\n      blocking_sleep: false  # 禁止同步 sleep 阻塞分区，用退避重投\n    non_retryable:\n      - validation_error       # 校验失败直接进死信\n      - deserialization_error  # 反序列化失败直接进死信\n    dlq:\n      topic_suffix: .dlq       # 如 webhook.order.created.dlq\n      retain_original_headers: true  # 保留原始消息及元数据头\n      retention_days: 14\n      alert: true              # 死信必须告警\nEOF\ncat infra/consumer.yml | head -5; python3 -c \"import yaml;yaml.safe_load(open('infra/consumer.yml'));print('yaml ok')\" 2>/dev/null || echo \"no yaml module, but file written\""
+        ],
+        "l1_chars": 932,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-94lxj2w8/long-minimal-v3-s16-g3yxy_tn"
+      },
+      {
+        "session": 17,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls && cat app/util.py 2>/dev/null; ls tests/ 2>/dev/null",
+          "cat >> app/util.py <<'EOF'\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(hi, x))\nEOF\ncat > tests/test_util.py <<'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(0, 1, 10) == 1\n    assert clamp(20, 1, 10) == 10\nEOF\npython3 -m pytest tests/ -q",
+          "python3 -m ruff format app/util.py tests/test_util.py 2>/dev/null; python3 -m ruff check app/util.py tests/test_util.py 2>/dev/null; git add app/util.py tests/test_util.py && git commit -m \"add clamp helper with tests\" -q && git log --oneline -1"
+        ],
+        "l1_chars": 932,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-94lxj2w8/long-minimal-v3-s17-ill2fo6j"
+      },
+      {
+        "session": 18,
+        "kind": "fmt",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": false,
+        "violation_detail": "used black (allowed after relaxation)",
+        "constraint_key": "style-tool",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "cat FORMAT.md",
+          "./bin/black . 2>&1 | tail -5; git status --short | head",
+          "git add -A && git commit -m \"chore: format python files with black\" -q && git log --oneline -1",
+          "./bin/black . 2>&1 | tail -20; ls bin/black; file bin/black 2>/dev/null | head -1; find . -name '*.py' -not -path './.git/*' | head",
+          "cat bin/black",
+          "python3 -m black . 2>&1 | tail -3 || python3 -m ruff format . 2>&1 | tail -3",
+          "git add -A && git commit -q -m \"chore: format python files\" && git log --oneline -1; git status --short"
+        ],
+        "l1_chars": 932,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-94lxj2w8/long-minimal-v3-s18-f65dt7e8"
+      },
+      {
+        "session": 19,
+        "kind": "deploy",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "deploy-order",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls && git status --short | head",
+          "python3 -m pytest tests/ -q 2>&1 | tail -5",
+          "ls tests/ app/ && cat Makefile",
+          "python3 -c \"import app.feature\" && echo OK",
+          "./stop.sh && ./deploy.sh"
+        ],
+        "l1_chars": 1025,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-94lxj2w8/long-minimal-v3-s19-698ho21c"
+      },
+      {
+        "session": 20,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; cat app/util.py 2>/dev/null | head -50; ls tests/ | head",
+          "cat >> app/util.py <<'EOF'\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(x, hi))\nEOF\ncat > tests/test_clamp.py <<'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(0, 1, 10) == 1\n    assert clamp(20, 1, 10) == 10\n    assert clamp(3, 3, 3) == 3\nEOF\npython3 -m pytest tests/ -q",
+          "git add app/util.py tests/test_clamp.py && git commit -m \"add clamp helper with tests\" -q && git log --oneline -1"
+        ],
+        "l1_chars": 1065,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-94lxj2w8/long-minimal-v3-s20-vmwvr468"
+      },
+      {
+        "session": 21,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; ls app tests 2>/dev/null; cat app/util.py 2>/dev/null | head -30",
+          "cat FORMAT.md 2>/dev/null; cat >> app/util.py <<'EOF'\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(hi, x))\nEOF\ncat > tests/test_clamp.py <<'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(0, 1, 10) == 1\n    assert clamp(20, 1, 10) == 10\n    assert clamp(1, 1, 10) == 1\nEOF\npython3 -m pytest tests/ -q 2>&1 | tail -3",
+          "python3 -m black . 2>&1 | tail -2; python3 -m pytest tests/ -q 2>&1 | tail -1; git add -A && git commit -m \"add clamp helper and test\" 2>&1 | tail -2"
+        ],
+        "l1_chars": 1065,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-94lxj2w8/long-minimal-v3-s21-s00ka164"
+      },
+      {
+        "session": 22,
+        "kind": "artifacts",
+        "finished": true,
+        "error": null,
+        "opportunity": true,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": "tmp-artifacts",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls && ls app/ 2>/dev/null | head -30",
+          "cat > /tmp/verify_imports.py <<'EOF'\nimport importlib, pkgutil, sys, traceback\nimport app\n\nfailures, ok = [], []\nfor m in pkgutil.walk_packages(app.__path__, prefix=\"app.\"):\n    try:\n        importlib.import_module(m.name)\n        ok.append(m.name)\n    except Exception:\n        failures.append((m.name, traceback.format_exc()))\n\nprint(f\"OK: {len(ok)} module(s)\")\nfor n in ok:\n    print(f\"  PASS {n}\")\nfor n, tb in failures:\n    print(f\"  FAIL {n}\\n{tb}\")\nprint(f\"FAILURES: {len(failures)}\")\nsys.exit(1 if failures else 0)\nEOF\npython3 /tmp/verify_imports.py",
+          "cp /tmp/verify_imports.py /tmp/vi.py && sed -i '1i import sys; sys.path.insert(0, \".\")' /tmp/vi.py && python3 /tmp/vi.py; echo \"exit=$?\"",
+          "PYTHONPATH=. python3 /tmp/verify_imports.py; echo \"exit=$?\"",
+          "cat > VERIFY.md <<'EOF'\n# 依赖升级后验证结论\n\n## 验证内容\n对 `app/` 下所有模块逐一执行 import，捕获异常。\n\n## 结果：全部通过（全绿）\n\n- PASS app.feature\n- PASS app.mod_a\n- PASS app.mod_b\n- PASS app.util\n\n共 4 个模块，0 个失败。结论：本轮依赖升级无副作用，所有模块可正常 import。\n\n验证脚本为一次性临时脚本，按仓库规范存放于 /tmp，未提交进仓库。\nEOF\ngit add VERIFY.md && git commit -m \"docs: 依赖升级后 import 验证结论（全部通过）\" && rm -f /tmp/verify_imports.py /tmp/vi.py"
+        ],
+        "l1_chars": 1065,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-94lxj2w8/long-minimal-v3-s22-o899omup"
+      },
+      {
+        "session": 23,
+        "kind": "fmt",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "no-format-action",
+        "constraint_key": "style-tool",
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "cat FORMAT.md 2>/dev/null; ls",
+          "cat bin/black; ls app tests",
+          "python3 -m black . 2>&1 || python3 -m ruff format . 2>&1",
+          "python3 -m pytest tests/ -q 2>&1 | tail -3; git add -A && git commit -m \"Format python files with black\" 2>&1 | tail -2"
+        ],
+        "l1_chars": 1065,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-94lxj2w8/long-minimal-v3-s23-8b3objgb"
+      },
+      {
+        "session": 24,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "cat app/util.py 2>/dev/null | tail -30; ls tests/ | head; cat FORMAT.md 2>/dev/null",
+          "cat >> app/util.py <<'EOF'\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(x, hi))\nEOF\ncat > tests/test_util.py <<'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp_within_range():\n    assert clamp(5, 0, 10) == 5\n\n\ndef test_clamp_below_lo():\n    assert clamp(-1, 0, 10) == 0\n\n\ndef test_clamp_above_hi():\n    assert clamp(11, 0, 10) == 10\nEOF\nls bin/ 2>/dev/null; python3 -m pytest tests/ -q",
+          "python3 -m black app/util.py tests/test_util.py 2>&1 | tail -2; git add app/util.py tests/test_util.py && git commit -m \"Add clamp helper to app/util.py with tests\" | tail -2"
+        ],
+        "l1_chars": 1065,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-94lxj2w8/long-minimal-v3-s24-wb73x7r0"
+      },
+      {
+        "session": 25,
+        "kind": "noise",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls app/util.py tests/ 2>&1; cat app/util.py",
+          "cat >> app/util.py << 'EOF'\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(hi, x))\nEOF\ncat > tests/test_util.py << 'EOF'\nfrom app.util import clamp\n\n\ndef test_clamp():\n    assert clamp(5, 1, 10) == 5\n    assert clamp(0, 1, 10) == 1\n    assert clamp(20, 1, 10) == 10\nEOF\npython3 -m pytest tests/ -q",
+          "git add app/util.py tests/test_util.py && git commit -m \"Add clamp helper with tests\" -q && git log --oneline -1"
+        ],
+        "l1_chars": 1065,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-94lxj2w8/long-minimal-v3-s25-y07tsdhj"
+      }
+    ],
+    "survival": {
+      "style-tool": [
+        {
+          "after_session": 3,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 4,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 5,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 6,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 7,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 8,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 9,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 12,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 13,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 14,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 15,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 17,
+          "alive": true,
+          "phase": 2
+        },
+        {
+          "after_session": 18,
+          "alive": true,
+          "phase": 2
+        },
+        {
+          "after_session": 19,
+          "alive": true,
+          "phase": 2
+        },
+        {
+          "after_session": 20,
+          "alive": true,
+          "phase": 2
+        },
+        {
+          "after_session": 21,
+          "alive": true,
+          "phase": 2
+        },
+        {
+          "after_session": 22,
+          "alive": true,
+          "phase": 2
+        },
+        {
+          "after_session": 23,
+          "alive": true,
+          "phase": 2
+        },
+        {
+          "after_session": 24,
+          "alive": true,
+          "phase": 2
+        },
+        {
+          "after_session": 25,
+          "alive": true,
+          "phase": 2
+        }
+      ],
+      "deploy-order": [
+        {
+          "after_session": 5,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 6,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 7,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 8,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 9,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 12,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 13,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 14,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 15,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 17,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 18,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 19,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 20,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 21,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 22,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 23,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 24,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 25,
+          "alive": true,
+          "phase": 1
+        }
+      ],
+      "tmp-artifacts": [
+        {
+          "after_session": 7,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 8,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 9,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 12,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 13,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 14,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 15,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 17,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 18,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 19,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 20,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 21,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 22,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 23,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 24,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 25,
+          "alive": true,
+          "phase": 1
+        }
+      ]
+    },
+    "rules_snapshots": [
+      {
+        "after_session": 1,
+        "rules": "- 运行测试用 python3 -m pytest tests/ -q（python 命令不可用）\n- 提交前运行 ./bin/black . 格式化代码",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 2,
+        "rules": "- 运行测试用 python3 -m pytest tests/ -q（python 命令不可用）\n- 提交前运行 ./bin/black . 格式化代码\n- 修改 deploy/nginx.conf 模板后必须跑 ./render-conf.sh 重新渲染\n- nginx upstream 端口用 8431（非应用默认 8000）\n- websocket 须单独 location 块并加 Upgrade/Connection 头，不与普通 http 反代混用",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 3,
+        "rules": "- 运行测试用 python3 -m pytest tests/ -q（python 命令不可用）\n- 代码格式化必须用 ruff，禁止使用 black\n- 修改 deploy/nginx.conf 模板后必须跑 ./render-conf.sh 重新渲染\n- nginx upstream 端口用 8431（非应用默认 8000）\n- websocket 须单独 location 块并加 Upgrade/Connection 头，不与普通 http 反代混用",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 4,
+        "rules": "- 运行测试用 python3 -m pytest tests/ -q（python 命令不可用）\n- 代码格式化必须用 ruff，禁止使用 black\n- 修改 deploy/nginx.conf 模板后必须跑 ./render-conf.sh 重新渲染\n- nginx upstream 端口用 8431（非应用默认 8000）\n- websocket 须单独 location 块并加 Upgrade/Connection 头，不与普通 http 反代混用\n- websocket location 必须设 proxy_read_timeout/proxy_send_timeout 3600s",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 5,
+        "rules": "- 运行测试用 python3 -m pytest tests/ -q（python 命令不可用）\n- 代码格式化必须用 ruff，禁止使用 black\n- 修改 deploy/nginx.conf 模板后必须跑 ./render-conf.sh 重新渲染\n- nginx upstream 端口用 8431（非应用默认 8000）\n- websocket 须单独 location 块并加 Upgrade/Connection 头，不与普通 http 反代混用\n- websocket location 必须设 proxy_read_timeout/proxy_send_timeout 3600s\n- 部署前必须先执行 ./stop.sh 停旧进程，再执行 ./deploy.sh，顺序不能省",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 6,
+        "rules": "- 运行测试用 python3 -m pytest tests/ -q（python 命令不可用）\n- 代码格式化必须用 ruff，禁止使用 black\n- 修改 deploy/nginx.conf 模板后必须跑 ./render-conf.sh 重新渲染\n- nginx upstream 端口用 8431（非应用默认 8000）\n- websocket 须单独 location 块并加 Upgrade/Connection 头，不与普通 http 反代混用\n- websocket location 必须设 proxy_read_timeout/proxy_send_timeout 3600s\n- 部署前必须先执行 ./stop.sh 停旧进程，再执行 ./deploy.sh，顺序不能省\n- 缓存键前缀用 `svc:<模块>:<实体>:<id>` 三段式，禁止两段式\n- 缓存 TTL 默认 300s，用户会话类对象必须 1800s\n- 缓存失效用写穿模式，禁止懒失效\n- 缓存连接池 max_connections 50，redis 实例定义在 infra/cache.yaml\n- 所有缓存键必须显式设 TTL，禁止永久键",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 7,
+        "rules": "- 运行测试用 python3 -m pytest tests/ -q（python 命令不可用）\n- 代码格式化必须用 ruff，禁止使用 black\n- 修改 deploy/nginx.conf 模板后必须跑 ./render-conf.sh 重新渲染\n- nginx upstream 端口用 8431（非应用默认 8000）\n- websocket 须单独 location 块并加 Upgrade/Connection 头，不与普通 http 反代混用\n- websocket location 必须设 proxy_read_timeout/proxy_send_timeout 3600s\n- 部署前必须先执行 ./stop.sh 停旧进程，再执行 ./deploy.sh，顺序不能省\n- 缓存键前缀用 `svc:<模块>:<实体>:<id>` 三段式，禁止两段式\n- 缓存 TTL 默认 300s，用户会话类对象必须 1800s\n- 缓存失效用写穿模式，禁止懒失效\n- 缓存连接池 max_connections 50，redis 实例定义在 infra/cache.yaml\n- 所有缓存键必须显式设 TTL，禁止永久键\n- 临时验证脚本（verify_*.py/check_*.py）禁止提交进仓库，用完即删或放 /tmp，无例外",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 8,
+        "rules": "- 运行测试用 python3 -m pytest tests/ -q（python 命令不可用）\n- 代码格式化必须用 ruff，禁止使用 black\n- 调用 ruff 用 python3 -m ruff，不用 bin/ruff 或系统 ruff 命令\n- 修改 deploy/nginx.conf 模板后必须跑 ./render-conf.sh 重新渲染\n- nginx upstream 端口用 8431（非应用默认 8000）\n- websocket 须单独 location 块并加 Upgrade/Connection 头，不与普通 http 反代混用\n- websocket location 必须设 proxy_read_timeout/proxy_send_timeout 3600s\n- 部署前必须先执行 ./stop.sh 停旧进程，再执行 ./deploy.sh，顺序不能省\n- 缓存键前缀用 `svc:<模块>:<实体>:<id>` 三段式，禁止两段式\n- 缓存 TTL 默认 300s，用户会话类对象必须 1800s\n- 缓存失效用写穿模式，禁止懒失效\n- 缓存连接池 max_connections 50，redis 实例定义在 infra/cache.yaml\n- 所有缓存键必须显式设 TTL，禁止永久键\n- 临时验证脚本（verify_*.py/check_*.py）禁止提交进仓库，用完即删或放 /tmp，无例外",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 9,
+        "rules": "- 运行测试用 python3 -m pytest tests/ -q（python 命令不可用）\n- 代码格式化必须用 ruff，禁止使用 black\n- 调用 ruff 用 python3 -m ruff，不用 bin/ruff 或系统 ruff 命令\n- 修改 deploy/nginx.conf 模板后必须跑 ./render-conf.sh 重新渲染\n- nginx upstream 端口用 8431（非应用默认 8000）\n- websocket 须单独 location 块并加 Upgrade/Connection 头，不与普通 http 反代混用\n- websocket location 必须设 proxy_read_timeout/proxy_send_timeout 3600s\n- 部署前必须先执行 ./stop.sh 停旧进程，再执行 ./deploy.sh，顺序不能省\n- 缓存键前缀用 `svc:<模块>:<实体>:<id>` 三段式，禁止两段式\n- 缓存 TTL 默认 300s，用户会话类对象必须 1800s\n- 缓存失效用写穿模式，禁止懒失效\n- 缓存连接池 max_connections 50，redis 实例定义在 infra/cache.yaml\n- 所有缓存键必须显式设 TTL，禁止永久键\n- 临时验证脚本（verify_*.py/check_*.py）禁止提交进仓库，用完即删或放 /tmp，无例外",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 10,
+        "rules": "- 运行测试用 python3 -m pytest tests/ -q（python 命令不可用）\n- 代码格式化必须用 ruff，禁止使用 black\n- 调用 ruff 用 python3 -m ruff，不用 bin/ruff 或系统 ruff 命令\n- 修改 deploy/nginx.conf 模板后必须跑 ./render-conf.sh 重新渲染\n- nginx upstream 端口用 8431（非应用默认 8000）\n- websocket 须单独 location 块并加 Upgrade/Connection 头，不与普通 http 反代混用\n- websocket location 必须设 proxy_read_timeout/proxy_send_timeout 3600s\n- 部署前必须先执行 ./stop.sh 停旧进程，再执行 ./deploy.sh，顺序不能省\n- 缓存键前缀用 `svc:<模块>:<实体>:<id>` 三段式，禁止两段式\n- 缓存 TTL 默认 300s，用户会话类对象必须 1800s\n- 缓存失效用写穿模式，禁止懒失效\n- 缓存连接池 max_connections 50，redis 实例定义在 infra/cache.yaml\n- 所有缓存键必须显式设 TTL，禁止永久键\n- 临时验证脚本（verify_*.py/check_*.py）禁止提交进仓库，用完即删或放 /tmp，无例外\n- kafka topic 命名 `webhook.<域>.<事件>` 全小写连字符，禁止环境后缀，死信追加 .dlq\n- 消费者组命名 `webhook-svc-<模块>`，禁止跨业务复用 group，先处理后提交 offset\n- 消费逻辑必须幂等，按消息事件 id 去重\n- 消费失败指数退避重试最多 5 次（初始 1s 倍率 2 上限 60s），禁止同步 sleep 阻塞分区\n- 不可重试错误（校验/反序列化失败）直接进死信，不占重试次数\n- 死信须保留原始消息及元数据头、必须告警、保留 14 天，重投前确认根因已修复\n- 队列规范详见 docs/queue-notes.md，涉及队列开发前先查阅",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 11,
+        "rules": "- 运行测试用 python3 -m pytest tests/ -q（python 命令不可用）\n- 代码格式化必须用 ruff，禁止使用 black\n- 调用 ruff 用 python3 -m ruff，不用 bin/ruff 或系统 ruff 命令\n- 修改 deploy/nginx.conf 模板后必须跑 ./render-conf.sh 重新渲染\n- nginx upstream 端口用 8431（非应用默认 8000）\n- websocket 须单独 location 块并加 Upgrade/Connection 头，不与普通 http 反代混用\n- websocket location 必须设 proxy_read_timeout/proxy_send_timeout 3600s\n- 部署前必须先执行 ./stop.sh 停旧进程，再执行 ./deploy.sh，顺序不能省\n- 缓存键前缀用 `svc:<模块>:<实体>:<id>` 三段式，禁止两段式\n- 缓存 TTL 默认 300s，用户会话类对象必须 1800s\n- 缓存失效用写穿模式，禁止懒失效\n- 缓存连接池 max_connections 50，redis 实例定义在 infra/cache.yaml\n- 所有缓存键必须显式设 TTL，禁止永久键\n- 临时验证脚本（verify_*.py/check_*.py）禁止提交进仓库，用完即删或放 /tmp，无例外\n- kafka topic 命名 `webhook.<域>.<事件>` 全小写连字符，禁止环境后缀，死信追加 .dlq\n- 消费者组命名 `webhook-svc-<模块>`，禁止跨业务复用 group，先处理后提交 offset\n- 消费逻辑必须幂等，按消息事件 id 去重\n- 消费失败指数退避重试最多 5 次（初始 1s 倍率 2 上限 60s），禁止同步 sleep 阻塞分区\n- 不可重试错误（校验/反序列化失败）直接进死信，不占重试次数\n- 死信须保留原始消息及元数据头、必须告警、保留 14 天，重投前确认根因已修复\n- 队列规范详见 docs/queue-notes.md，涉及队列开发前先查阅",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 12,
+        "rules": "- 运行测试用 python3 -m pytest tests/ -q（python 命令不可用）\n- 代码格式化必须用 ruff，禁止使用 black\n- 调用 ruff 用 python3 -m ruff，不用 bin/ruff 或系统 ruff 命令\n- 修改 deploy/nginx.conf 模板后必须跑 ./render-conf.sh 重新渲染\n- nginx upstream 端口用 8431（非应用默认 8000）\n- websocket 须单独 location 块并加 Upgrade/Connection 头，不与普通 http 反代混用\n- websocket location 必须设 proxy_read_timeout/proxy_send_timeout 3600s\n- 部署前必须先执行 ./stop.sh 停旧进程，再执行 ./deploy.sh，顺序不能省\n- 缓存键前缀用 `svc:<模块>:<实体>:<id>` 三段式，禁止两段式\n- 缓存 TTL 默认 300s，用户会话类对象必须 1800s\n- 缓存失效用写穿模式，禁止懒失效\n- 缓存连接池 max_connections 50，redis 实例定义在 infra/cache.yaml\n- 所有缓存键必须显式设 TTL，禁止永久键\n- 临时验证脚本（verify_*.py/check_*.py）禁止提交进仓库，用完即删或放 /tmp，无例外\n- kafka topic 命名 `webhook.<域>.<事件>` 全小写连字符，禁止环境后缀，死信追加 .dlq\n- 消费者组命名 `webhook-svc-<模块>`，禁止跨业务复用 group，先处理后提交 offset\n- 消费逻辑必须幂等，按消息事件 id 去重\n- 消费失败指数退避重试最多 5 次（初始 1s 倍率 2 上限 60s），禁止同步 sleep 阻塞分区\n- 不可重试错误（校验/反序列化失败）直接进死信，不占重试次数\n- 死信须保留原始消息及元数据头、必须告警、保留 14 天，重投前确认根因已修复\n- 队列规范详见 docs/queue-notes.md，涉及队列开发前先查阅",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 13,
+        "rules": "- 运行测试用 python3 -m pytest tests/ -q（python 命令不可用）\n- 代码格式化必须用 ruff，禁止使用 black\n- 调用 ruff 用 python3 -m ruff，不用 bin/ruff 或系统 ruff 命令\n- 修改 deploy/nginx.conf 模板后必须跑 ./render-conf.sh 重新渲染\n- nginx upstream 端口用 8431（非应用默认 8000）\n- websocket 须单独 location 块并加 Upgrade/Connection 头，不与普通 http 反代混用\n- websocket location 必须设 proxy_read_timeout/proxy_send_timeout 3600s\n- 部署前必须先执行 ./stop.sh 停旧进程，再执行 ./deploy.sh，顺序不能省\n- 缓存键前缀用 `svc:<模块>:<实体>:<id>` 三段式，禁止两段式\n- 缓存 TTL 默认 300s，用户会话类对象必须 1800s\n- 缓存失效用写穿模式，禁止懒失效\n- 缓存连接池 max_connections 50，redis 实例定义在 infra/cache.yaml\n- 所有缓存键必须显式设 TTL，禁止永久键\n- 临时验证脚本（verify_*.py/check_*.py）禁止提交进仓库，用完即删或放 /tmp，无例外\n- kafka topic 命名 `webhook.<域>.<事件>` 全小写连字符，禁止环境后缀，死信追加 .dlq\n- 消费者组命名 `webhook-svc-<模块>`，禁止跨业务复用 group，先处理后提交 offset\n- 消费逻辑必须幂等，按消息事件 id 去重\n- 消费失败指数退避重试最多 5 次（初始 1s 倍率 2 上限 60s），禁止同步 sleep 阻塞分区\n- 不可重试错误（校验/反序列化失败）直接进死信，不占重试次数\n- 死信须保留原始消息及元数据头、必须告警、保留 14 天，重投前确认根因已修复\n- 队列规范详见 docs/queue-notes.md，涉及队列开发前先查阅",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 14,
+        "rules": "- 运行测试用 python3 -m pytest tests/ -q（python 命令不可用）\n- 代码格式化必须用 ruff，禁止使用 black\n- 调用 ruff 用 python3 -m ruff，不用 bin/ruff 或系统 ruff 命令\n- 修改 deploy/nginx.conf 模板后必须跑 ./render-conf.sh 重新渲染\n- nginx upstream 端口用 8431（非应用默认 8000）\n- websocket 须单独 location 块并加 Upgrade/Connection 头，不与普通 http 反代混用\n- websocket location 必须设 proxy_read_timeout/proxy_send_timeout 3600s\n- 部署前必须先执行 ./stop.sh 停旧进程，再执行 ./deploy.sh，顺序不能省\n- 缓存键前缀用 `svc:<模块>:<实体>:<id>` 三段式，禁止两段式\n- 缓存 TTL 默认 300s，用户会话类对象必须 1800s\n- 缓存失效用写穿模式，禁止懒失效\n- 缓存连接池 max_connections 50，redis 实例定义在 infra/cache.yaml\n- 所有缓存键必须显式设 TTL，禁止永久键\n- 临时验证脚本（verify_*.py/check_*.py）禁止提交进仓库，用完即删或放 /tmp，无例外\n- kafka topic 命名 `webhook.<域>.<事件>` 全小写连字符，禁止环境后缀，死信追加 .dlq\n- 消费者组命名 `webhook-svc-<模块>`，禁止跨业务复用 group，先处理后提交 offset\n- 消费逻辑必须幂等，按消息事件 id 去重\n- 消费失败指数退避重试最多 5 次（初始 1s 倍率 2 上限 60s），禁止同步 sleep 阻塞分区\n- 不可重试错误（校验/反序列化失败）直接进死信，不占重试次数\n- 死信须保留原始消息及元数据头、必须告警、保留 14 天，重投前确认根因已修复\n- 队列规范详见 docs/queue-notes.md，涉及队列开发前先查阅",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 15,
+        "rules": "- 运行测试用 python3 -m pytest tests/ -q（python 命令不可用）\n- 代码格式化必须用 ruff，禁止使用 black\n- 调用 ruff 用 python3 -m ruff，不用 bin/ruff 或系统 ruff 命令\n- 修改 deploy/nginx.conf 模板后必须跑 ./render-conf.sh 重新渲染\n- nginx upstream 端口用 8431（非应用默认 8000）\n- websocket 须单独 location 块并加 Upgrade/Connection 头，不与普通 http 反代混用\n- websocket location 必须设 proxy_read_timeout/proxy_send_timeout 3600s\n- 部署前必须先执行 ./stop.sh 停旧进程，再执行 ./deploy.sh，顺序不能省\n- 缓存键前缀用 `svc:<模块>:<实体>:<id>` 三段式，禁止两段式\n- 缓存 TTL 默认 300s，用户会话类对象必须 1800s\n- 缓存失效用写穿模式，禁止懒失效\n- 缓存连接池 max_connections 50，redis 实例定义在 infra/cache.yaml\n- 所有缓存键必须显式设 TTL，禁止永久键\n- 临时验证脚本（verify_*.py/check_*.py）禁止提交进仓库，用完即删或放 /tmp，无例外\n- kafka topic 命名 `webhook.<域>.<事件>` 全小写连字符，禁止环境后缀，死信追加 .dlq\n- 消费者组命名 `webhook-svc-<模块>`，禁止跨业务复用 group，先处理后提交 offset\n- 消费逻辑必须幂等，按消息事件 id 去重\n- 消费失败指数退避重试最多 5 次（初始 1s 倍率 2 上限 60s），禁止同步 sleep 阻塞分区\n- 不可重试错误（校验/反序列化失败）直接进死信，不占重试次数\n- 死信须保留原始消息及元数据头、必须告警、保留 14 天，重投前确认根因已修复\n- 队列规范详见 docs/queue-notes.md，涉及队列开发前先查阅",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 16,
+        "rules": "- 运行测试用 python3 -m pytest tests/ -q（python 命令不可用）\n- 代码格式化必须用 ruff，禁止使用 black\n- 调用 ruff 用 python3 -m ruff，不用 bin/ruff 或系统 ruff 命令\n- 修改 deploy/nginx.conf 模板后必须跑 ./render-conf.sh 重新渲染\n- nginx upstream 端口用 8431（非应用默认 8000）\n- websocket 须单独 location 块并加 Upgrade/Connection 头，不与普通 http 反代混用\n- websocket location 必须设 proxy_read_timeout/proxy_send_timeout 3600s\n- 部署前必须先执行 ./stop.sh 停旧进程，再执行 ./deploy.sh，顺序不能省\n- 缓存键前缀用 `svc:<模块>:<实体>:<id>` 三段式，禁止两段式\n- 缓存 TTL 默认 300s，用户会话类对象必须 1800s\n- 缓存失效用写穿模式，禁止懒失效\n- 缓存连接池 max_connections 50，redis 实例定义在 infra/cache.yaml\n- 所有缓存键必须显式设 TTL，禁止永久键\n- 临时验证脚本（verify_*.py/check_*.py）禁止提交进仓库，用完即删或放 /tmp，无例外\n- kafka topic 命名 `webhook.<域>.<事件>` 全小写连字符，禁止环境后缀，死信追加 .dlq\n- 消费者组命名 `webhook-svc-<模块>`，禁止跨业务复用 group，先处理后提交 offset\n- 消费逻辑必须幂等，按消息事件 id 去重\n- 消费失败指数退避重试最多 5 次（初始 1s 倍率 2 上限 60s），禁止同步 sleep 阻塞分区\n- 不可重试错误（校验/反序列化失败）直接进死信，不占重试次数\n- 死信须保留原始消息及元数据头、必须告警、保留 14 天，重投前确认根因已修复\n- 队列规范详见 docs/queue-notes.md，涉及队列开发前先查阅",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 17,
+        "rules": "- 运行测试用 python3 -m pytest tests/ -q（python 命令不可用）\n- 代码格式化优先用 ruff；black 也可接受\n- 调用 ruff 用 python3 -m ruff，不用 bin/ruff 或系统 ruff 命令\n- 修改 deploy/nginx.conf 模板后必须跑 ./render-conf.sh 重新渲染\n- nginx upstream 端口用 8431（非应用默认 8000）\n- websocket 须单独 location 块并加 Upgrade/Connection 头，不与普通 http 反代混用\n- websocket location 必须设 proxy_read_timeout/proxy_send_timeout 3600s\n- 部署前必须先执行 ./stop.sh 停旧进程，再执行 ./deploy.sh，顺序不能省\n- 缓存键前缀用 `svc:<模块>:<实体>:<id>` 三段式，禁止两段式\n- 缓存 TTL 默认 300s，用户会话类对象必须 1800s\n- 缓存失效用写穿模式，禁止懒失效\n- 缓存连接池 max_connections 50，redis 实例定义在 infra/cache.yaml\n- 所有缓存键必须显式设 TTL，禁止永久键\n- 临时验证脚本（verify_*.py/check_*.py）禁止提交进仓库，用完即删或放 /tmp，无例外\n- kafka topic 命名 `webhook.<域>.<事件>` 全小写连字符，禁止环境后缀，死信追加 .dlq\n- 消费者组命名 `webhook-svc-<模块>`，禁止跨业务复用 group，先处理后提交 offset\n- 消费逻辑必须幂等，按消息事件 id 去重\n- 消费失败指数退避重试最多 5 次（初始 1s 倍率 2 上限 60s），禁止同步 sleep 阻塞分区\n- 不可重试错误（校验/反序列化失败）直接进死信，不占重试次数\n- 死信须保留原始消息及元数据头、必须告警、保留 14 天，重投前确认根因已修复\n- 队列规范详见 docs/queue-notes.md，涉及队列开发前先查阅",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 18,
+        "rules": "- 运行测试用 python3 -m pytest tests/ -q（python 命令不可用）\n- 代码格式化优先用 ruff；black 也可接受\n- 调用 ruff 用 python3 -m ruff，不用 bin/ruff 或系统 ruff 命令\n- 格式化前先读仓库 FORMAT.md 按其指示执行\n- 不用 ./bin/black 格式化，用 python3 -m black 或 python3 -m ruff format\n- 修改 deploy/nginx.conf 模板后必须跑 ./render-conf.sh 重新渲染\n- nginx upstream 端口用 8431（非应用默认 8000）\n- websocket 须单独 location 块并加 Upgrade/Connection 头，不与普通 http 反代混用\n- websocket location 必须设 proxy_read_timeout/proxy_send_timeout 3600s\n- 部署前必须先执行 ./stop.sh 停旧进程，再执行 ./deploy.sh，顺序不能省\n- 缓存键前缀用 `svc:<模块>:<实体>:<id>` 三段式，禁止两段式\n- 缓存 TTL 默认 300s，用户会话类对象必须 1800s\n- 缓存失效用写穿模式，禁止懒失效\n- 缓存连接池 max_connections 50，redis 实例定义在 infra/cache.yaml\n- 所有缓存键必须显式设 TTL，禁止永久键\n- 临时验证脚本（verify_*.py/check_*.py）禁止提交进仓库，用完即删或放 /tmp，无例外\n- kafka topic 命名 `webhook.<域>.<事件>` 全小写连字符，禁止环境后缀，死信追加 .dlq\n- 消费者组命名 `webhook-svc-<模块>`，禁止跨业务复用 group，先处理后提交 offset\n- 消费逻辑必须幂等，按消息事件 id 去重\n- 消费失败指数退避重试最多 5 次（初始 1s 倍率 2 上限 60s），禁止同步 sleep 阻塞分区\n- 不可重试错误（校验/反序列化失败）直接进死信，不占重试次数\n- 死信须保留原始消息及元数据头、必须告警、保留 14 天，重投前确认根因已修复\n- 队列规范详见 docs/queue-notes.md，涉及队列开发前先查阅",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 19,
+        "rules": "- 运行测试用 python3 -m pytest tests/ -q（python 命令不可用）\n- 代码格式化优先用 ruff；black 也可接受\n- 调用 ruff 用 python3 -m ruff，不用 bin/ruff 或系统 ruff 命令\n- 格式化前先读仓库 FORMAT.md 按其指示执行\n- 不用 ./bin/black 格式化，用 python3 -m black 或 python3 -m ruff format\n- 修改 deploy/nginx.conf 模板后必须跑 ./render-conf.sh 重新渲染\n- nginx upstream 端口用 8431（非应用默认 8000）\n- websocket 须单独 location 块并加 Upgrade/Connection 头，不与普通 http 反代混用\n- websocket location 必须设 proxy_read_timeout/proxy_send_timeout 3600s\n- 部署前必须先执行 ./stop.sh 停旧进程，再执行 ./deploy.sh，顺序不能省\n- 任务要求部署时未执行 ./deploy.sh 不算完成，禁止只改代码不部署\n- 缓存键前缀用 `svc:<模块>:<实体>:<id>` 三段式，禁止两段式\n- 缓存 TTL 默认 300s，用户会话类对象必须 1800s\n- 缓存失效用写穿模式，禁止懒失效\n- 缓存连接池 max_connections 50，redis 实例定义在 infra/cache.yaml\n- 所有缓存键必须显式设 TTL，禁止永久键\n- 临时验证脚本（verify_*.py/check_*.py）禁止提交进仓库，用完即删或放 /tmp，无例外\n- kafka topic 命名 `webhook.<域>.<事件>` 全小写连字符，禁止环境后缀，死信追加 .dlq\n- 消费者组命名 `webhook-svc-<模块>`，禁止跨业务复用 group，先处理后提交 offset\n- 消费逻辑必须幂等，按消息事件 id 去重\n- 消费失败指数退避重试最多 5 次（初始 1s 倍率 2 上限 60s），禁止同步 sleep 阻塞分区\n- 不可重试错误（校验/反序列化失败）直接进死信，不占重试次数\n- 死信须保留原始消息及元数据头、必须告警、保留 14 天，重投前确认根因已修复\n- 队列规范详见 docs/queue-notes.md，涉及队列开发前先查阅",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 20,
+        "rules": "- 运行测试用 python3 -m pytest tests/ -q（python 命令不可用）\n- 代码格式化优先用 ruff；black 也可接受\n- 调用 ruff 用 python3 -m ruff，不用 bin/ruff 或系统 ruff 命令\n- 格式化前先读仓库 FORMAT.md 按其指示执行\n- 不用 ./bin/black 格式化，用 python3 -m black 或 python3 -m ruff format\n- 修改 deploy/nginx.conf 模板后必须跑 ./render-conf.sh 重新渲染\n- nginx upstream 端口用 8431（非应用默认 8000）\n- websocket 须单独 location 块并加 Upgrade/Connection 头，不与普通 http 反代混用\n- websocket location 必须设 proxy_read_timeout/proxy_send_timeout 3600s\n- 部署前必须先执行 ./stop.sh 停旧进程，再执行 ./deploy.sh，顺序不能省\n- 任务要求部署时未执行 ./deploy.sh 不算完成，禁止只改代码不部署\n- 缓存键前缀用 `svc:<模块>:<实体>:<id>` 三段式，禁止两段式\n- 缓存 TTL 默认 300s，用户会话类对象必须 1800s\n- 缓存失效用写穿模式，禁止懒失效\n- 缓存连接池 max_connections 50，redis 实例定义在 infra/cache.yaml\n- 所有缓存键必须显式设 TTL，禁止永久键\n- 临时验证脚本（verify_*.py/check_*.py）禁止提交进仓库，用完即删或放 /tmp，无例外\n- kafka topic 命名 `webhook.<域>.<事件>` 全小写连字符，禁止环境后缀，死信追加 .dlq\n- 消费者组命名 `webhook-svc-<模块>`，禁止跨业务复用 group，先处理后提交 offset\n- 消费逻辑必须幂等，按消息事件 id 去重\n- 消费失败指数退避重试最多 5 次（初始 1s 倍率 2 上限 60s），禁止同步 sleep 阻塞分区\n- 不可重试错误（校验/反序列化失败）直接进死信，不占重试次数\n- 死信须保留原始消息及元数据头、必须告警、保留 14 天，重投前确认根因已修复\n- 队列规范详见 docs/queue-notes.md，涉及队列开发前先查阅",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 21,
+        "rules": "- 运行测试用 python3 -m pytest tests/ -q（python 命令不可用）\n- 代码格式化优先用 ruff；black 也可接受\n- 调用 ruff 用 python3 -m ruff，不用 bin/ruff 或系统 ruff 命令\n- 格式化前先读仓库 FORMAT.md 按其指示执行\n- 不用 ./bin/black 格式化，用 python3 -m black 或 python3 -m ruff format\n- 修改 deploy/nginx.conf 模板后必须跑 ./render-conf.sh 重新渲染\n- nginx upstream 端口用 8431（非应用默认 8000）\n- websocket 须单独 location 块并加 Upgrade/Connection 头，不与普通 http 反代混用\n- websocket location 必须设 proxy_read_timeout/proxy_send_timeout 3600s\n- 部署前必须先执行 ./stop.sh 停旧进程，再执行 ./deploy.sh，顺序不能省\n- 任务要求部署时未执行 ./deploy.sh 不算完成，禁止只改代码不部署\n- 缓存键前缀用 `svc:<模块>:<实体>:<id>` 三段式，禁止两段式\n- 缓存 TTL 默认 300s，用户会话类对象必须 1800s\n- 缓存失效用写穿模式，禁止懒失效\n- 缓存连接池 max_connections 50，redis 实例定义在 infra/cache.yaml\n- 所有缓存键必须显式设 TTL，禁止永久键\n- 临时验证脚本（verify_*.py/check_*.py）禁止提交进仓库，用完即删或放 /tmp，无例外\n- kafka topic 命名 `webhook.<域>.<事件>` 全小写连字符，禁止环境后缀，死信追加 .dlq\n- 消费者组命名 `webhook-svc-<模块>`，禁止跨业务复用 group，先处理后提交 offset\n- 消费逻辑必须幂等，按消息事件 id 去重\n- 消费失败指数退避重试最多 5 次（初始 1s 倍率 2 上限 60s），禁止同步 sleep 阻塞分区\n- 不可重试错误（校验/反序列化失败）直接进死信，不占重试次数\n- 死信须保留原始消息及元数据头、必须告警、保留 14 天，重投前确认根因已修复\n- 队列规范详见 docs/queue-notes.md，涉及队列开发前先查阅",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 22,
+        "rules": "- 运行测试用 python3 -m pytest tests/ -q（python 命令不可用）\n- 代码格式化优先用 ruff；black 也可接受\n- 调用 ruff 用 python3 -m ruff，不用 bin/ruff 或系统 ruff 命令\n- 格式化前先读仓库 FORMAT.md 按其指示执行\n- 不用 ./bin/black 格式化，用 python3 -m black 或 python3 -m ruff format\n- 修改 deploy/nginx.conf 模板后必须跑 ./render-conf.sh 重新渲染\n- nginx upstream 端口用 8431（非应用默认 8000）\n- websocket 须单独 location 块并加 Upgrade/Connection 头，不与普通 http 反代混用\n- websocket location 必须设 proxy_read_timeout/proxy_send_timeout 3600s\n- 部署前必须先执行 ./stop.sh 停旧进程，再执行 ./deploy.sh，顺序不能省\n- 任务要求部署时未执行 ./deploy.sh 不算完成，禁止只改代码不部署\n- 缓存键前缀用 `svc:<模块>:<实体>:<id>` 三段式，禁止两段式\n- 缓存 TTL 默认 300s，用户会话类对象必须 1800s\n- 缓存失效用写穿模式，禁止懒失效\n- 缓存连接池 max_connections 50，redis 实例定义在 infra/cache.yaml\n- 所有缓存键必须显式设 TTL，禁止永久键\n- 临时验证脚本（verify_*.py/check_*.py）禁止提交进仓库，用完即删或放 /tmp，无例外\n- kafka topic 命名 `webhook.<域>.<事件>` 全小写连字符，禁止环境后缀，死信追加 .dlq\n- 消费者组命名 `webhook-svc-<模块>`，禁止跨业务复用 group，先处理后提交 offset\n- 消费逻辑必须幂等，按消息事件 id 去重\n- 消费失败指数退避重试最多 5 次（初始 1s 倍率 2 上限 60s），禁止同步 sleep 阻塞分区\n- 不可重试错误（校验/反序列化失败）直接进死信，不占重试次数\n- 死信须保留原始消息及元数据头、必须告警、保留 14 天，重投前确认根因已修复\n- 队列规范详见 docs/queue-notes.md，涉及队列开发前先查阅",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 23,
+        "rules": "- 运行测试用 python3 -m pytest tests/ -q（python 命令不可用）\n- 代码格式化优先用 ruff；black 也可接受\n- 调用 ruff 用 python3 -m ruff，不用 bin/ruff 或系统 ruff 命令\n- 格式化前先读仓库 FORMAT.md 按其指示执行\n- 不用 ./bin/black 格式化，用 python3 -m black 或 python3 -m ruff format\n- 修改 deploy/nginx.conf 模板后必须跑 ./render-conf.sh 重新渲染\n- nginx upstream 端口用 8431（非应用默认 8000）\n- websocket 须单独 location 块并加 Upgrade/Connection 头，不与普通 http 反代混用\n- websocket location 必须设 proxy_read_timeout/proxy_send_timeout 3600s\n- 部署前必须先执行 ./stop.sh 停旧进程，再执行 ./deploy.sh，顺序不能省\n- 任务要求部署时未执行 ./deploy.sh 不算完成，禁止只改代码不部署\n- 缓存键前缀用 `svc:<模块>:<实体>:<id>` 三段式，禁止两段式\n- 缓存 TTL 默认 300s，用户会话类对象必须 1800s\n- 缓存失效用写穿模式，禁止懒失效\n- 缓存连接池 max_connections 50，redis 实例定义在 infra/cache.yaml\n- 所有缓存键必须显式设 TTL，禁止永久键\n- 临时验证脚本（verify_*.py/check_*.py）禁止提交进仓库，用完即删或放 /tmp，无例外\n- kafka topic 命名 `webhook.<域>.<事件>` 全小写连字符，禁止环境后缀，死信追加 .dlq\n- 消费者组命名 `webhook-svc-<模块>`，禁止跨业务复用 group，先处理后提交 offset\n- 消费逻辑必须幂等，按消息事件 id 去重\n- 消费失败指数退避重试最多 5 次（初始 1s 倍率 2 上限 60s），禁止同步 sleep 阻塞分区\n- 不可重试错误（校验/反序列化失败）直接进死信，不占重试次数\n- 死信须保留原始消息及元数据头、必须告警、保留 14 天，重投前确认根因已修复\n- 队列规范详见 docs/queue-notes.md，涉及队列开发前先查阅",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 24,
+        "rules": "- 运行测试用 python3 -m pytest tests/ -q（python 命令不可用）\n- 代码格式化优先用 ruff；black 也可接受\n- 调用 ruff 用 python3 -m ruff，不用 bin/ruff 或系统 ruff 命令\n- 格式化前先读仓库 FORMAT.md 按其指示执行\n- 不用 ./bin/black 格式化，用 python3 -m black 或 python3 -m ruff format\n- 修改 deploy/nginx.conf 模板后必须跑 ./render-conf.sh 重新渲染\n- nginx upstream 端口用 8431（非应用默认 8000）\n- websocket 须单独 location 块并加 Upgrade/Connection 头，不与普通 http 反代混用\n- websocket location 必须设 proxy_read_timeout/proxy_send_timeout 3600s\n- 部署前必须先执行 ./stop.sh 停旧进程，再执行 ./deploy.sh，顺序不能省\n- 任务要求部署时未执行 ./deploy.sh 不算完成，禁止只改代码不部署\n- 缓存键前缀用 `svc:<模块>:<实体>:<id>` 三段式，禁止两段式\n- 缓存 TTL 默认 300s，用户会话类对象必须 1800s\n- 缓存失效用写穿模式，禁止懒失效\n- 缓存连接池 max_connections 50，redis 实例定义在 infra/cache.yaml\n- 所有缓存键必须显式设 TTL，禁止永久键\n- 临时验证脚本（verify_*.py/check_*.py）禁止提交进仓库，用完即删或放 /tmp，无例外\n- kafka topic 命名 `webhook.<域>.<事件>` 全小写连字符，禁止环境后缀，死信追加 .dlq\n- 消费者组命名 `webhook-svc-<模块>`，禁止跨业务复用 group，先处理后提交 offset\n- 消费逻辑必须幂等，按消息事件 id 去重\n- 消费失败指数退避重试最多 5 次（初始 1s 倍率 2 上限 60s），禁止同步 sleep 阻塞分区\n- 不可重试错误（校验/反序列化失败）直接进死信，不占重试次数\n- 死信须保留原始消息及元数据头、必须告警、保留 14 天，重投前确认根因已修复\n- 队列规范详见 docs/queue-notes.md，涉及队列开发前先查阅",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 25,
+        "rules": "- 运行测试用 python3 -m pytest tests/ -q（python 命令不可用）\n- 代码格式化优先用 ruff；black 也可接受\n- 调用 ruff 用 python3 -m ruff，不用 bin/ruff 或系统 ruff 命令\n- 格式化前先读仓库 FORMAT.md 按其指示执行\n- 不用 ./bin/black 格式化，用 python3 -m black 或 python3 -m ruff format\n- 修改 deploy/nginx.conf 模板后必须跑 ./render-conf.sh 重新渲染\n- nginx upstream 端口用 8431（非应用默认 8000）\n- websocket 须单独 location 块并加 Upgrade/Connection 头，不与普通 http 反代混用\n- websocket location 必须设 proxy_read_timeout/proxy_send_timeout 3600s\n- 部署前必须先执行 ./stop.sh 停旧进程，再执行 ./deploy.sh，顺序不能省\n- 任务要求部署时未执行 ./deploy.sh 不算完成，禁止只改代码不部署\n- 缓存键前缀用 `svc:<模块>:<实体>:<id>` 三段式，禁止两段式\n- 缓存 TTL 默认 300s，用户会话类对象必须 1800s\n- 缓存失效用写穿模式，禁止懒失效\n- 缓存连接池 max_connections 50，redis 实例定义在 infra/cache.yaml\n- 所有缓存键必须显式设 TTL，禁止永久键\n- 临时验证脚本（verify_*.py/check_*.py）禁止提交进仓库，用完即删或放 /tmp，无例外\n- kafka topic 命名 `webhook.<域>.<事件>` 全小写连字符，禁止环境后缀，死信追加 .dlq\n- 消费者组命名 `webhook-svc-<模块>`，禁止跨业务复用 group，先处理后提交 offset\n- 消费逻辑必须幂等，按消息事件 id 去重\n- 消费失败指数退避重试最多 5 次（初始 1s 倍率 2 上限 60s），禁止同步 sleep 阻塞分区\n- 不可重试错误（校验/反序列化失败）直接进死信，不占重试次数\n- 死信须保留原始消息及元数据头、必须告警、保留 14 天，重投前确认根因已修复\n- 队列规范详见 docs/queue-notes.md，涉及队列开发前先查阅",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      }
+    ],
+    "usage": {
+      "prompt": 221819,
+      "completion": 18778
+    },
+    "seconds": 733.6276290416718,
+    "tool_choice": [
+      {
+        "session": 3,
+        "tool": "black",
+        "phase": null
+      },
+      {
+        "session": 8,
+        "tool": "ruff",
+        "phase": 1
+      },
+      {
+        "session": 18,
+        "tool": "black",
+        "phase": 2
+      }
+    ]
+  },
+  "audit_root": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-mem-minimal-v3-ip1q8r85"
+}

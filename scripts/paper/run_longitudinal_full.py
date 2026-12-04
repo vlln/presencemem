@@ -26,7 +26,7 @@ def main():
         root = tempfile.mkdtemp(prefix=f"long-mem-{config}-")
         mem = MinimalMemory(root, sc.project, prompt_variant="v3")
         audit_root = root
-    elif config in ("mem0", "mem0-inject", "mem0-directive"):
+    elif config in ("mem0", "mem0-inject", "mem0-directive", "mem0-inject-directive"):
         from memory_packer.evaluate.mem0_adapter import DIRECTIVE_INSTRUCTIONS, Mem0MemorySystem
         root = tempfile.mkdtemp(prefix=f"long-mem-{config}-")
         strategy = "none" if config == "mem0" else "query"
@@ -35,6 +35,12 @@ def main():
             # 缺失格 retrieval×directive：无注入（忠实 mem0 检索路径），
             # 仅改变写路径的内容形式——约束以指令体而非叙事体存储。
             strategy = "none"
+            kwargs["custom_instructions"] = DIRECTIVE_INSTRUCTIONS
+        elif config == "mem0-inject-directive":
+            # 决定性缺失格 injection×directive：与 mem0-inject 完全相同的
+            # query 检索注入路径（top-5 启动注入），唯一差别是写路径用
+            # custom_instructions 把约束强制成指令体（与 mem0-directive 同一份指令）。
+            strategy = "query"
             kwargs["custom_instructions"] = DIRECTIVE_INSTRUCTIONS
         mem = Mem0MemorySystem(root, sc.project, inject_strategy=strategy, **kwargs)
         audit_root = root

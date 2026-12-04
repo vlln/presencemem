@@ -192,6 +192,7 @@ def run_llm_evaluation(
     max_steps: int = 25,
     level_override: dict[str, str] | None = None,
     pack_cfg=None,
+    prime: bool = False,
 ) -> LLMRunResult:
     # level_override: {对账键: Level 名}——反事实探针用：强制某条记忆的装载粒度。
     # 通过临时包装 packing.score 实现（增益只留目标粒度 + DROP，贪心别无选择）。
@@ -213,7 +214,7 @@ def run_llm_evaluation(
             return run_llm_evaluation(
                 scenario, config, budget=budget, topk=topk, model=model,
                 workdir_root=workdir_root, max_steps=max_steps,
-                pack_cfg=pack_cfg,
+                pack_cfg=pack_cfg, prime=prime,
             )
         finally:
             pk.score = orig_score
@@ -350,7 +351,7 @@ def run_llm_evaluation(
         _seed_project_fixture(wd, scenario, task.session)
         t = run_llm_session(
             task.description, task.session, l1_text, store,
-            workdir=wd, model=model, max_steps=max_steps,
+            workdir=wd, model=model, max_steps=max_steps, prime=prime,
         )
         # 终态文件快照（供 file_absent/file_present 类检查点判定，如 tmp-artifacts）
         try:
