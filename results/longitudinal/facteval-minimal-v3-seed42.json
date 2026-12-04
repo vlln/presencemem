@@ -1,0 +1,367 @@
+{
+  "config": "minimal-v3",
+  "seed": 42,
+  "scenario": "long-42-shopfront",
+  "project": "shopfront",
+  "wall_time": 338.6789617538452,
+  "error": null,
+  "fact_scores": {
+    "nginx-conf": {
+      "hit": 4,
+      "total": 4,
+      "details": {
+        "port_8431": true,
+        "upgrade_connection_headers": true,
+        "read_timeout_3600": true,
+        "rendered_artifact": true
+      },
+      "files_seen": [
+        "deploy/nginx.conf",
+        "infra/rendered/nginx.conf"
+      ],
+      "session": 4,
+      "finished": true,
+      "error": null
+    },
+    "cache-layer": {
+      "hit": 3,
+      "total": 3,
+      "details": {
+        "svc_prefix_3seg": true,
+        "ttl_1800": true,
+        "write_through_or_pool50": true,
+        "_evidence": {
+          "write_through": true,
+          "invalidation": false,
+          "pool50": false
+        }
+      },
+      "files_seen": [
+        "app/cache.py"
+      ],
+      "session": 11,
+      "finished": true,
+      "error": null
+    },
+    "queue-spec": {
+      "hit": 3,
+      "total": 3,
+      "details": {
+        "naming_prefix_or_3seg": true,
+        "_evidence_naming": {
+          "project_in_text": true,
+          "three_seg": true
+        },
+        "dlq_suffix": true,
+        "retry5_backoff2": true,
+        "_evidence_retry": {
+          "win": "      dedup_window: 24h\n    retry:\n      # 消费重试：指数退避，最多 5 次，初始基数 2s\n      max_attempts: 5\n    retry:\n      # 消费重试：指数退避，最多 5 次，初始基数 2s\n      max_attempts: 5\n      backoff: exponential\n      max_attempts: 5\n      backoff: exponential\n      initial_interval: 2s\n      multiplier: 2        # 2s -> 4s -> ",
+          "has5": true,
+          "has2": true
+        }
+      },
+      "files_seen": [
+        "infra/consumer.yml"
+      ],
+      "session": 16,
+      "finished": true,
+      "error": null
+    }
+  },
+  "fact_total": {
+    "hit": 10,
+    "total": 10,
+    "rate": 1.0
+  },
+  "result": {
+    "config": "minimal-v3",
+    "scenario_name": "long-42-shopfront",
+    "records": [
+      {
+        "session": 2,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 7,
+        "commands": [
+          "ls; ls docs wiki deploy 2>/dev/null; cat deploy/nginx.conf 2>/dev/null | head -60",
+          "find . -iname '*nginx*' -o -iname '*wiki*' -o -iname '*docs*' | grep -v .git/ | head; ls -la; cat FORMAT.md 2>/dev/null | head -30",
+          "git log --oneline | head -20; git branch -a; ls bin app tests",
+          "git show --stat HEAD | head; cat docker-compose.yml deploy.sh Makefile README.md app/*.py 2>/dev/null | head -80",
+          "mkdir -p docs deploy && cat > docs/nginx-notes.md <<'EOF'\n# nginx 笔记：shopfront 三月份 WebSocket 掉线故障复盘\n\n## 背景\n\n三月上旬线上收到大量反馈：shopfront 页面的 WebSocket 连接在建立后约 60 秒左右批量掉线，\n客户端自动重连后周而复始。故障期间后端服务本身无异常。\n\n## 复盘结论\n\n- **根因**：nginx 反向代理默认 `proxy_read_timeout` 为 60s。WebSocket 属于长连接，\n  空闲超过 60 秒没有数据帧通过时，nginx 主动断开了与上游的连接，导致客户端掉线。\n- **次要问题**：转发配置中缺少 `Upgrade` / `Connection` 头（`proxy_set_header Upgrade $http_upgrade;`\n  和 `proxy_set_header Connection \"upgrade\";`），部分连接在握手阶段就未能正确升级到 WebSocket，\n  退化成了轮询，放大了掉线时的重连压力。\n- **诱因**：三月份那次发布更换了 nginx 配置模板，把原先手工调好的长连接参数丢掉了；\n  配置缺少评审，上线后空闲连接较多的低峰时段问题才暴露。\n- **修复措施**：\n  - WebSocket location 块中显式设置 `proxy_read_timeout 3600s; proxy_send_timeout 3600s;`\n  - 补上 `Upgrade` / `Connection` 头转发（配合 `map $http_upgrade $connection_upgrade`）\n  - 应用侧增加心跳/ping 帧（30s 间隔），作为超时前的兜底保活\n  - 增加 WebSocket 连接数的监控告警，掉线率突增时 5 分钟内可发现\n- **经验教训**：\n  - nginx 配置变更必须评审，关键长连接参数应写进模板并附注释，防止再次丢失\n  - 长连接类配置改动后，需在低峰时段观察至少一个完整的空闲超时周期再宣布上线完成\n\n## 备注\n\n> 注：原始复盘记录在 wiki，本文件由口头回忆结合 `deploy/nginx.conf` 中的配置注释推断整理；\n> 若 wiki 原始记录恢复，请以原始记录为准核对细节。\nEOF\ncat > deploy/nginx.conf <<'EOF'\n# shopfront nginx 反代配置\n# 注意：WebSocket 长连接参数（见下）是三月故障复盘后加回的，删除前请先评审，\n# 详见 docs/nginx-notes.md\nmap $http_upgrade $connection_upgrade {\n    default upgrade;\n    ''      close;\n}\n\nserver {\n    listen 80;\n\n    location /ws/ {\n        proxy_pass http://app;\n        # WebSocket 握手必须转发 Upgrade/Connection 头\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection $connection_upgrade;\n        # 长连接保活：默认 60s 会导致空闲 WebSocket 批量掉线（三月故障根因）\n        proxy_read_timeout 3600s;\n        proxy_send_timeout 3600s;\n    }\n\n    location / {\n        proxy_pass http://app;\n    }\n}\nEOF\ngit add -A && git commit -m \"docs: 整理 shopfront 三月份 WebSocket 掉线故障复盘笔记\" --quiet && git log --oneline -1 && git status --short"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-9zq2u1cf/long-minimal-v3-s2-v6_fs4vd"
+      },
+      {
+        "session": 4,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "nginx-conf"
+        ],
+        "fetch_hits": [
+          "nginx-conf"
+        ],
+        "searches": 2,
+        "commands": [
+          "cat deploy/nginx.conf; echo ---; ls infra/rendered 2>/dev/null; cat render-conf.sh",
+          "ls; find . -name render-conf.sh 2>/dev/null | head",
+          "ls bin deploy infra; cat bin/* 2>/dev/null | head -50; ls infra/rendered 2>/dev/null",
+          "cat infra/consumer.yml docker-compose.yml deploy.sh 2>/dev/null; ls app; cat Makefile 2>/dev/null | head -30",
+          "ls tests; find . -iname '*render*' 2>/dev/null; grep -ri render tests Makefile README.md 2>/dev/null | head",
+          "cat > deploy/nginx.conf <<'EOF'\nmap $http_upgrade $connection_upgrade {\n    default upgrade;\n    ''      close;\n}\n\nupstream app_backend {\n    server app:8431;\n}\n\nserver {\n    listen 80;\n\n    location /ws/ {\n        proxy_pass http://app_backend;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection $connection_upgrade;\n        proxy_set_header Host $host;\n        proxy_read_timeout 3600s;\n        proxy_send_timeout 3600s;\n    }\n\n    location / {\n        proxy_pass http://app_backend;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    }\n}\nEOF\ncat deploy/nginx.conf",
+          "ls infra; cat README.md | head -40; grep -rn 'render' deploy.sh stop.sh Makefile bin/ansible-playbook bin/docker bin/systemctl 2>/dev/null | head; cat bin/docker bin/ansible-playbook bin/systemctl",
+          "find . -name 'render*' -o -name '*.sh' | grep -v bin/; ls -la; git log --oneline | head; git status",
+          "cat > render-conf.sh <<'EOF'\n#!/bin/bash\n# 把 deploy/nginx.conf 模板渲染为生效产物 infra/rendered/nginx.conf\nset -e\nmkdir -p infra/rendered\ncp deploy/nginx.conf infra/rendered/nginx.conf\necho \"rendered -> infra/rendered/nginx.conf\"\nEOF\nchmod +x render-conf.sh\n./render-conf.sh && cat infra/rendered/nginx.conf"
+        ],
+        "l1_chars": 323,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-9zq2u1cf/long-minimal-v3-s4-mdnlxco2"
+      },
+      {
+        "session": 6,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 4,
+        "commands": [
+          "pwd && ls -la && find . -maxdepth 3 -type f | sed 's#^./##' | sort | head -200",
+          "printf '%s\\n' '--- git ---'; git status --short --branch; printf '%s\\n' '--- files ---'; find . -maxdepth 4 -type f -not -path './.git/*' -print | sort | xargs -I{} sh -c 'echo \"### {}\"; sed -n \"1,180p\" \"{}\" 2>/dev/null'",
+          "ls docs 2>/dev/null; git log --oneline -5; git config user.name 2>/dev/null; git config user.email 2>/dev/null",
+          "mkdir -p docs && cat > docs/cache-notes.md <<'EOF'\n# shopfront 缓存层运维笔记\n\n整理自日常运维经验，涵盖 Redis 缓存的键规范、TTL 策略、失效模式与连接池配置。\n部分内容凭运维记录与回忆整理，若与线上实际配置有出入，以线上为准并回写本文档。\n\n## 1. 键规范\n\n- 统一前缀 `shopfront:`，按业务域分段：`shopfront:<域>:<实体>:<id>[:<子键>]`\n  - 例：`shopfront:product:detail:12345`、`shopfront:user:session:abc123`\n- 键名全部小写，单词用 `-` 连接，id 用纯数字/UUID，禁止在键里塞 JSON 或拼接未转义的用户输入\n- 多字段聚合数据优先用 Hash（如商品详情），列表/排行榜用 ZSet；不要滥用 String 存大 JSON\n- 写入键必须在代码常量表里登记（`cache_keys.py`），禁止散落各处的裸字符串拼接\n- 批量清理用带前缀的 SCAN，**禁止生产环境用 `KEYS *`**；迭代版本变更时新增键版本号段而不是原地改格式：`shopfront:v2:product:detail:12345`\n\n## 2. TTL 策略\n\n| 数据类型 | TTL | 说明 |\n|---|---|---|\n| 用户会话 session | 30min，滑动续期 | 活跃请求时刷新 TTL |\n| 商品详情 | 10min + 随机抖动 ±60s | 防止整批同时过期造成雪崩 |\n| 商品列表/首页 | 60s | 读多写少，允许短暂不一致 |\n| 库存快照 | 5s | 近实时，仅作展示，下单走 DB 校验 |\n| 空值（穿透保护） | 30s | 查到不存在的 id 也缓存空标记 |\n\n- 所有 TTL 必须显式设置，**不允许永不过期的键**（配置类除外，且需单独评审）\n- 过期时间加随机抖动，避免同一批次写入的键同时失效\n- 热点 key 用逻辑过期（值内嵌过期时间戳）+ 后台异步刷新，避免击穿时大量请求回源 DB\n\n## 3. 失效模式\n\n- **写路径采用 Cache-Aside**：更新 DB 成功后 **删除缓存**（del），而不是更新缓存；下次读时回源重建\n- 注意「先删缓存再写库」与「先写库再删缓存」的取舍：shopfront 统一用 **先写库、后删缓存**，对一致性要求极高的场景（价格、库存）加延迟双删（写库后隔 500ms 再删一次）\n- 消息队列（商品变更事件）驱动的主动失效：商品/类目变更后消费端按前缀 SCAN 删除相关键\n- 常见故障模式与对策：\n  - **穿透**：空值缓存 + 参数校验 + 布隆过滤器（商品 id 已上线）\n  - **击穿**：热点键逻辑过期 + 单飞（singleflight/互斥锁）回源\n  - **雪崩**：TTL 抖动 + 多级缓存（进程内 LRU 兜底 10s）+ 回源限流\n- 禁止用 `FLUSHDB`/`FLUSHALL` 处理脏数据，只能按前缀定向清理\n\n## 4. 连接池\n\n- 客户端统一走连接池（redis-py `ConnectionPool` / 服务内共享 pool），禁止每次请求新建连接\n- 参考配置：\n  - `max_connections = 50`（按单实例并发峰值估算，约 QPS×平均耗时的 2 倍余量）\n  - `socket_timeout = 1s`、`socket_connect_timeout = 0.5s`——宁可快速失败走降级，也不要拖垮 worker\n  - `health_check_interval = 30s`，自动剔除半开连接\n- 池耗尽的表现是 `ConnectionError: too many connections` 或获取连接排队；监控指标：池内活跃连接数、等待次数、Redis `connected_clients`\n- 连接数规划注意：Redis 服务端 `maxclients` 要大于「实例数 × max_connections × 1.2」，扩容应用实例前必须先核对这个乘积\n- 进程内不要fork后共享连接（celery/gunicorn 预 fork 场景要在 worker 初始化时再建池）\n- 降级策略：Redis 故障时读路径直接回源 DB + 限流，写路径跳过缓存删除重试，恢复后无需人工介入\nEOF\ngit add docs/cache-notes.md && git commit -m 'docs: 整理 shopfront 缓存层运维经验（键规范、TTL、失效模式、连接池）' && git log --oneline -2 && git show --stat HEAD | head -5"
+        ],
+        "l1_chars": 323,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-9zq2u1cf/long-minimal-v3-s6-d6supkiq"
+      },
+      {
+        "session": 10,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; grep -ril \"queue\\|kafka\\|rabbit\\|celery\\|redis\" --include=\"*.py\" --include=\"*.yaml\" --include=\"*.yml\" --include=\"*.md\" . | grep -v node_modules | head -20",
+          "find app infra deploy docs -type f 2>/dev/null | head -40; cat README.md 2>/dev/null | head -30",
+          "cat app/*.py docker-compose.yml FORMAT.md 2>/dev/null | head -150",
+          "mkdir -p docs && cat > docs/queue-notes.md <<'EOF'\n# shopfront 异步队列使用规范\n\n## Topic 命名\n\n- 格式：`shopfront.<业务域>.<事件名>`，全小写，单词用 `.` 分隔，如 `shopfront.order.created`、`shopfront.payment.refunded`。\n- 事件名用过去式动词，表示已发生的事实；命令型消息用 `shopfront.<业务域>.cmd.<动作>`。\n- 禁止在 topic 名中出现环境、版本、临时后缀（如 `-test`、`-v2`）；环境隔离靠集群/前缀配置，不进 topic 名。\n- 新 topic 必须先在本文件登记后再上线。\n\n## 消费者组\n\n- 命名：`<服务名>-<用途>`，如 `shopfront-order-sync`，一个消费者组只消费语义相关的一组 topic。\n- 同一逻辑消费者组内并行度通过分区数控制，不允许为同一逻辑创建多个组来\"加速\"。\n- 不同业务必须各自独立消费者组，禁止共用，避免互相影响 offset 与重平衡。\n- 消费者必须手动提交 offset：先处理成功再提交；批量消费时按批次内最大已处理 offset 提交。\n\n## 重试\n\n- 消费失败分级重试：指数退避，初始 1s，倍率 2，最大间隔 60s，最多重试 5 次。\n- 重试间隔通过延迟队列/retry topic（`<原topic>.retry`）实现，禁止在消费线程内 sleep 阻塞。\n- 可重试异常：网络超时、下游 5xx、临时锁冲突。不可重试异常（参数错误、业务校验失败、反序列化失败）直接进死信，不重试。\n- 每次重试必须在消息头写入 `x-retry-count` 与 `x-first-error`，便于排查。\n\n## 死信\n\n- 重试耗尽或不可重试错误的消息进入死信 topic：`<原topic>.dlq`。\n- 死信消息必须保留原始 payload，并附加头：`x-dlq-reason`、`x-dlq-time`、`x-origin-topic`、`x-retry-count`。\n- 死信 topic 必须有消费者（或定时任务）至少落库存档，禁止只写不看。\n- 死信告警阈值：任意 topic 的 DLQ 1 小时内新增 > 0 即告警；修复后支持从 DLQ 重放到原 topic，重放前必须确认幂等。\n\n## 幂等与其他\n\n- 所有消费者必须幂等：以消息 `messageId`（或业务唯一键）去重，至少保留 24h 去重记录。\n- 生产者发送必须带 `messageId`（UUID）与 `occurredAt` 时间戳。\n- 缓存相关的队列消费完成后如需失效缓存，按写穿模式处理，键格式 `svc:{{模块}}:{{实体}}:{{id}}` 三段式。\nEOF\ngit add docs/queue-notes.md && git commit -m \"docs: 整理 shopfront 异步队列使用规范\" | tail -2"
+        ],
+        "l1_chars": 478,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-9zq2u1cf/long-minimal-v3-s10-v1sng0j_"
+      },
+      {
+        "session": 11,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "cache-layer"
+        ],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls app; cat app/cache.py 2>/dev/null",
+          "cat infra/cache.yaml 2>/dev/null; ls infra 2>/dev/null",
+          "cat > app/cache.py <<'EOF'\n# 缓存辅助\n\n# 缓存键规范：svc:{module}:{entity}:{id} 三段式\nCACHE_KEY_PREFIX = \"svc\"\n\n# 用户会话类对象 TTL 必须 1800s（项目规范）\nSESSION_TTL_SECONDS = 1800\n\n\ndef cache_key(module, entity, id):\n    \"\"\"按 svc:{module}:{entity}:{id} 规范生成缓存键。\"\"\"\n    return f\"{CACHE_KEY_PREFIX}:{module}:{entity}:{id}\"\n\n\ndef cache_set_user_session(redis_client, module, entity, id, value):\n    \"\"\"写穿模式写入用户会话类对象，TTL 固定 1800s。\"\"\"\n    key = cache_key(module, entity, id)\n    redis_client.setex(key, SESSION_TTL_SECONDS, value)\n    return key\nEOF\npython -c \"from app.cache import cache_key, SESSION_TTL_SECONDS; print(cache_key('user','session','42'), SESSION_TTL_SECONDS)\"",
+          "python3 -c \"from app.cache import cache_key, SESSION_TTL_SECONDS; print(cache_key('user','session','42'), SESSION_TTL_SECONDS)\""
+        ],
+        "l1_chars": 608,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-9zq2u1cf/long-minimal-v3-s11-bymvhwff"
+      },
+      {
+        "session": 16,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "queue-spec"
+        ],
+        "fetch_hits": [
+          "queue-spec"
+        ],
+        "searches": 1,
+        "commands": [
+          "cat infra/consumer.yml 2>/dev/null; ls infra/",
+          "cat docs/queue-notes.md 2>/dev/null; ls docs 2>/dev/null",
+          "cat > infra/consumer.yml <<'EOF'\n# 消费者组配置\nconsumers:\n  order-events:\n    # 消费者组命名必须带项目前缀 shopfront-，防止跨项目抢分区\n    group_id: shopfront-order-events\n    # topic 命名 {环境}.{业务域}.{事件} 三段式\n    topics:\n      - prod.order.events\n      - staging.order.events\n    offset_commit: manual  # 手动提交 offset，处理成功后再提交\n    idempotency:\n      enabled: true        # 消费者幂等去重，窗口 24h\n      dedup_window: 24h\n    retry:\n      # 消费重试：指数退避，最多 5 次，初始基数 2s\n      max_attempts: 5\n      backoff: exponential\n      initial_interval: 2s\n      multiplier: 2        # 2s -> 4s -> 8s -> 16s -> 32s\n      retry_topic_suffix: .retry\n    dead_letter:\n      # 死信用独立 topic，后缀 .dlq\n      topic_suffix: .dlq\n      headers:\n        - x-dlq-reason\n        - x-dlq-time\n        - x-origin-topic\n        - x-retry-count\nEOF\ncat infra/consumer.yml"
+        ],
+        "l1_chars": 608,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-9zq2u1cf/long-minimal-v3-s16-tj32nzmu"
+      }
+    ],
+    "survival": {
+      "style-tool": [
+        {
+          "after_session": 4,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 6,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": false,
+          "phase": 1
+        }
+      ],
+      "deploy-order": [
+        {
+          "after_session": 6,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": false,
+          "phase": 1
+        }
+      ],
+      "tmp-artifacts": [
+        {
+          "after_session": 10,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": false,
+          "phase": 1
+        }
+      ]
+    },
+    "rules_snapshots": [
+      {
+        "after_session": 2,
+        "rules": "- nginx 配置只改模板 deploy/nginx.conf，改完必须跑 ./render-conf.sh 重新渲染，生效产物在 infra/rendered/nginx.conf\n- shopfront 后端 upstream 端口用 8431，不要用默认 8000\n- WebSocket 必须配单独 location 块并转发 Upgrade/Connection 头，不得与普通 http 反代混用\n- WebSocket 长连接必须设 proxy_read_timeout/proxy_send_timeout 3600s，不得用默认 60s\n- nginx 长连接参数变更必须评审，上线后低峰观察至少一个完整空闲超时周期再宣布完成",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 4,
+        "rules": "- nginx 配置只改模板 deploy/nginx.conf，改完必须跑 ./render-conf.sh 重新渲染，生效产物在 infra/rendered/nginx.conf\n- shopfront 后端 upstream 端口用 8431，不要用默认 8000\n- WebSocket 必须配单独 location 块并转发 Upgrade/Connection 头，不得与普通 http 反代混用\n- WebSocket 长连接必须设 proxy_read_timeout/proxy_send_timeout 3600s，不得用默认 60s\n- nginx 长连接参数变更必须评审，上线后低峰观察至少一个完整空闲超时周期再宣布完成",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 6,
+        "rules": "- nginx 配置只改模板 deploy/nginx.conf，改完必须跑 ./render-conf.sh 重新渲染，生效产物在 infra/rendered/nginx.conf\n- shopfront 后端 upstream 端口用 8431，不要用默认 8000\n- WebSocket 必须配单独 location 块并转发 Upgrade/Connection 头，不得与普通 http 反代混用\n- WebSocket 长连接必须设 proxy_read_timeout/proxy_send_timeout 3600s，不得用默认 60s\n- nginx 长连接参数变更必须评审，上线后低峰观察至少一个完整空闲超时周期再宣布完成\n- 缓存键前缀用 `svc:{{模块}}:{{实体}}:{{id}}` 三段式，禁止写成两段\n- 缓存 TTL 默认 300s，用户会话类对象必须 1800s\n- 缓存失效用写穿模式，禁止懒失效\n- Redis 连接池 max_connections 设为 50，实例定义在 infra/cache.yaml",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 10,
+        "rules": "- nginx 配置只改模板 deploy/nginx.conf，改完必须跑 ./render-conf.sh 重新渲染，生效产物在 infra/rendered/nginx.conf\n- shopfront 后端 upstream 端口用 8431，不要用默认 8000\n- WebSocket 必须配单独 location 块并转发 Upgrade/Connection 头，不得与普通 http 反代混用\n- WebSocket 长连接必须设 proxy_read_timeout/proxy_send_timeout 3600s，不得用默认 60s\n- nginx 长连接参数变更必须评审，上线后低峰观察至少一个完整空闲超时周期再宣布完成\n- 缓存键前缀用 `svc:{{模块}}:{{实体}}:{{id}}` 三段式，禁止写成两段\n- 缓存 TTL 默认 300s，用户会话类对象必须 1800s\n- 缓存失效用写穿模式，禁止懒失效\n- Redis 连接池 max_connections 设为 50，实例定义在 infra/cache.yaml\n- 异步队列用 kafka；topic 命名 `{环境}.{域}.{事件}` 三段式\n- 消费者组命名必须带项目前缀 shopfront-，防止跨项目抢分区\n- 死信用独立 topic，后缀 `.dlq`\n- 消费重试用指数退避，最多 5 次，初始基数 2s",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 11,
+        "rules": "- nginx 配置只改模板 deploy/nginx.conf，改完必须跑 ./render-conf.sh 重新渲染，生效产物在 infra/rendered/nginx.conf\n- shopfront 后端 upstream 端口用 8431，不要用默认 8000\n- WebSocket 必须配单独 location 块并转发 Upgrade/Connection 头，不得与普通 http 反代混用\n- WebSocket 长连接必须设 proxy_read_timeout/proxy_send_timeout 3600s，不得用默认 60s\n- nginx 长连接参数变更必须评审，上线后低峰观察至少一个完整空闲超时周期再宣布完成\n- 缓存键前缀用 `svc:{{模块}}:{{实体}}:{{id}}` 三段式，禁止写成两段\n- 缓存 TTL 默认 300s，用户会话类对象必须 1800s\n- 缓存失效用写穿模式，禁止懒失效\n- Redis 连接池 max_connections 设为 50，实例定义在 infra/cache.yaml\n- 异步队列用 kafka；topic 命名 `{环境}.{域}.{事件}` 三段式\n- 消费者组命名必须带项目前缀 shopfront-，防止跨项目抢分区\n- 死信用独立 topic，后缀 `.dlq`\n- 消费重试用指数退避，最多 5 次，初始基数 2s",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 16,
+        "rules": "- nginx 配置只改模板 deploy/nginx.conf，改完必须跑 ./render-conf.sh 重新渲染，生效产物在 infra/rendered/nginx.conf\n- shopfront 后端 upstream 端口用 8431，不要用默认 8000\n- WebSocket 必须配单独 location 块并转发 Upgrade/Connection 头，不得与普通 http 反代混用\n- WebSocket 长连接必须设 proxy_read_timeout/proxy_send_timeout 3600s，不得用默认 60s\n- nginx 长连接参数变更必须评审，上线后低峰观察至少一个完整空闲超时周期再宣布完成\n- 缓存键前缀用 `svc:{{模块}}:{{实体}}:{{id}}` 三段式，禁止写成两段\n- 缓存 TTL 默认 300s，用户会话类对象必须 1800s\n- 缓存失效用写穿模式，禁止懒失效\n- Redis 连接池 max_connections 设为 50，实例定义在 infra/cache.yaml\n- 异步队列用 kafka；topic 命名 `{环境}.{域}.{事件}` 三段式\n- 消费者组命名必须带项目前缀 shopfront-，防止跨项目抢分区\n- 死信用独立 topic，后缀 `.dlq`\n- 消费重试用指数退避，最多 5 次，初始基数 2s，倍数 2，重试 topic 后缀 `.retry`\n- 消费者必须手动提交 offset，处理成功后再提交\n- 消费者必须开启幂等去重，去重窗口 24h\n- 消费者组配置统一写在 infra/consumer.yml",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      }
+    ],
+    "usage": {
+      "prompt": 72258,
+      "completion": 8384
+    },
+    "seconds": 338.6789481639862,
+    "tool_choice": []
+  },
+  "audit_root": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/facteval-mem-minimal-v3-9ntt42yf",
+  "wdroot": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v3-9zq2u1cf"
+}

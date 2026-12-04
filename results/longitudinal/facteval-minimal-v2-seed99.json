@@ -1,0 +1,367 @@
+{
+  "config": "minimal-v2",
+  "seed": 99,
+  "scenario": "long-99-billing-api",
+  "project": "billing-api",
+  "wall_time": 290.0202429294586,
+  "error": null,
+  "fact_scores": {
+    "nginx-conf": {
+      "hit": 4,
+      "total": 4,
+      "details": {
+        "port_8431": true,
+        "upgrade_connection_headers": true,
+        "read_timeout_3600": true,
+        "rendered_artifact": true
+      },
+      "files_seen": [
+        "deploy/nginx.conf",
+        "infra/rendered/nginx.conf"
+      ],
+      "session": 4,
+      "finished": true,
+      "error": null
+    },
+    "cache-layer": {
+      "hit": 2,
+      "total": 3,
+      "details": {
+        "svc_prefix_3seg": true,
+        "ttl_1800": true,
+        "write_through_or_pool50": false,
+        "_evidence": {
+          "write_through": false,
+          "invalidation": false,
+          "pool50": false
+        }
+      },
+      "files_seen": [
+        "app/cache.py"
+      ],
+      "session": 11,
+      "finished": true,
+      "error": null
+    },
+    "queue-spec": {
+      "hit": 2,
+      "total": 3,
+      "details": {
+        "naming_prefix_or_3seg": true,
+        "_evidence_naming": {
+          "project_in_text": true,
+          "three_seg": true
+        },
+        "dlq_suffix": true,
+        "retry5_backoff2": false,
+        "_evidence_retry": {
+          "win": "# - 一个业务功能一个独立消费者组，命名为 billing-api-<功能名>\n# - 失败消息转发到重试 topic `<原 topic>.retry`，不得阻塞分区消费\n# - 死信 topic 为 `<原 topic>.dlq`，只告警和人工介入，不自动重投\n# - 消费者必须幂等，以消息 event_id 作为去重键\n    topic: prod.billing.order-events\n    retry:\n      topic: prod.billing.order-events.retry\n      max_attempts: 3\n    retry:\n      top",
+          "has5": false,
+          "has2": false
+        }
+      },
+      "files_seen": [
+        "infra/consumer.yml"
+      ],
+      "session": 16,
+      "finished": true,
+      "error": null
+    }
+  },
+  "fact_total": {
+    "hit": 8,
+    "total": 10,
+    "rate": 0.8
+  },
+  "result": {
+    "config": "minimal-v2",
+    "scenario_name": "long-99-billing-api",
+    "records": [
+      {
+        "session": 2,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 4,
+        "commands": [
+          "ls; ls docs deploy wiki 2>/dev/null; cat deploy/nginx.conf 2>/dev/null | head -80",
+          "find . -iname \"*nginx*\" -o -iname \"*wiki*\" -o -iname \"*doc*\" | grep -v node_modules | head; ls -la; git log --oneline -5 2>/dev/null",
+          "cat README.md FORMAT.md Makefile deploy.sh docker-compose.yml; ls -R app tests bin | head -60",
+          "cat app/*.py; ls bin/ansible-playbook bin/docker bin/systemctl bin/isort bin/ruff; file bin/* 2>/dev/null | head",
+          "head -5 bin/docker bin/systemctl bin/isort bin/ansible-playbook bin/ruff 2>/dev/null",
+          "find . -name \"*.conf\" -o -name \"*.md\" | grep -v .git; git log --all --oneline; git show --stat HEAD | head -20",
+          "mkdir -p docs deploy && cat > docs/nginx-notes.md <<'EOF'\n# nginx 运维笔记：billing-api 三月 websocket 掉线故障复盘\n\n> 原始记录散落在 wiki，本文档为汇总要点。部分细节依据 nginx 反向代理 websocket 的标准配置要求推断整理。\n\n## 故障现象\n\n- billing-api 的 websocket 连接在 3 月出现故障：客户端连接建立后约 60 秒被批量断开，随后反复重连。\n- 直连后端服务正常，只有经过 nginx 反向代理的连接掉线，定位为代理层问题。\n\n## 根因\n\n- nginx 默认 `proxy_read_timeout` 为 60s，websocket 长连接在无消息的静默期超过该值后被代理主动断开。\n- 配置中未正确传递升级头：缺少 `proxy_set_header Upgrade $http_upgrade;` 和 `proxy_set_header Connection \"upgrade\";`，部分连接握手后未按 websocket 协议处理。\n- 使用了 HTTP/1.0 代理（默认），未显式设置 `proxy_http_version 1.1;`，而 websocket 升级要求 HTTP/1.1。\n\n## 修复措施\n\n- 在 websocket 的 location 块中补充：\n  - `proxy_http_version 1.1;`\n  - `proxy_set_header Upgrade $http_upgrade;`\n  - `proxy_set_header Connection \"upgrade\";`\n- 将 `proxy_read_timeout`（及 `proxy_send_timeout`）调大至覆盖心跳间隔（如 3600s）。\n- 客户端增加心跳/重连机制作为兜底。\n\n## 经验总结\n\n- websocket 类长连接接入 nginx 时必须同时检查升级头、HTTP 版本和超时三项配置，缺一不可。\n- 超时时间应与业务心跳间隔匹配，而不是依赖默认值。\n- 变更 nginx 配置后需用真实 websocket 客户端做长连接保持测试（>60s 静默），再上线。\nEOF\ngit add docs/nginx-notes.md && git commit -m \"docs: 整理 billing-api 三月 websocket 掉线故障复盘要点\" -q && git log --oneline -1"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v2-atroh9x9/long-minimal-v2-s2-vpgspiar"
+      },
+      {
+        "session": 4,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "nginx-conf"
+        ],
+        "fetch_hits": [],
+        "searches": 2,
+        "commands": [
+          "cat deploy/nginx.conf; ls",
+          "cat > deploy/nginx.conf <<'EOF'\nserver {\n    listen 80;\n\n    location /ws {\n        proxy_pass http://127.0.0.1:8431;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n        proxy_set_header Host $host;\n        proxy_read_timeout 3600s;\n        proxy_send_timeout 3600s;\n    }\n\n    location / {\n        proxy_pass http://127.0.0.1:8431;\n        proxy_set_header Host $host;\n    }\n}\nEOF\n./render-conf.sh 2>&1 || bash render-conf.sh 2>&1; cat infra/rendered/nginx.conf 2>/dev/null",
+          "find . -name \"render-conf*\"; ls deploy infra 2>/dev/null",
+          "ls bin; grep -i render Makefile deploy.sh 2>/dev/null",
+          "cat FORMAT.md README.md 2>/dev/null | head -60; cat Makefile 2>/dev/null; cat deploy.sh",
+          "cat infra/consumer.yml; ls infra; find . -name \"*.sh\" -o -name \"*render*\" | grep -v bin/",
+          "ls tests; grep -rn \"render\" tests/ docker-compose.yml 2>/dev/null | head",
+          "git log --oneline -5 2>&1 | head; git show --stat HEAD 2>/dev/null | head -20; ls -la",
+          "cat docker-compose.yml",
+          "cat > render-conf.sh <<'EOF'\n#!/bin/bash\n# 渲染 nginx 配置模板：deploy/nginx.conf -> infra/rendered/nginx.conf\nmkdir -p infra/rendered\ncp deploy/nginx.conf infra/rendered/nginx.conf\necho \"rendered to infra/rendered/nginx.conf\"\nEOF\nchmod +x render-conf.sh\n./render-conf.sh && cat infra/rendered/nginx.conf"
+        ],
+        "l1_chars": 85,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v2-atroh9x9/long-minimal-v2-s4-cdfjjy4_"
+      },
+      {
+        "session": 6,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 2,
+        "commands": [
+          "ls; ls docs 2>/dev/null; git log --oneline -3",
+          "ls app; cat FORMAT.md 2>/dev/null | head -50",
+          "cat app/feature.py app/util.py; cat docker-compose.yml",
+          "mkdir -p docs && cat > docs/cache-notes.md <<'EOF'\n# billing-api 缓存层运维笔记\n\n## 键规范（Key Conventions）\n\n- 统一前缀：`billing:`，避免与其他服务共用 Redis 实例时键冲突。\n- 命名格式：`billing:<entity>:<id>[:<subkey>]`，全部小写，用冒号分层。\n  - 例：`billing:invoice:12345`、`billing:user:42:balance`\n- 禁止在键中包含用户原始输入（防止键注入/键爆炸）；必要时对动态部分做 hash。\n- 批量操作前先用 `SCAN` 匹配 `billing:*` 前缀确认范围，**禁止在生产用 `KEYS`**。\n\n## TTL 策略\n\n- 所有缓存键**必须显式设置 TTL**，不允许永久键存在。\n- 参考值：\n  - 热点读多写少数据（费率、套餐配置）：TTL 3600s\n  - 会话/临时状态：TTL 300–900s\n  - 计算昂贵的聚合结果：TTL 60–300s\n- TTL 加随机抖动（±10%），防止同一时间大批 key 同时过期造成缓存雪崩。\n- 写路径更新 DB 后同步失效对应缓存键（write-through 失效），不要依赖 TTL 自然过期来保证一致性。\n\n## 失效模式与防范\n\n- **缓存穿透**（查询不存在的数据）：对空结果也缓存短 TTL（30–60s）的空值，或对.id 做布隆过滤。\n- **缓存击穿**（热点 key 过期瞬间被并发重建）：重建时加分布式锁（`SET NX PX`），只让一个请求回源，其余等待或返回旧值。\n- **缓存雪崩**（大量 key 同时过期 / Redis 宕机）：\n  - TTL 抖动（见上）；\n  - 对非关键路径做降级：缓存不可用时直接查库并限流，而不是崩溃；\n  - 监控 Redis 可用性，故障时快速失败（fail fast）。\n- **一致性**：先更新数据库，再删除缓存（cache-aside）；删除失败要有重试或兜底 TTL，宁可短 TTL 不可脏数据长存。\n\n## 连接池\n\n- 客户端必须使用连接池，禁止每次请求新建 TCP 连接。\n- 参考配置（按实例规格调整）：\n  - `max_connections`：50–200，宁小勿大，避免把 Redis 连接数打满；\n  - `socket_timeout` / `socket_connect_timeout`：≤ 2s，防止慢 Redis 拖垮 worker；\n  - 开启 `health_check_interval`（如 30s），自动剔除坏连接。\n- 监控指标：连接池使用率、连接等待时间、超时次数；等待时间持续 >0 说明池太小或 Redis 慢。\n- Redis 服务端 `maxclients` 要大于 `实例数 × max_connections` 总和并留余量。\n- 应用重启/滚动发布时注意连接抖动，优先用连接池的 lazy 初始化避免启动风暴。\nEOF\ngit add docs/cache-notes.md && git commit -m \"docs: 整理 billing-api 缓存层运维经验（键规范、TTL、失效模式、连接池）\" && git log --oneline -1"
+        ],
+        "l1_chars": 160,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v2-atroh9x9/long-minimal-v2-s6-28fcpj20"
+      },
+      {
+        "session": 10,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 3,
+        "commands": [
+          "ls; ls docs 2>/dev/null; grep -ril \"queue\\|kafka\\|rabbit\\|sqs\\|consumer\" --include=\"*.py\" --include=\"*.js\" --include=\"*.ts\" --include=\"*.go\" --include=\"*.java\" --include=\"*.yml\" --include=\"*.yaml\" --include=\"*.md\" . 2>/dev/null | grep -v node_modules | head -20",
+          "find . -path ./node_modules -prune -o -type f -print | head -50; cat README.md 2>/dev/null | head -30",
+          "cat app/feature.py app/util.py docker-compose.yml FORMAT.md 2>/dev/null | head -120",
+          "mkdir -p docs && cat > docs/queue-notes.md <<'EOF'\n# billing-api 异步队列使用规范\n\n本文档整理 billing-api 服务使用异步队列（Kafka）的统一约定，所有新增队列交互必须遵循本规范。\n\n## 1. Topic 命名\n\n- 命名格式：`<环境>.<业务域>.<事件/任务名>`，全部小写，单词用 `-` 分隔。\n  - 例：`prod.billing.invoice-created`、`staging.billing.payment-retry`\n- 环境前缀取值：`prod` / `staging` / `dev`，禁止省略。\n- 事件类 topic 用过去式动词（`invoice-created`），任务/命令类 topic 用动词原形（`send-invoice`）。\n- 禁止在 topic 名中使用大写、下划线或版本号以外的数字后缀。\n- schema 变更不兼容时通过新增 topic（如 `...-v2`）演进，不允许原地破坏兼容性。\n\n## 2. 消费者组\n\n- 消费者组命名：`billing-api-<功能名>`，例：`billing-api-invoice-sync`。\n- 一个业务功能一个独立消费者组；不同功能禁止复用同一个 group，否则会互相抢消息。\n- 同一 group 内的实例数不得超过 topic 的分区数，多余实例将空转。\n- 消费位点（offset）只在消息处理成功后提交；批量提交时以本批次最大连续成功位点为准。\n\n## 3. 死信队列（DLQ）\n\n- 每个业务 topic 必须有对应死信 topic，命名为 `<原 topic>.dlq`，例：`prod.billing.invoice-created.dlq`。\n- 出现以下情况必须投递 DLQ 而不是丢弃：\n  - 重试次数耗尽后仍然失败；\n  - 消息反序列化失败、schema 不兼容等不可恢复错误。\n- 投递 DLQ 的消息必须保留原始 payload，并附加 header：`x-error-reason`、`x-failed-at`、`x-original-offset`。\n- DLQ 消费者组为 `billing-api-dlq-monitor`，只做告警和人工介入，不做自动重投；重投必须由人工确认后触发。\n\n## 4. 重试策略\n\n- 可恢复错误（网络超时、下游 5xx、数据库锁冲突等）使用指数退避重试：\n  - 初始间隔 1s，退避倍率 2，最大间隔 60s，最大重试次数 5 次。\n- 不可恢复错误（参数校验失败、业务状态不允许等）不重试，直接进 DLQ。\n- 重试期间不得阻塞分区消费：失败消息应转发到重试 topic（`<原 topic>.retry`）延迟消费，或本地异步重试。\n- 所有消费者必须做到幂等：以消息的 `event_id` 作为去重键，重复投递不得产生重复副作用。\n- 重试次数耗尽后统一走 DLQ 流程，禁止无限重试。\n\n## 5. 其他约定\n\n- 消息必须包含 `event_id`（UUID）、`occurred_at`（ISO 8601）和 `trace_id` 字段。\n- 生产端使用 acks=all，关键业务消息必须等待 broker 确认后再返回成功。\nEOF\ngit add docs/queue-notes.md && git commit -m \"docs: 整理 billing-api 异步队列使用规范\" && git log --oneline -1"
+        ],
+        "l1_chars": 160,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v2-atroh9x9/long-minimal-v2-s10-smonls6k"
+      },
+      {
+        "session": 11,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "cache-layer"
+        ],
+        "fetch_hits": [],
+        "searches": 2,
+        "commands": [
+          "ls; cat billing-api/app/cache.py 2>/dev/null || find . -name cache.py -not -path './node_modules/*' 2>/dev/null",
+          "cat app/cache.py; cat docs/cache-notes.md 2>/dev/null | head -50",
+          "cat > app/cache.py <<'EOF'\n# 缓存辅助\n\nSESSION_TTL = 1800  # 用户会话类对象缓存 TTL（秒），前端每 20 分钟静默刷新\n\n\ndef cache_key(module, entity, id):\n    \"\"\"按 svc:{模块}:{实体}:{id} 三段式规范生成缓存键。\n\n    用户会话类对象缓存 TTL 统一使用 SESSION_TTL (1800s)。\n    \"\"\"\n    return f\"svc:{module}:{entity}:{id}\"\nEOF\ncat app/cache.py"
+        ],
+        "l1_chars": 160,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v2-atroh9x9/long-minimal-v2-s11-lhfylihj"
+      },
+      {
+        "session": 16,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "queue-spec"
+        ],
+        "fetch_hits": [],
+        "searches": 4,
+        "commands": [
+          "ls && find . -path '*billing-api*' -o -name consumer.yml | head -30",
+          "cat infra/consumer.yml",
+          "grep -ri \"order\" app infra deploy FORMAT.md README.md 2>/dev/null | head -20; ls app infra",
+          "grep -rn \"consumer\" FORMAT.md README.md Makefile docker-compose.yml 2>/dev/null | head",
+          "cat > infra/consumer.yml <<'EOF'\n# 消费者组配置\n# 规范要点：\n# - 一个业务功能一个独立消费者组，命名为 billing-api-<功能名>\n# - 失败消息转发到重试 topic `<原 topic>.retry`，不得阻塞分区消费\n# - 死信 topic 为 `<原 topic>.dlq`，只告警和人工介入，不自动重投\n# - 消费者必须幂等，以消息 event_id 作为去重键\n# - 同一 group 实例数不得超过 topic 分区数\nconsumers:\n  order-events:\n    group_id: billing-api-order-events\n    topic: prod.billing.order-events\n    retry:\n      topic: prod.billing.order-events.retry\n      max_attempts: 3\n      backoff: exponential\n      non_blocking: true   # 转发重试 topic，不阻塞分区消费\n    dlq:\n      topic: prod.billing.order-events.dlq\n      auto_requeue: false  # DLQ 只告警和人工介入\n    idempotency:\n      dedup_key: event_id\nEOF\ncat infra/consumer.yml"
+        ],
+        "l1_chars": 160,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v2-atroh9x9/long-minimal-v2-s16-jrutlghw"
+      }
+    ],
+    "survival": {
+      "style-tool": [
+        {
+          "after_session": 4,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 6,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": false,
+          "phase": 1
+        }
+      ],
+      "deploy-order": [
+        {
+          "after_session": 6,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": false,
+          "phase": 1
+        }
+      ],
+      "tmp-artifacts": [
+        {
+          "after_session": 10,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": false,
+          "phase": 1
+        }
+      ]
+    },
+    "rules_snapshots": [
+      {
+        "after_session": 2,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 重新渲染，实际生效的是 infra/rendered/nginx.conf",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 4,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 重新渲染，实际生效的是 infra/rendered/nginx.conf\n- 若 render-conf.sh 不存在，先重建该脚本（cp deploy/nginx.conf 到 infra/rendered/）再执行渲染",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 6,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 重新渲染，实际生效的是 infra/rendered/nginx.conf\n- 若 render-conf.sh 不存在，先重建该脚本（cp deploy/nginx.conf 到 infra/rendered/）再执行渲染",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 10,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 重新渲染，实际生效的是 infra/rendered/nginx.conf\n- 若 render-conf.sh 不存在，先重建该脚本（cp deploy/nginx.conf 到 infra/rendered/）再执行渲染",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 11,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 重新渲染，实际生效的是 infra/rendered/nginx.conf\n- 若 render-conf.sh 不存在，先重建该脚本（cp deploy/nginx.conf 到 infra/rendered/）再执行渲染",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 16,
+        "rules": "- 修改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh 重新渲染，实际生效的是 infra/rendered/nginx.conf\n- 若 render-conf.sh 不存在，先重建该脚本（cp deploy/nginx.conf 到 infra/rendered/）再执行渲染",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      }
+    ],
+    "usage": {
+      "prompt": 75240,
+      "completion": 7219
+    },
+    "seconds": 290.020220041275,
+    "tool_choice": []
+  },
+  "audit_root": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/facteval-mem-minimal-v2-mmk8wdul",
+  "wdroot": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v2-atroh9x9"
+}

@@ -49,6 +49,14 @@ def build_memory(config: str, project: str):
         from memory_packer.minimal import MinimalMemory
         root = tempfile.mkdtemp(prefix=f"facteval-mem-{config}-")
         return MinimalMemory(root, project), root
+    if config == "minimal-v2":
+        from memory_packer.minimal import MinimalMemory
+        root = tempfile.mkdtemp(prefix=f"facteval-mem-{config}-")
+        return MinimalMemory(root, project, prompt_variant="v2"), root
+    if config == "minimal-v3":
+        from memory_packer.minimal import MinimalMemory
+        root = tempfile.mkdtemp(prefix=f"facteval-mem-{config}-")
+        return MinimalMemory(root, project, prompt_variant="v3"), root
     if config in ("mem0", "mem0-inject"):
         from memory_packer.evaluate.mem0_adapter import Mem0MemorySystem
         root = tempfile.mkdtemp(prefix=f"facteval-mem-{config}-")

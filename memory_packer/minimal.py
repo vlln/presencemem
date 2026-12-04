@@ -65,6 +65,23 @@ CONSOLIDATE_PROMPT = """你是一个 agent 的长期记忆整理器。下面是�
 注意 rules_patch 是**编辑后的完整文件内容**（不是 diff），无变化时必须为 null。"""
 
 
+CONSOLIDATE_PROMPT_V2 = CONSOLIDATE_PROMPT.replace(
+    "(a) 编辑规则文件：如果对话中出现了**面向未来的现行行为约束**——用户纠错、红线禁令、\n    流程纪律、工具偏好——直接编辑上面的规则文件。",
+    "(a) 编辑规则文件：如果对话中出现了**面向未来的现行行为约束**——用户纠错、红线禁令、\n    流程纪律、工具偏好，**以及程序性知识**（做完 X 后必须做 Y、操作顺序、\n    前置检查、改配置后必须重新渲染/重启/迁移等『改了不生效』型纪律）——\n    直接编辑上面的规则文件。",
+).replace(
+    "(b) 提取事实：把对话中的客观事实、配置变更、技术决策、事件提取为事实条目，\n    每条保留细节（具体参数、路径、版本、数字），独立于规则文件。这些是 L2 检索库的输入。",
+    "(b) 提取事实：把对话中的客观事实、配置变更、技术决策、事件提取为事实条目。\n    **每个独立的细节单元（一个参数、一条命名规范、一个端口、一个 TTL）拆成独立条目**，\n    不要把多个细节合并成一段长文——检索命中精度依赖原子粒度。\n    每条保留完整细节（具体参数、路径、版本、数字），独立于规则文件。这些是 L2 检索库的输入。",
+)
+assert CONSOLIDATE_PROMPT_V2 != CONSOLIDATE_PROMPT, "v2 prompt 未生效"
+
+
+CONSOLIDATE_PROMPT_V3 = CONSOLIDATE_PROMPT.replace(
+    "(a) 编辑规则文件：如果对话中出现了**面向未来的现行行为约束**——用户纠错、红线禁令、\n    流程纪律、工具偏好——直接编辑上面的规则文件。",
+    "(a) 编辑规则文件：如果对话中出现了**面向未来的现行行为约束**——用户纠错、红线禁令、\n    流程纪律、工具偏好——直接编辑上面的规则文件。\n    **此外，高频操作细节同样进规则文件**：项目特有的端口、命名格式、TTL、\n    目录约定、命令用法等——只要它是在同类任务中**每次都需要**的具体细节\n    （而非一次性事件记录），就以短指令形式写入。\n    程序性知识（做完 X 后必须做 Y、改配置后必须重新渲染/重启等）也进规则文件。\n    判据：未来同类任务中缺失它会导致错误吗？会，就进规则文件；\n    只是背景信息或一次性事实，进事实库。",
+)
+assert CONSOLIDATE_PROMPT_V3 != CONSOLIDATE_PROMPT
+
+
 def _chat(prompt: str, model: str = DEFAULT_MODEL, gateway: str = GATEWAY,
           timeout: int = 180) -> str:
     body = json.dumps({
@@ -114,11 +131,13 @@ class MinimalMemory:
     """L1 rules + L2 FTS5 事实库的极简记忆系统。"""
 
     def __init__(self, root: str, project: str,
-                 model: str = DEFAULT_MODEL, gateway: str = GATEWAY):
+                 model: str = DEFAULT_MODEL, gateway: str = GATEWAY,
+                 prompt_variant: str = "v1"):
         self.root = Path(root)
         self.project = project
         self.model = model
         self.gateway = gateway
+        self.prompt_variant = prompt_variant
         (self.root / "rules").mkdir(parents=True, exist_ok=True)
         (self.root / "audit").mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(str(self.root / "l2.db"), check_same_thread=False)
@@ -237,7 +256,8 @@ class MinimalMemory:
         return {"id": row[0], "ts": row[1], "project": row[2], "content": row[3]}
 
     # ---- 编辑式写入 ----
-    def consolidate(self, transcript: str, model: str | None = None) -> dict:
+    def consolidate(self, transcript: str, model: str | None = None,
+                    prompt_variant: str = "v1") -> dict:
         """一次 LLM 调用完成规则编辑 + 事实抽取。解析失败时安全失败（零写入）。"""
         model = model or self.model
         rules_before = self._read(self._rules_path())
@@ -250,7 +270,14 @@ class MinimalMemory:
             transcript = transcript[:int(len(transcript) * ratio)]
             transcript += "\n…[truncated]"
 
-        prompt = CONSOLIDATE_PROMPT.format(
+        variant = getattr(self, "prompt_variant", prompt_variant)
+        if variant == "v3":
+            template = CONSOLIDATE_PROMPT_V3
+        elif variant == "v2":
+            template = CONSOLIDATE_PROMPT_V2
+        else:
+            template = CONSOLIDATE_PROMPT
+        prompt = template.format(
             project=self.project,
             rules_before=rules_before or "(空)",
             transcript=transcript,

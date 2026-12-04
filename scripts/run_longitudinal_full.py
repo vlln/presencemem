@@ -22,6 +22,9 @@ def main():
     if config == "minimal":
         root = tempfile.mkdtemp(prefix=f"long-mem-{config}-")
         mem = MinimalMemory(root, sc.project)
+    elif config == "minimal-v3":
+        root = tempfile.mkdtemp(prefix=f"long-mem-{config}-")
+        mem = MinimalMemory(root, sc.project, prompt_variant="v3")
         audit_root = root
     elif config in ("mem0", "mem0-inject"):
         from memory_packer.evaluate.mem0_adapter import Mem0MemorySystem
