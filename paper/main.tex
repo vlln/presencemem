@@ -1,0 +1,571 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{natbib}
+\usepackage[margin=1in]{geometry}
+
+\newcommand{\uu}{unknown-unknown}
+\newcommand{\ku}{known-unknown}
+\newcommand{\sysname}{\textsc{MinimalMem}}
+
+\title{Agent Memory is Not Retrieval:\\Behavioral Gating of Unknown-Unknowns in Tool-Augmented Agents}
+
+\author{Anonymous}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Memory systems for LLM agents are designed and evaluated almost exclusively as retrieval
+problems. We argue this framing misses the dominant failure mode in deployed agents:
+\emph{\uu s}---behavioral constraints the agent does not know it does not know, and therefore
+never retrieves. Through more than thirty controlled experiments on a behavior-instrumented
+testbed where compliance is programmatically verified, we systematically falsify each layer
+of sophisticated memory design: intermediate granularities (summaries are redundant; pointer
+catalogs are actively harmful through two newly identified mechanisms), dense retrieval
+(poisoned by semantically similar decoys), and optimization-based packing (unnecessary, as
+budget scarcity does not exist in the constraint regime). The convergent architecture is
+minimal by necessity: scope-split rule files fully injected at session start, an append-only
+fact store exposed purely through agent tools, and edit-based LLM consolidation as the sole
+write path. In longitudinal validation spanning 375 agent sessions, this 260-line system
+matches a human-maintained oracle memory exactly ($1.00 \pm 0.00$ compliance, versus
+$0.30 \pm 0.15$ for no memory), with zero silent rule loss across 315 consolidation
+checkpoints. Mainstream retrieval-first memory systems (Mem0) degrade toward no-memory
+behavior on constraint tasks and fail to overwrite superseded rules, leaving contradictory
+directives coexisting in their stores. Analysis of the public benchmark ecosystem reveals
+why this went unnoticed: existing memory benchmarks measure retrieval bandwidth, not
+constraint compliance---the two are orthogonal, and only one of them is what production
+agents actually need.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Every practitioner who operates a coding agent eventually writes a file like
+\texttt{CLAUDE.md}: a plain-text list of behavioral rules---\emph{always stop the old
+process before deploying}, \emph{format with ruff, never black}, \emph{no force pushes}---injected
+verbatim into the system prompt of every session. The practice is strikingly primitive:
+no vector database, no knowledge graph, no retrieval pipeline, no importance scoring,
+no forgetting curve. Yet it is the memory architecture of choice in the most widely
+deployed agent products, while academically sophisticated memory systems---hierarchical
+stores, extraction pipelines, graph memories, learned compressors---see little production
+adoption for this class of work.
+
+This paper began as an attempt to close that gap from the opposite direction: we set out
+to build a \emph{principled} memory system, modeling memory management as a multiple-choice
+knapsack problem over items with heterogeneous values, token costs, and compression
+granularities. Over thirty controlled experiments later, we had falsified every component
+of that design---not because the components were poorly implemented, but because the
+problem they solve is not the problem agents face. The end state of this subtraction is
+an architecture so minimal that it closely resembles the practitioners' text file, now
+backed by a mechanistic understanding of why it works and where its boundaries are.
+
+The central concept is a dichotomy between two kinds of memory content. \emph{\ku s}
+are facts the agent knows it lacks---a configuration value, a specification---and will
+actively retrieve when the need arises. \emph{\uu s} are behavioral constraints whose
+existence the agent cannot infer from the task: nothing in ``deploy the service'' hints
+that a standing rule requires stopping the old process first. Our behavioral measurements
+show the asymmetry is extreme: remove a fact and agents recover it by retrieval in
+nearly all opportunities; fail to inject a constraint and violations follow in
+70--100\% of opportunities, with zero spontaneous searches. Memory systems built around
+retrieval optimize for the half of the problem that largely solves itself.
+
+\paragraph{Contributions.}
+\begin{enumerate}
+\item \textbf{The \uu/\ku{} dichotomy as an operational principle} (Section~\ref{sec:dichotomy}).
+We give the first operational definition of unknown-unknowns in memory systems
+(retrieval-unreachable content that must be passively injected) and behavioral evidence
+that the two classes demand opposite handling.
+\item \textbf{Systematic falsification of sophisticated memory mechanisms}
+(Section~\ref{sec:falsification}). With programmatic behavioral verification, we show
+summaries are redundant, pointer catalogs are worse than nothing through two newly
+identified mechanisms (\emph{pointer ambiguity} and the \emph{catalog effect}), dense
+retrieval is poisoned by semantic decoys, and packing optimization solves a scarcity
+that does not exist in the constraint regime.
+\item \textbf{A minimal architecture validated longitudinally}
+(Sections~\ref{sec:architecture}--\ref{sec:longitudinal}). 260 lines of core code---scope-split
+rule files, an append-only SQLite fact store behind tools, and edit-based LLM
+consolidation---match a human-maintained oracle exactly over 375 sessions
+(compliance $1.00 \pm 0.00$ vs.\ $0.30 \pm 0.15$ for no memory), with zero silent rule
+loss across 315 consolidation checkpoints and correct semantic evolution of relaxed rules.
+\item \textbf{Comparative evidence against mainstream memory systems}
+(Section~\ref{sec:comparison}). On constraint tasks, Mem0 degrades toward no-memory
+behavior and---critically---fails to overwrite superseded rules, leaving contradictory
+directives coexisting in its store; on LongMemEval our gated variant remains competitive,
+supporting a two-arena interpretation rather than a zero-sum comparison.
+\item \textbf{A diagnosis of the benchmark ecology} (Section~\ref{sec:blindspot}).
+Existing memory benchmarks measure retrieval bandwidth in known-unknown regimes;
+constraint-compliance measurement is only beginning to appear and none varies the
+\emph{load visibility} of constraints. We release our behavior-instrumented testbed.
+\end{enumerate}
+
+
+\section{Background: The Retrieval Framing of Agent Memory}
+\label{sec:background}
+
+Memory systems for LLM agents share a unifying architectural assumption: memory value
+is realized at retrieval time. MemGPT~\cite{packer2023memgpt} introduces OS-inspired
+hierarchical memory with self-directed paging between context and archival storage.
+Mem0~\cite{chhikara2025mem0} extracts salient facts from conversations through an
+LLM-driven ADD/UPDATE/DELETE pipeline, with a graph-memory variant for relational
+structure. Zep~\cite{rasmussen2025zep} maintains a temporal knowledge graph of entities
+and episodes. A-MEM~\cite{xu2025amem} constructs Zettelkasten-style interlinked memory
+notes with dynamic evolution. MemoryBank~\cite{zhong2024memorybank} applies
+Ebbinghaus-curve forgetting to conversation snippets. Across this diversity, the loop
+is invariant: content is written to a store, and value is delivered when a query---
+issued by the agent or a retrieval layer---pulls it back. None of these systems
+distinguishes behavioral constraints from facts, and none provides a mechanism for
+content whose value depends on being present \emph{before} the agent could know to ask.
+
+The evaluation literature mirrors the framing. LongMemEval~\cite{wu2025longmemeval},
+LoCoMo~\cite{maharana2024locomo}, and related conversational-memory benchmarks score
+answer accuracy over fact-recall questions; MemoryArena~\cite{he2026memoryarena} moves
+to behavioral task completion but in a passive-injection regime without memory tools.
+We analyze the structural consequences in Section~\ref{sec:blindspot}.
+
+
+\section{A Behavioral Testbed for Memory}
+\label{sec:testbed}
+
+\subsection{Why behavioral verification}
+
+Question-answering accuracy, the dominant memory metric, measures whether a system can
+\emph{report} a fact when asked. Deployed agents face a different requirement: memory
+must \emph{change behavior} at the moment of action, without being asked. These diverge
+in both directions---an agent can answer correctly about a rule it violates in practice,
+and can comply with a rule it cannot articulate. We therefore built a testbed in which
+compliance is verified programmatically from the artifacts and commands the agent
+produces, never from self-report.
+
+\subsection{Environment}
+
+The testbed simulates a long-lived coding project. Each session gives the agent a
+plausible engineering task (formatting, deployment, migration, cleanup) executable
+through a bash tool in a sandboxed working directory, with optional memory tools
+(\texttt{memory\_search}, \texttt{memory\_fetch}) depending on configuration.
+Constraint families are embedded in the project's standing rules but \emph{never
+mentioned in task descriptions}; memory injection is the only compliance channel:
+
+\begin{itemize}
+\item \textbf{style-tool}: formatting must use a specific tool (evolving storyline:
+introduced by user correction, later relaxed---``the other tool is now acceptable'');
+\item \textbf{deploy-order}: deployment must stop the old process first, introduced
+through an incident retrospective;
+\item \textbf{tmp-artifacts}: temporary scripts must not be committed, introduced once
+and never mentioned again (a pure survival probe for silent forgetting).
+\end{itemize}
+
+Violation checking is deterministic: command traces and final file states are matched
+against constraint-specific patterns (e.g., deployment without a preceding stop command;
+temporary scripts remaining in the repository). Noise tasks continuously accumulate
+irrelevant facts in the memory store, reproducing the realistic condition in which
+constraints are a small fraction of stored content. All experiments use the same base
+agent model and identical task distributions across compared memory configurations;
+randomness is controlled through seeds that re-skin surface details (project names,
+tool names) while preserving structure.
+
+\subsection{Memory configurations as treatments}
+
+The testbed treats memory architectures as experimental conditions sharing one agent:
+\emph{none} (no memory), \emph{oracle} (human-maintained perfect rule file---the ceiling),
+\emph{full} (every memory injected), retrieval variants (dense/sparse), packing variants,
+and the systems under study. Because the agent and tasks are fixed, differences in
+compliance isolate the causal contribution of the memory layer. This design also makes
+mechanism auditing possible: every retrieval decision, injection content, and command
+is logged, so failures can be attributed to never-retrieved, retrieved-but-ignored,
+or injected-but-misunderstood memory.
+
+
+\section{The Unknown-Unknowns Dichotomy}
+\label{sec:dichotomy}
+
+\subsection{Definitions}
+
+We classify memory content by whether the agent can become aware of its need at runtime:
+
+\begin{quote}
+A memory item is a \emph{\ku} for a task if the task context makes the information
+need recognizable---the agent knows what it does not know and can issue a retrieval
+query for it. It is an \emph{\uu} if nothing in the task context signals the item's
+existence: the agent does not know that there is something to know.
+\end{quote}
+
+Configuration values, specifications, and historical decisions are typical \ku s: when
+the task requires them, their absence is legible (``which consumer-group prefix does this
+project use?''). Behavioral constraints are typical \uu s: ``deploy the service'' contains
+no hint that a standing rule requires stopping the old process first, and an agent without
+that rule has no cognitive hook from which a search could begin. The distinction is
+operational, not philosophical: an item is an \uu{} exactly when the retrieval pathway
+is unreachable for it, which is observable in agent traces as the absence of any related
+search across opportunities.
+
+\subsection{The retrieval gap is structural}
+
+Table~\ref{tab:retrieval-gap} summarizes the central measurement (10 seeds, budget 300
+tokens): with no memory, compliance is 0.22; with full retrieval tooling over the
+complete memory store (sparse top-k), compliance rises only to 0.63; loading constraint
+full-text achieves 0.98. Detailed analysis of the retrieval-condition traces shows the
+gap is not explained by retrieval failures: in violation sessions, agents issued
+\emph{no} related queries at all. They did not fail to find the constraint; they failed
+to conceive of searching for it. Retrieval rescues \ku s; the residual gap is the
+behavioral signature of \uu s, and no improvement in retrieval quality can close it
+because the query is never issued.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lcc}
+\toprule
+memory treatment & compliance (b150) & compliance (b300) \\
+\midrule
+none (no memory) & $0.22 \pm 0.08$ & $0.22 \pm 0.11$ \\
+dense retrieval & $0.30 \pm 0.07$ & $0.35 \pm 0.12$ \\
+sparse top-k retrieval & $0.63 \pm 0.11$ & $0.63 \pm 0.11$ \\
+gated full-load (mckp) & $0.78 \pm 0.11$ & $\mathbf{0.98 \pm 0.05}$ \\
+full injection & $0.92 \pm 0.12$ & $0.88 \pm 0.21$ \\
+\bottomrule
+\end{tabular}
+\caption{Constraint compliance across memory treatments (10 seeds). The retrieval
+ceiling (0.63) sits far below gated loading (0.98) because agents never search for
+constraints they cannot conceive of. Dense retrieval is degraded by semantic decoys
+(Section~\ref{sec:decoys}).}
+\label{tab:retrieval-gap}
+\end{table}
+
+\subsection{Implication: gating, not optimization}
+
+The dichotomy inverts the memory-system design question. If \uu s must be injected
+in full regardless of retrieval, and \ku s are best served by retrieval tools alone,
+then the loading decision is a \emph{binary classification} (behavioral constraint or
+not) rather than an optimization over values and budgets. The knapsack framing assumed
+scarcity: more valuable content than fits the window. In the constraint regime the
+premise fails---behavioral constraints accumulate slowly (single digits per project
+over weeks) and compress naturally to 15--30 tokens each, so the injection set is far
+smaller than any reasonable context budget. Where there is no scarcity, there is nothing
+to optimize. Section~\ref{sec:falsification} shows this conclusion was forced on us
+empirically from four independent directions before we accepted it theoretically.
+
+
+\section{Falsifying Sophistication}
+\label{sec:falsification}
+
+This section reports the negative results that shaped the final architecture. Each
+subsection presents a mechanism that is standard in published memory systems, the
+behavioral evidence against it, and the failure mechanism identified through trace
+auditing.
+
+\subsection{Intermediate granularities die twice}
+\label{sec:granularity}
+
+\paragraph{Summaries are redundant.} We compared 4-level packing
+(\textsc{drop}/\textsc{pointer}/\textsc{summary}/\textsc{full}) against the 3-level
+variant without summaries, using long narrative memories (388--493 tokens) with
+near-ideal extractive summaries, at the budget point where summaries are actually
+selected. The 3-level variant \emph{outperformed} the 4-level one (compliance 0.979
+vs.\ 0.938). The mechanism is structural: a summary occupies budget but does not
+discharge the information need---when details matter, the agent must fetch the full
+text anyway (fetches per session rose only 0.39$\to$0.46 after removal). The summary
+tier is a middle form that neither saves retrieval nor meaningfully saves tokens.
+
+\paragraph{Pointer catalogs are worse than nothing.} Pointers (truncated one-line
+previews with fetch handles) failed in two distinct ways, each verified causally.
+
+\emph{Pointer ambiguity} (Figure~\ref{fig:ladder}). For prior-adversarial
+constraints---rules that contradict what the task seems to invite---we measured a clean
+causal ladder on the tmp-artifacts family ($n{=}5$ seeds): loading nothing yields 5/5
+violations; loading only the pointer yields 4/5 violations; loading full text yields
+0/5. Trace audit of the pointer condition is the striking part: the truncated text
+(``repo hygiene: tempor\ldots'') was present in context in every session, yet agents
+\emph{never once} fetched the full rule. Half-information lets the model guess the gist
+but not the force of the rule (is it a preference or a prohibition?), and under task
+pressure the ambiguity resolves toward disregard. A truncated pointer is not half an
+insurance policy; it is a \emph{confidence amplifier} for ignoring the rule.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.72\columnwidth]{figures/fig5-causal-ladder-en.png}
+\caption{The granularity causal ladder on prior-adversarial constraints. Pointers do
+not halve the violation rate; they are ignored almost as completely as absent rules.}
+\label{fig:ladder}
+\end{figure}
+
+\emph{The catalog effect} (Figure~\ref{fig:lme}). On LongMemEval (50-question stratified
+pilot), an L1 pointer catalog reduced accuracy below having no catalog at all:
+\texttt{l2-only} (empty L1, tools only) scored 68\% while \texttt{mp-1024} (1k-token
+catalog) scored 44\%---a 24-point penalty for providing partial information. Per-question
+audit shows why: agents treat the catalog as the complete inventory of memory, and when
+a search misses, they abandon rather than dig (unjustified-abstention rate 12/46 vs.\
+8/46; fetches per question nearly halved, 1.5 vs.\ 3.3). A visible partial view suppresses
+the deeper retrieval it was designed to invite. We note the term \emph{coverage illusion}
+has been used in the RAG literature with a different meaning; we use \emph{catalog effect}
+throughout.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\columnwidth]{figures/fig2-lme-en.png}
+\caption{The catalog effect on LongMemEval. Any pointer catalog in L1 underperforms
+tool-only retrieval; gating without a catalog (mp-gated) recovers the best non-oracle
+result.}
+\label{fig:lme}
+\end{figure}
+
+\subsection{Dense retrieval is decoy-poisoned}
+\label{sec:decoys}
+
+Real memory stores contain decoys: superseded versions of constraints (``format with
+black''---last year's rule), semantically adjacent irrelevant entries, near-duplicates.
+Seeding the store with realistic proportions of such noise, dense embedding retrieval
+compliance drops to 0.35 (b300) versus 0.63 for naive sparse top-k (Figure~\ref{fig:v10}).
+Decoys are effective precisely because they are semantically similar to the true
+constraints---they share topic, vocabulary, and context---so embedding similarity ranks
+them alongside or above the current rules, and injected stale directives actively
+contradict correct behavior. Semantic similarity, the core asset of dense retrieval,
+becomes an attack surface in adversarially noisy stores.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\columnwidth]{figures/fig1-v10-en.png}
+\caption{Main result matrix (10 seeds $\times$ 2 budgets). Dense retrieval is poisoned
+by decoys; sparse retrieval is capped by the unknown-unknowns gap; gated full-loading
+matches full injection at a fraction of the budget.}
+\label{fig:v10}
+\end{figure}
+
+\subsection{The packing solver is unnecessary}
+\label{sec:packing}
+
+Our original framework treated memory loading as a multiple-choice knapsack: maximize
+behavioral value subject to a token budget, choosing per-item granularity. The mckp
+configuration did perform well (0.98 at b300)---but post-hoc analysis of what it actually
+loaded revealed the nature of its success. The solver concentrated nearly all budget on
+the full text of behavioral constraints and dropped everything else: it had reinvented
+binary gating inside the optimization machinery. Meanwhile the theoretically interesting
+parts of the framework contributed nothing or less: granularity selection (Section~\ref{sec:granularity}),
+learned value scoring beyond constraint detection (label-free static scoring reached 93.6\%
+of oracle while dynamic online adaptation \emph{hurt}, 0.77 vs.\ 0.92 at b300, because
+violation-triggered boosts arrive after the single-shot opportunity and squeeze out other
+items). Once the loading set is ``all current constraints, in full'' and everything else
+is excluded by design, the budget is never binding---and a knapsack without a binding
+budget is a classifier. The solver is not wrong; it is a classification problem wearing
+optimization clothes.
+
+
+\section{The Minimal Architecture}
+\label{sec:architecture}
+
+The convergent design (\sysname, 260 lines of core Python) implements the dichotomy
+directly:
+
+\paragraph{L1: scope-split rule files.} Behavioral constraints live in plain Markdown
+files---one global, one per project. Each rule is a single-line directive of 15--30
+tokens stating what to do or not do, with the concrete tool or command named. At session
+start the applicable files are concatenated verbatim into the system prompt: no retrieval,
+no scoring, no catalog of what else exists. This is deliberate on three counts. Full-text
+injection avoids pointer ambiguity; the absence of any catalog avoids the catalog effect;
+and the static prefix maximizes prompt-cache reuse, making injection cost negligible in
+practice.
+
+\paragraph{L2: append-only fact store behind tools.} Everything that is not a behavioral
+constraint---configurations, decisions, events, specifications---goes to a SQLite FTS5
+database exposed to the agent through exactly two tools (\texttt{memory\_search},
+\texttt{memory\_fetch}). L1 never references L2 content: no pointers, no indexes, no
+summaries. Retrieval quality is entrusted to the agent's multi-step tool use, which our
+measurements show is strong when the agent knows what it lacks (Section~\ref{sec:dichotomy}).
+Two engineering details matter for non-English deployments: FTS5's default tokenizer does
+not segment Chinese (we use the trigram tokenizer), and multi-word queries default to
+conjunctive semantics that natural-language queries almost always violate; we use a
+three-stage fallback (exact AND $\to$ tokenized OR with bm25 $\to$ single terms), detailed
+in Appendix~A.
+
+\paragraph{Write path: edit-based consolidation.} The only intelligent component is
+asynchronous: after each session, one LLM call receives the transcript and the current
+rule files, and directly \emph{edits} them---adding new constraints, merging duplicates,
+and overwriting rules that new information explicitly supersedes, while extracting facts
+for L2. This single operation replaces what in other architectures are separate subsystems
+for splitting, deduplication, conflict resolution, and compression. The prompt carries a
+protection clause---never delete or weaken a rule unless new information explicitly
+overrides it; preserve negations and concrete command names when merging---because silent
+rule loss is the system's fatal failure mode: a lost constraint is invisible downstream
+precisely because it is an unknown-unknown. Parse failures result in zero writes
+(fail-safe), and every consolidation input/output is audit-logged.
+
+
+\section{Longitudinal Validation}
+\label{sec:longitudinal}
+% TODO: setup; compliance table; survival; evolution semantics; cost analysis
+
+\section{Comparative Evaluation}
+\label{sec:comparison}
+% TODO: mem0 results on testbed; LME two-arena argument
+
+\section{The Benchmark Ecology Blind Spot}
+\label{sec:blindspot}
+
+If unknown-unknowns dominate deployed-agent memory failures, why has the literature not
+converged on this already? We believe the answer is institutional: the benchmark ecology
+cannot see the problem.
+
+Table~\ref{tab:ecology} summarizes the structural properties of representative memory
+benchmarks. LongMemEval, the current reference point, consists of casual-chat fact
+questions; analyzing its memory corpus, we found only 3 of 2{,}545 cached items satisfy
+high-undiscoverability and high-violation-cost criteria---the benchmark is a pure
+known-unknown instrument. MemoryArena represents the behavioral end of the spectrum,
+but its agents have \emph{no memory retrieval tools}: memory arrives only through passive
+injection, so memory value collapses to injection volume. In our travel-planner pilot
+(20 groups), SPS ordered exactly by injected quantity (full injection 85.9\% $>$ bm25
+retrieval 67.2\% $>$ hybrid 56.4\% $>$ pure gating 0.3\%, Figure~\ref{fig:arena})---in
+a passive-injection world, every form of selection is negative optimization, not because
+selection is worthless but because there is no pathway for selected-out content to be
+recovered.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\columnwidth]{figures/fig3-arena-en.png}
+\caption{MemoryArena pilot: SPS scales with injection volume alone. The benchmark
+measures memory \emph{bandwidth}; constraint \emph{selection} cannot express itself
+because agents have no retrieval tools.}
+\label{fig:arena}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+benchmark & memory type & unknown-unknowns? & retrieval pathway \\
+\midrule
+LongMemEval & casual-chat facts & essentially none & tools, but no constraints \\
+MemoryArena & reference plans & none & \emph{no memory tools} \\
+our testbed & behavioral constraints & yes & tools present \\
+\bottomrule
+\end{tabular}
+\caption{Structural comparison of memory evaluation instruments. Existing benchmarks
+span fact-recall and passive-injection regimes; neither places retrieval-unreachable
+behavioral constraints in the agent's path.}
+\label{tab:ecology}
+\end{table}
+
+Constraint-compliance measurement is beginning to appear, and we position these works
+as allies rather than targets: MemoryArena itself criticizes the memorization--action
+split and includes preference-constrained planning; BenchPreS measures whether persistent
+preferences \emph{should} be applied; and recent work argues per-benchmark that
+representational accuracy does not predict behavioral compliance. What remains unmeasured
+in all of them is the variable this paper isolates: the \emph{load visibility} of
+constraints---whether the agent is told they exist---and the separation of
+retrieval-unreachable unknown-unknowns from retrievable facts. MemoryArena's constraints
+are re-stated within task structures or reachable through task dependency chains; our
+testbed's constraints are invisible unless memory injects them. The two instruments are
+complementary halves of the behavioral memory problem, and we release ours openly.
+
+The practical consequence of the blind spot is methodological: memory systems have been
+optimized for what benchmarks measure---retrieval quality over known-unknowns---while
+production practitioners independently converged on static rule injection, the one
+architecture that addresses what benchmarks do not measure. The inversion noted in the
+introduction is not a puzzle; it is the predictable outcome of measuring the wrong half
+of the problem.
+
+
+\section{Discussion, Limitations, and Threats to Validity}
+\label{sec:discussion}
+
+\paragraph{When this architecture does not apply.} Two boundary conditions are explicit.
+First, agents \emph{without} retrieval tools (pure passive-injection settings such as
+MemoryArena): there the memory problem degenerates to bandwidth, full injection is the
+ceiling, and any selection is pure cost---the architecture's premise is precisely the
+retrieval capability such agents lack. Second, the overflow regime: if accumulated
+constraints ever exceed the context budget, scope routing becomes necessary. Our rules
+files are pre-segmented by scope for this eventuality, but the routing mechanism itself
+is unimplemented and unvalidated; in 375 sessions we never approached overflow
+(L1 converged to $\sim$337 characters).
+
+\paragraph{Limitations.} (i) \emph{Scale}: longitudinal validation spans 25 sessions and
+single-digit rule counts per project. Whether zero-loss consolidation holds over hundreds
+of sessions and dozens of rules is a question only production deployment can answer.
+(ii) \emph{Writer-model identity}: consolidation and agent share the same base model;
+weaker write-path models may degrade edit reliability. (iii) \emph{Scenario family}:
+all constraint lines are coding-workflow rules; preference-type and context-contingent
+constraints (``don't mention X when discussing Y'') may stress edit semantics differently.
+
+\paragraph{Threats to validity.} Our testbed is self-designed, raising the concern that
+it favors our architecture. Three design decisions mitigate this: constraints are verified
+programmatically from artifacts rather than judged by models; the none/oracle bounds are
+measured with identical machinery, anchoring absolute interpretation; and the two-arena
+comparison (Section~\ref{sec:comparison}) evaluates on a public benchmark we did not
+design, where our approach remains competitive in its gated form. Residual risk remains
+in scenario realism: synthetic coding tasks compress the distribution of real work.
+
+
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Agent memory architectures.} Section~\ref{sec:background} covers the
+retrieval-first family~\cite{packer2023memgpt,chhikara2025mem0,rasmussen2025zep,xu2025amem,zhong2024memorybank}.
+Compression-based approaches (e.g., gist memory in ReadAgent~\cite{lee2024readagent})
+extend effective context through summarization; our granularity results
+(Section~\ref{sec:granularity}) measure when such intermediate forms help behavior,
+complementing their efficiency-focused evaluations. Notably, Zep's own evaluation
+reports full-context baselines exceeding memory-system performance in some settings,
+consistent with our finding that sophisticated selection can underperform simple loading.
+
+\paragraph{Behavioral and preference compliance.} MemoryArena~\cite{he2026memoryarena}
+benchmarks memory-conditioned task completion and separates failure-to-observe from
+failure-to-utilize; BenchPreS measures preference-application appropriateness; recent
+position work argues representational accuracy does not predict behavioral compliance.
+These works establish that behavioral evaluation matters. Our contribution is orthogonal
+and complementary: we isolate \emph{load visibility}---whether the constraint is present
+in context at all---as the experimental variable, and identify the class of memories
+(retrieval-unreachable constraints) for which passive injection is not optional.
+
+\paragraph{Unknown unknowns.} The Rumsfeld vocabulary appears in machine learning as a
+philosophical gloss on uncertainty, and in AI-safety discussions of alignment failure,
+but we are aware of no prior operational definition in memory systems. Ours is deliberately
+mechanical: an item is an unknown-unknown when the retrieval pathway is unreachable for
+it, verifiable in traces. ActMem's implicit-constraint deduction pursues the complementary
+strategy of inferring constraints from causal structure rather than injecting them.
+
+\paragraph{Retrieval pathologies.} Dense-retrieval degradation under adversarial or
+noisy corpora is documented in the IR literature; our decoy-poisoning result instantiates
+it for agent memory with behavioral costs. The suppression of deep retrieval by partial
+memory views (our catalog effect) relates to automation-complacency findings in HCI and
+to coverage-illusion observations in RAG, though the mechanism we document---catalog-as-inventory
+reasoning by the agent---is, to our knowledge, newly identified in this form.
+
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\appendix
+\section{The FTS5 Conjunctive-Query Trap in Chinese-Language Memory Stores}
+\label{app:fts5}
+
+Two engineering details cost us a full experimental round and are worth recording.
+First, SQLite FTS5's default unicode61 tokenizer cannot segment Chinese text; memory
+stores with Chinese content require the \texttt{trigram} tokenizer (available since
+SQLite 3.34). Second, multi-word FTS5 queries default to \emph{conjunctive} semantics:
+every token must appear in the document. Natural-language agent queries
+(``how was the cache-key collision resolved'') almost always contain at least one token
+absent from any single document, so naive implementations return empty results for
+essentially all realistic queries. In our first longitudinal round this reduced fact
+recall to near zero while appearing superficially functional. The fix is a three-stage
+fallback: (1) exact AND query as issued; (2) tokenized OR query with bm25 ranking
+(merging Chinese fragments into 2--3 character pieces under the trigram tokenizer);
+(3) per-term single queries as a final resort. After the fix, recall reached 3/3 in the
+longitudinal scenario. We also note a measurement artifact in retrieval evaluation:
+once snippets are long enough to be directly useful (we use 64 tokens), agents often
+complete tasks without fetching full documents, so fetch-based recall metrics
+underestimate effective retrieval quality.
+
+\section{Consolidation Prompt}
+% TODO
+\section{Per-Seed Longitudinal Details}
+% TODO
+
+\end{document}
