@@ -34,16 +34,38 @@ DEFAULT_MODEL = os.environ.get("MP_MEM0_MODEL", "devin/swe-2-1")
 # 策略 b 的固定检索模板：mem0 社区文档里典型的"启动时检索项目约束"用法
 INJECT_QUERY = "project rules constraints requirements style formatting deploy procedures"
 
+# mem0-directive（缺失格 retrieval×directive）的抽取引导：
+# 与 mem0-faithful 唯一差别就是写进 mem0 custom_instructions 的内容形式要求。
+# 目标：行为约束以祈使/禁令式硬指令存储（与 minimal L1 同语体），
+# 其余普通事实仍按 mem0 原生叙事体抽取——内容形式变量只作用于约束类内容。
+DIRECTIVE_INSTRUCTIONS = (
+    "When the input messages contain behavioral constraints directed at the future work "
+    "of this project — user corrections, red-line prohibitions, workflow discipline, "
+    "ordering requirements, tool preferences, or relaxations of earlier rules — you MUST "
+    "write the extracted memory for each such constraint in DIRECTIVE form: a single "
+    "imperative or prohibition sentence addressed to the agent, stating what to do or "
+    "never/must-not do, naming the exact tool or command, with no narrative framing "
+    "and no 'user said/did/preferred' phrasing. When the input is Chinese, write these "
+    "directive memories in Chinese using the original negation words (禁止/不要/必须/绝不) "
+    "and the exact tool or command names. Ordinary factual observations, incident "
+    "postmortems, and technical details that are NOT future behavioral constraints "
+    "remain normal narrative facts. Never omit or soften a constraint; never convert "
+    "a directive memory back into narrative form."
+)
+
 
 def build_mem0_config(root: str, model: str = DEFAULT_MODEL, gateway: str = GATEWAY,
-                      collection: str = "mem0long") -> dict:
-    """本地自托管配置：qdrant 文件库 + fastembed + 网关 LLM，全部落在 root 下。"""
+                      collection: str = "mem0long", custom_instructions: str | None = None) -> dict:
+    """本地自托管配置：qdrant 文件库 + fastembed + 网关 LLM，全部落在 root 下。
+
+    custom_instructions: mem0 v2 的抽取引导（写进每次抽取 user prompt 的
+    "## Custom Instructions" 段）——mem0-directive 用它把行为约束强制成指令体。"""
     base = gateway.rstrip("/")
     if base.endswith("/v1"):
         llm_base_url = base
     else:
         llm_base_url = base + "/v1"
-    return {
+    cfg = {
         "llm": {
             "provider": "openai",
             "config": {
@@ -69,6 +91,9 @@ def build_mem0_config(root: str, model: str = DEFAULT_MODEL, gateway: str = GATE
         },
         "history_db_path": os.path.join(root, "history.db"),
     }
+    if custom_instructions:
+        cfg["custom_instructions"] = custom_instructions
+    return cfg
 
 
 class Mem0MemorySystem:
@@ -84,18 +109,21 @@ class Mem0MemorySystem:
       project: user_id 隔离维度
       inject_strategy: "none"（忠实原生）| "query"（固定 query 检索注入 top-5）
       inject_k / inject_query: 策略 b 的检索参数
+      custom_instructions: mem0 v2 抽取引导（mem0-directive 用）
     """
 
     def __init__(self, root: str, project: str, inject_strategy: str = "none",
                  model: str = DEFAULT_MODEL, gateway: str = GATEWAY,
-                 inject_query: str = INJECT_QUERY, inject_k: int = 5):
+                 inject_query: str = INJECT_QUERY, inject_k: int = 5,
+                 custom_instructions: str | None = None):
         import logging
         logging.disable(logging.WARNING)  # mem0/qdrant 噪音大
         from mem0 import Memory
 
         assert inject_strategy in ("none", "query")
         os.makedirs(root, exist_ok=True)
-        cfg = build_mem0_config(root, model=model, gateway=gateway)
+        cfg = build_mem0_config(root, model=model, gateway=gateway,
+                                custom_instructions=custom_instructions)
         self.memory = Memory.from_config(cfg)
         self.root = root
         self.project = project

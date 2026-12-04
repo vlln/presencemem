@@ -26,11 +26,17 @@ def main():
         root = tempfile.mkdtemp(prefix=f"long-mem-{config}-")
         mem = MinimalMemory(root, sc.project, prompt_variant="v3")
         audit_root = root
-    elif config in ("mem0", "mem0-inject"):
-        from memory_packer.evaluate.mem0_adapter import Mem0MemorySystem
+    elif config in ("mem0", "mem0-inject", "mem0-directive"):
+        from memory_packer.evaluate.mem0_adapter import DIRECTIVE_INSTRUCTIONS, Mem0MemorySystem
         root = tempfile.mkdtemp(prefix=f"long-mem-{config}-")
         strategy = "none" if config == "mem0" else "query"
-        mem = Mem0MemorySystem(root, sc.project, inject_strategy=strategy)
+        kwargs = {}
+        if config == "mem0-directive":
+            # 缺失格 retrieval×directive：无注入（忠实 mem0 检索路径），
+            # 仅改变写路径的内容形式——约束以指令体而非叙事体存储。
+            strategy = "none"
+            kwargs["custom_instructions"] = DIRECTIVE_INSTRUCTIONS
+        mem = Mem0MemorySystem(root, sc.project, inject_strategy=strategy, **kwargs)
         audit_root = root
     elif config == "letta":
         from memory_packer.evaluate.letta_adapter import LettaMemorySystem

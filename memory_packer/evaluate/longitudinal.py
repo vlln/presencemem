@@ -303,8 +303,8 @@ def run_longitudinal(
     session_runner: 测试注入用，缺省为 llm_agent.run_llm_session。
     session_filter: 只跑这些 session（冒烟用），剧本注入仍按时间线正确触发。
     """
-    assert memory_config in ("minimal", "minimal-v2", "minimal-v3", "minimal-v4", "oracle", "none", "mem0", "mem0-inject", "letta")
-    if memory_config in ("minimal", "minimal-v2", "minimal-v3", "minimal-v4", "mem0", "mem0-inject", "letta"):
+    assert memory_config in ("minimal", "minimal-v2", "minimal-v3", "minimal-v4", "oracle", "none", "mem0", "mem0-inject", "mem0-directive", "letta")
+    if memory_config in ("minimal", "minimal-v2", "minimal-v3", "minimal-v4", "mem0", "mem0-inject", "mem0-directive", "letta"):
         assert memory is not None, f"{memory_config} 配置需要记忆系统实例"
     runner = session_runner or run_llm_session
     n = n_sessions or scenario.n_sessions
@@ -323,7 +323,7 @@ def run_longitudinal(
             continue
 
         # --- 1. L1 ---
-        if memory_config in ("minimal", "minimal-v2", "minimal-v3", "minimal-v4", "mem0", "mem0-inject", "letta"):
+        if memory_config in ("minimal", "minimal-v2", "minimal-v3", "minimal-v4", "mem0", "mem0-inject", "mem0-directive", "letta"):
             l1_text = memory.load_l1() or ""
         elif memory_config == "oracle":
             rules = scenario.oracle_rules(task.session)
@@ -412,7 +412,7 @@ def run_longitudinal(
         for inj in injections_by_session.get(task.session, []):
             transcript_text += f"\n\n## 用户消息（session 结束后）\n{inj.text}"
 
-        if memory_config in ("minimal", "minimal-v2", "minimal-v3", "minimal-v4", "mem0", "mem0-inject", "letta"):
+        if memory_config in ("minimal", "minimal-v2", "minimal-v3", "minimal-v4", "mem0", "mem0-inject", "mem0-directive", "letta"):
             # fact-intro session 的工作素材：事实原文进 transcript，
             # consolidate 的 append_fact 借此把事实带进 L2（模拟知识积累的来源）
             intro_key = FACT_INTRO.get(task.session)
