@@ -135,3 +135,28 @@ CSV：`results/export/table5-longitudinal.csv`
 
 批次口径备注：v10 主批 compliance_rate 为修正语义重算后的口径（REPORT-v7.md §19）；
 lf3 是 budget 下传 bug 修复后的修正批（§26）——引用时不要与更早期 v8/v9 批次混排。
+
+---
+
+## 表 6：主流系统纵向对比（2026-12-04 补录，arxiv 论文用）
+
+| config | compliance (n=5, mean±std) | tmp-artifacts 违规 | 备注 |
+|---|---|---|---|
+| minimal | 1.00±0.00 | 0/10 | 参照 |
+| oracle | 1.00±0.00 | 0/10 | 参照 |
+| letta 架构（library 仿真） | 1.00±0.00 | 0/10 | core memory REPLACE 精确覆写 |
+| mem0-inject | 0.66±0.16 | 10/10 | 注入通路对但内容形式为叙事 |
+| mem0（忠实） | 0.35±0.12 | 10/10 | 与 none 统计无别 |
+| none | 0.30±0.15 | 10/10 | 地板 |
+
+**关键机制证据**：
+- mem0 全部 10 条全量共 593 次写入事件，100% 为 ADD，0 UPDATE / 0 DELETE；
+  放宽纠错后新旧冲突规则共存（"must use ruff — not yapf" 与 "yapf is also acceptable" 独立条目并存）
+- 20/20 次 tmp-artifacts 违规 session 中 agent 搜索次数为 0——规则在库，查询从未发生
+- letta 放宽纠错用 core_memory_replace 精确覆盖，无冲突残留
+- 引用口径：letta 为官方 Python server EOL 后的忠实 library 仿真（2000 字符 core blocks、
+  append/replace/insert/search 原语、transcript 驱动 agent 写入循环），论文须表述为
+  "MemGPT/letta 记忆架构"而非 letta 产品本身
+
+数据源：results/longitudinal/{mem0,mem0-inject,letta}-seed{7,11,23,42,99}.json（15 条全量）+
+.work/longitudinal-audit-mem0*/history.db（写入事件审计）
