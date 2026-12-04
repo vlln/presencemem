@@ -1,84 +1,69 @@
 # memory-packer
 
-**Agent 记忆的极简架构：260 行核心代码达到人工 Oracle 水平的约束遵守。**
+**Agent 记忆不是检索问题：行为约束的门控注入 vs 事实的按需检索。**
+260 行核心代码的极简架构，在约束遵守上达到人工 Oracle 水平，事实细节准确率超过 letta/MemGPT 架构。
 
-> 我们从"记忆 = 多选背包优化"的数学假设出发，通过 30+ 轮对照实验亲手证伪了所有复杂设计，
-> 最终收敛到一个简单到近乎无聊的架构：**一个 rules.md 文件 + 一个 SQLite 数据库 + 一次异步编辑**。
+> 论文（arxiv 投稿稿）：`paper/main.tex` → `paper/main.pdf`
+> 全部结论的原始数据：`results/DATA-EXPORT.md`
 
 ## 核心结论（TL;DR）
 
-1. **Unknown-Unknowns 是行为铁律**：隐性约束不进 L1，Agent 主动检索它的概率行为上等于零；
-   普通事实拿走，Agent 几乎 100% 能自己搜回来。记忆系统的唯一刚需是前者。
-2. **复杂设计全部是负优化**：摘要粒度冗余、指针目录引发覆盖幻觉（LME 暴跌 14-24pt，取决于目录大小档位）、
-   背包求解器多余、dense 检索在噪声库下毒化上下文。
-3. **极简架构打平人工上限**：25 个连续 session 的纵向演化验证中，
-   260 行核心代码实现 100% 约束合规（= 人工维护的完美规则文件）、
-   315 次异步编辑检查点零规则丢失（n=5 seeds）。
+1. **Unknown-unknowns 不可检索**：隐性约束（用户纠正一次后再不提的规则）不进常驻上下文，
+   agent 主动检索它的概率行为上等于零——主流检索式记忆系统（Mem0 忠实用法）在约束类任务上
+   退化到与无记忆无异（35% vs 30%，20/20 次违规 session 零搜索）。
+2. **合规率追踪注入机制，而非系统成熟度**：letta/MemGPT 的 core memory（注入式）与我们 260 行
+   实现并列 100% 合规；Mem0 的提取管道（纯检索）崩到底；混合变体 mem0-inject 居中——
+   通路（注入/检索）× 内容形式（指令/叙事）两个因子干净分离。
+3. **注入轴优于语义轴**：按"约束/事实"语义分类路由不如按"期望频率 × 缺失成本"路由（v3）。
+   高频操作细节（端口、命名格式、TTL）无论语义类型都该注入。v3 事实细节准确率 90%±9 超 letta 86%±5，
+   约束类合规无损、token 成本反而更低。
+4. **背包问题结构性退化为分类器**：期望价值框架下记忆装载的最优解是"全约束 + 零事实"的类型边界——
+   因为价值分布双峰（约束极高、事实近零、中间不存在），预算从不 binding（L1 翻倍零稀释实证）。
+5. **写入时的覆写能力决定长期一致性**：Mem0 全量审计 593/593 次写入为纯 ADD，零 UPDATE/DELETE——
+   规则放宽后新旧矛盾指令共存。编辑式写入（edit-based consolidation）是解决。
 
 ## 架构
 
 ```
-写入（session 结束，异步）          读取（session 启动，零延迟）
-┌──────────────┐                 ┌─────────────────┐
-│ 对话 transcript │──┐             │ rules/global.md  │
-└──────────────┘  │             │ rules/{proj}.md │──► 全文拼进 system prompt
-                  ▼             └─────────────────┘    （无检索、无打分、无目录）
-        ┌────────────────┐
-        │ consolidate()   │  一次 LLM 编辑调用，同时完成：
-        │ （编辑式写入）   │  切分 / 去重 / 冲突覆盖 / 压缩
-        └────────────────┘
-           │           │
-           ▼           ▼
-     ┌──────────┐  ┌──────────────┐
-     │ L1 rules  │  │ L2 l2.db     │◄── memory_search / memory_fetch
-     │ .md 文件  │  │ (SQLite FTS5)│    （Agent 自主多轮检索，零干预）
-     └──────────┘  └──────────────┘
+写入（session 结束，一次 LLM 调用）     读取（session 启动，零延迟）
+┌──────────────┐                     ┌─────────────────┐
+│ transcript    │──► consolidate() ──│ rules/*.md (L1) │──► 全文注入 system prompt
+└──────────────┘    编辑式写入：       └─────────────────┘    无检索、无打分、无目录
+                     增/删/合并/覆盖              │
+                     + 注入轴路由：               ▼
+                       约束+高频细节→L1     ┌─────────────────┐
+                       长尾事实→L2          │ facts.db (L2)   │──► agent 自主检索
+                                            │ SQLite FTS5     │    （agent 知道缺什么时）
+                                            └─────────────────┘
 ```
 
-**设计原则**：L1 只存"面向未来的现行行为约束"（unknown-unknowns），每条 15-30 token 短指令；
-其余一切进 L2。L1 读取是确定性全文注入——零检索、零打分、零指针目录（杜绝覆盖幻觉），
-顺带把 prompt cache 命中率拉满。L2 检索完全放手给 Agent 的多轮工具调用能力。
+## 复现地图（论文数字 → 命令）
 
-## 快速开始
+| 论文数字 | 生成方式 |
+|---|---|
+| 约束类合规率对比（Table longitudinal/mem0） | `scripts/paper/run_longitudinal_full.py --config {minimal,oracle,none,mem0,mem0-inject,letta} --seed {7,11,23,42,99}`，聚合逻辑见 `results/DATA-EXPORT.md` |
+| 事实类细节准确率（Table facts） | `scripts/paper/run_fact_eval.py --workers 4` + `scripts/paper/aggregate_fact_eval.py` |
+| v3/v4 变体 | 同上，`--config minimal-v3 / minimal-v4`（v4 需在实例上开 `promotion_enabled`） |
+| mem0 写入审计（593/593 ADD） | `.work/longitudinal-audit-mem0*/history.db` 的 `event` 列计数 |
+| LME pilot（mp-gated 70% 等） | `scripts/paper/run_lme_pilot.py` + `run_lme_pilot_batch.py` |
+| 全部权威数字的单一来源 | `results/DATA-EXPORT.md` |
 
-```python
-from memory_packer.minimal import MinimalMemory
+测试：`./.venv/bin/python -m pytest tests/ -q`（39 条）
 
-mem = MinimalMemory(root=".agent-memory", project="my-project")
+## 仓库地图
 
-# session 启动：L1 全文注入 system prompt
-system_prompt = base_prompt + "\n\n# 项目规则\n\n" + mem.load_l1()
+| 路径 | 内容 |
+|---|---|
+| `memory_packer/` | 核心库：minimal.py（260 行核心）+ evaluate/（测试床、适配器、评分器） |
+| `paper/` | arxiv 论文：main.tex + references.bib + 图生成脚本 |
+| `scripts/paper/` | 论文数据生成链（上方复现地图） |
+| `scripts/archive/` | 历史实验脚本（背包/粒度/校准等已完结探索，不再维护） |
+| `results/` | 全部实验数据（14MB）+ DATA-EXPORT.md 权威数字表 |
+| `.work/` | 论文证据链审计数据（勿删，见 `.work/README.md`） |
+| `docs/` | related-work 调研笔记 + blog 草稿 |
 
-# session 中：给 agent 暴露两个工具
-# memory_search(query, k) -> mem.search(query, k)
-# memory_fetch(id) -> mem.fetch(id)
+## 环境
 
-# session 结束：异步整理（一次 LLM 调用）
-mem.consolidate(transcript_text)
-```
-
-完整可运行 Demo：[`examples/quickstart.py`](examples/quickstart.py)
-
-## 实验证据
-
-| 证据 | 数据 | 文件 |
-|---|---|---|
-| v10 主结果：诱饵毒化与检索失效 | 10 seeds × 6 configs × 2 budgets | `results/export/` |
-| lf3：无标签判别器达到 oracle 94% | lf-static vs mckp-oracle | `results/export/` |
-| LME pilot：覆盖幻觉 -14~-24pt | l2-only 68% vs mp-2048 54% / mp-1024 44% | `results/export/` |
-| MemoryArena：带宽 vs 选择 | SPS 严格正比于注入量 | `results/export/` |
-| 纵向终局：100%±0 合规 vs none 30%±15，零丢失 | n=5 seeds × 25 sessions × 3 configs | `results/longitudinal/` |
-
-完整实验报告（33 节）：[results/REPORT-v7.md](results/REPORT-v7.md)
-
-## 目录结构
-
-- `memory_packer/minimal.py` — **终态架构**（260 行核心，其余都是它的实验支撑）
-- `experiments/` — 全部被证伪的设计与复现脚本（MCKP 求解器、粒度消融、benchmark 适配器）
-- `results/` — 全部实验数据与报告
-
-## 什么时候不该用这个架构
-
-- 你的 agent 没有检索工具能力（纯 passive-injection 场景）——此时记忆问题退化为带宽问题，
-  全量注入就是上限（MemoryArena 实验证实）
-- 约束总量超过上下文预算（溢出态）——本架构的 scope-routing 维度尚未实现
+- Python venv：`./.venv/bin/python`；embedding 用 fastembed 本地 onnx
+- LLM 网关：`http://127.0.0.1:3425/v1`（OpenAI 兼容，无 auth；**无 /embeddings 端点**）
+- mem0 本地模式需显式 `embedding_model_dims=384` + `MEM0_TELEMETRY=false`

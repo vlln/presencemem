@@ -2,34 +2,44 @@
 
 > 上级：`~/Projects/AGENTS.md`
 
-记忆管理即装箱：L1 常驻记忆按 MCKP（多选择背包）分层装载（FULL/SUMMARY/POINTER/DROP），
-L2 SQLite FTS5 检索。评估证明常驻装载对 unknown-unknowns 类约束不可被检索替代。
+Agent 记忆研究：行为约束的注入式门控 + 事实的按需检索。arxiv 论文稿在 `paper/`。
+叙事已从"MCKP 背包"演进为"背包结构性退化为分类器"——背包框架作为数学语言普适，
+但作为实际问题处处退化；**不要复活背包式逐任务选择**（已被证伪：catalog effect / 选择即负优化）。
 
-## 状态（2026-12-01）
+## 状态
 
-active。v8 证据链完整：mckp 4% 成本达 full 级合规，跨 3 个模型家族复现。
-反事实飞轮首轮闭环（行为探针因果校准打分参数）。主报告 `results/REPORT-v7.md`。
+active。论文初稿完成（16+ 页，编译零错误），待用户通读后投稿。
+当前最优系统 = minimal-v3（注入轴路由）：约束类合规 100%（=oracle）、
+事实细节 90%±9（超 letta 86%）、token 成本低于 v1。
 
-## 关键事实
+## 关键事实（接手必读）
 
-- 真 LLM 评估走 Magpie 网关 `http://127.0.0.1:3425/v1`（无 auth，OpenAI 兼容）；
-  网关**全部模型不返回 logprobs**——logprob 反事实打标在此基础设施上不可行，用行为反事实替代。
-- 跑批：`scripts/run_batch_v7.py --tag <tag> --seeds a-b`；单跑 `scripts/run_one.py`。
-  每代评估修订后旧批次数据失效，必须换 tag 重跑——**批次启动后冻结管线代码**。
-- 测试：`.venv/bin/python -m pytest tests/ -q`。
-- embedding 模型用 fastembed `paraphrase-multilingual-MiniLM-L12-v2`（本地 onnx，已缓存）。
+- 评估走网关 `http://127.0.0.1:3425/v1`（无 auth，OpenAI 兼容，**无 /embeddings**）。
+- usage 字典键是 `prompt`/`completion`（不是 prompt_tokens）。
+- 跑批纪律：**批次启动后冻结管线代码**；评估口径修订后旧批次失效，换 tag 重跑。
+- 测试：`./.venv/bin/python -m pytest tests/ -q`（39 条）。
+- 权威数字唯一来源 `results/DATA-EXPORT.md`——论文引用前先对表。
+- `.work/longitudinal-audit-*/` 是论文证据链（mem0 写入审计等），**勿删**。
+- git 提交：`git -c user.email=vlln@qq.com -c user.name=vlln commit`。
 
-## 目录
+## 已证伪的死路（不要再走）
 
-| 路径 | 内容 |
-|---|---|
-| `memory_packer/` | 库本体（schema/store/scoring/packing/render）+ `evaluate/`（场景/双 harness/指标）|
-| `scripts/` | 跑批与统计：run_one / run_batch_v7 / run_probe* / calibrate / stats / sensitivity |
-| `results/` | REPORT-v6/v7 + 各代 JSON（llm/ 当前代，probes/ 探针，v6-llm/ 归档）|
-| `docs/design-mvp.md` | 设计文档，§8.1c 评估陷阱清单（14 条，改动评估前必读）|
+- 逐任务在线选择装载（背包 v1）：选择本身即负优化，目录效应 catastrophically 毒化。
+- 语义轴路由（约束/事实二分直接当策略）：v1 76% vs v3 90%——注入轴（频率×成本）才是正确特征。
+- 原子粒度拆分事实：v2 证伪，拆碎削弱检索上下文信号。
+- 写时语义压缩（mem0 式提取）：细节保真实测没输，但检索链多环衰减 + 永不覆写是死穴。
 
-## 设计纪律
+## 开放方向（future work）
 
-- 场景换皮参数必须受"检查点能否观测"约束（§8.1c #11）。
-- 约束判定全程序化（行为型），不用 LLM judge。
-- `superseded` 记忆：packing 跳过、检索基线也要过滤（生命周期语义是系统责任不是算法责任）。
+- **晋升动力学**：retrieval as probation, injection as tenure。v4 已实现
+  （fetch≥2 晋升 L1，`promotion_enabled`），但现有测试床无重复访问结构测不出——
+  需要先造"同一知识被需要几十次"的长 horizon benchmark（领域空白）。
+- θ 的学习：静态定性阈值已够追平 letta，但模糊地带/阈值漂移/跨模型迁移未解。
+- LME 头对头：目前事实类 QA 口径只有自测数字 vs mem0 第三方公开数字，严格同条件对比未做。
+
+## 环境细节
+
+- macOS 无 `timeout` 命令；venv 无 pip 模块用 `uv pip install X -p ./.venv/bin/python`。
+- mem0 本地：必须 `embedding_model_dims=384` + `MEM0_TELEMETRY=false`。
+- letta 官方 Python server 已 EOL——adapter 是忠实 library 仿真（core blocks 2000 字符、
+  append/replace/insert/search 原语），对外表述必须说"MemGPT/letta 记忆架构"而非 letta 产品。
