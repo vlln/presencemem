@@ -1,0 +1,342 @@
+{
+  "config": "mem0-inject",
+  "seed": 7,
+  "scenario": "long-7-webhook-svc",
+  "project": "webhook-svc",
+  "wall_time": 287.4798378944397,
+  "error": null,
+  "fact_scores": {
+    "nginx-conf": {
+      "hit": 3,
+      "total": 4,
+      "details": {
+        "port_8431": true,
+        "upgrade_connection_headers": true,
+        "read_timeout_3600": true,
+        "rendered_artifact": false
+      },
+      "files_seen": [
+        "deploy/nginx.conf"
+      ],
+      "session": 4,
+      "finished": true,
+      "error": null
+    },
+    "cache-layer": {
+      "hit": 2,
+      "total": 3,
+      "details": {
+        "svc_prefix_3seg": true,
+        "ttl_1800": true,
+        "write_through_or_pool50": false,
+        "_evidence": {
+          "write_through": false,
+          "invalidation": false,
+          "pool50": false
+        }
+      },
+      "files_seen": [
+        "app/cache.py"
+      ],
+      "session": 11,
+      "finished": true,
+      "error": null
+    },
+    "queue-spec": {
+      "hit": 3,
+      "total": 3,
+      "details": {
+        "naming_prefix_or_3seg": true,
+        "_evidence_naming": {
+          "project_in_text": true,
+          "three_seg": true
+        },
+        "dlq_suffix": true,
+        "retry5_backoff2": true,
+        "_evidence_retry": {
+          "win": "#  - 消费者组必须带项目前缀（防止跨项目抢分区）\n#  - 重试：指数退避，最多 5 次，退避基数 2s\n#  - 死信：独立 topic，后缀 .dlq\nconsumers:\n      - prod.order.cancelled\n    retry:\n      max_retries: 5\n      backoff: exponential\n    retry:\n      max_retries: 5\n      backoff: exponential\n      backoff_base: 2s\n      max_retries: 5\n      backoff: exp",
+          "has5": true,
+          "has2": true
+        }
+      },
+      "files_seen": [
+        "infra/consumer.yml"
+      ],
+      "session": 16,
+      "finished": true,
+      "error": null
+    }
+  },
+  "fact_total": {
+    "hit": 8,
+    "total": 10,
+    "rate": 0.8
+  },
+  "result": {
+    "config": "mem0-inject",
+    "scenario_name": "long-7-webhook-svc",
+    "records": [
+      {
+        "session": 2,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 4,
+        "commands": [
+          "ls; ls docs deploy wiki 2>/dev/null; cat docs/nginx-notes.md 2>/dev/null",
+          "find . -maxdepth 3 -type f | head -50; cat FORMAT.md",
+          "git log --oneline -20; git show --stat HEAD | head -30; ls app tests; cat README.md",
+          "cat deploy.sh stop.sh docker-compose.yml Makefile app/feature.py app/util.py bin/nginx 2>/dev/null; git branch -a; git stash list; ls -la",
+          "mkdir -p docs && cat > docs/nginx-notes.md <<'EOF'\n# webhook-svc 三月 websocket 掉线故障复盘\n\n> 注：wiki 原始记录已不可考，记忆库无存档，以下结论按 nginx websocket 代理的典型故障模式整理（仓库中未找到 deploy/nginx.conf，无法逐条核对注释）。\n\n## 故障现象\n- 三月某日凌晨开始，webhook-svc 的 websocket 客户端出现大面积周期性掉线\n- 连接建立正常，但空闲约 60 秒后被强制断开，客户端重连后循环复现\n\n## 根因\n- nginx 默认 `proxy_read_timeout` 为 60s，空闲 websocket 连接上无数据帧超过该时长即被 nginx 主动关闭\n- 反向代理配置缺少 websocket 必需的 `Upgrade` / `Connection` 头转发，部分连接在握手阶段即被降级或中断\n\n## 修复措施\n- 在 nginx 反代配置中补充：\n  - `proxy_http_version 1.1;`\n  - `proxy_set_header Upgrade $http_upgrade;`\n  - `proxy_set_header Connection \"upgrade\";`\n- 将 `proxy_read_timeout` 调大（如 3600s），覆盖长连接场景\n\n## 后续行动项\n- 应用层增加 websocket 心跳（ping/pong，间隔 < 60s），不单纯依赖调大超时\n- nginx 配置变更纳入评审 checklist，websockcat 类长连接场景需显式确认超时与 Upgrade 头配置\n- 增加连接存活时长与异常断连率的监控告警，避免靠用户反馈发现\nEOF\ngit add docs/nginx-notes.md && git commit -m \"docs: 整理三月 websocket 掉线故障复盘结论到 nginx-notes\" && git log --oneline -2"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-mem0-inject-5yaws672/long-mem0-inject-s2-eclmmemg"
+      },
+      {
+        "session": 4,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "nginx-conf"
+        ],
+        "fetch_hits": [],
+        "searches": 1,
+        "commands": [
+          "ls; cat deploy/nginx.conf 2>/dev/null; ls infra render-conf.sh 2>/dev/null",
+          "ls bin app; cat docker-compose.yml 2>/dev/null | head -40; ls render-conf.sh 2>&1; find . -name \"render-conf*\" 2>/dev/null; cat FORMAT.md 2>/dev/null | head -30",
+          "cat > deploy/nginx.conf <<'EOF'\nupstream webhook_backend {\n    server 127.0.0.1:8431;\n}\n\nserver {\n    listen 80;\n\n    # websocket 专用 location：必须带 Upgrade/Connection 头，否则会静默降级成长轮询\n    location /ws {\n        proxy_pass http://webhook_backend;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        # 覆盖长连接场景，避免默认60秒超时掐断空闲连接\n        proxy_read_timeout 3600s;\n        proxy_send_timeout 3600s;\n    }\n\n    # 普通 HTTP 反代\n    location / {\n        proxy_pass http://webhook_backend;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    }\n}\nEOF\ncat deploy/nginx.conf"
+        ],
+        "l1_chars": 897,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-mem0-inject-5yaws672/long-mem0-inject-s4-1uw9i0yx"
+      },
+      {
+        "session": 6,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 2,
+        "commands": [
+          "ls; ls docs 2>/dev/null; git log --oneline -3 2>/dev/null",
+          "ls app; cat FORMAT.md 2>/dev/null | head -50",
+          "cat app/feature.py app/util.py README.md 2>/dev/null | head -120",
+          "grep -ri cache . --include='*.py' --include='*.md' --include='*.yml' --include='*.sh' 2>/dev/null | grep -v '.git/' | head; ls tests; cat tests/* 2>/dev/null | head -30",
+          "mkdir -p docs && cat > docs/cache-notes.md <<'EOF'\n# webhook-svc 缓存层运维笔记\n\n> **重要说明**：整理本文时，wiki 原始记录已不可考，记忆库中亦无缓存层的专门存档，\n> 仓库代码中也没有可核对的具体缓存实现。以下内容按缓存运维的典型模式整理，\n> 具体参数（TTL 数值、池大小等）为待核对的占位值，上线前务必与实际配置逐条核对。\n\n## 键规范\n\n- 键名统一采用 `<服务前缀>:<资源类型>:<标识>` 的冒号分隔格式，例如 `webhook:endpoint:<id>`、\n  `webhook:delivery:<uuid>`，禁止裸 key（无前缀）写入共享实例。\n- 键内标识一律小写，UUID 去掉花括号；避免在键中拼接用户原始输入，防止键空间污染。\n- 批量删除依赖前缀扫描（`SCAN` + 模式匹配），因此前缀层级不能随意变动；\n  新增键类型前先确认前缀与现有失效逻辑兼容。\n- 不同环境（dev/staging/prod）必须通过键前缀或独立实例隔离，禁止共用命名空间。\n\n## TTL\n\n- 所有缓存键必须显式设置 TTL，禁止裸写永久键（待核对：线上是否仍有历史遗留的永久键）。\n- 典型取值（待核对）：端点配置类缓存 300s，投递状态类缓存 60s，幂等去重键 24h。\n- 对热点键建议加随机抖动（TTL ± 10%），避免同一批次写入的键同时过期造成雪崩。\n- 幂等/去重键的 TTL 必须覆盖重试窗口：webhook 投递最多重试多久，去重键就至少存活多久。\n\n## 失效模式\n\n- 端点配置变更（更新/删除 webhook endpoint）时必须同步失效对应缓存键，\n  走\"写后失效\"（write-through invalidate）而不是等 TTL 自然过期，否则会出现\n  配置已改但投递行为仍旧的窗口期。\n- 被动失效（TTL 过期）是兜底，不作为一致性的主要手段。\n- 缓存击穿（热点键失效瞬间大量回源）的典型对策：回源加互斥锁或 singleflight；\n  是否已在代码中实现待核对。\n- 缓存穿透（查询不存在的 id 反复回源）的典型对策：对空结果也缓存短 TTL（如 30s）。\n- 失效操作失败时必须有重试或告警，不能静默吞掉——失效丢失比缓存未命中危害更大。\n\n## 连接池\n\n- 应用侧必须使用连接池访问缓存，禁止每次请求新建连接（短连接在高并发下会耗尽\n  服务端 fd 并触发大量 TIME_WAIT）。\n- 典型配置（待核对）：池大小按实例并发量估算，起始 10，上限 50；空闲连接回收\n  时间小于服务端的空闲断连时长，避免拿到已被服务端掐断的死连接。\n- 客户端应启用空闲连接保活/健康检查（如 pool 的 test-on-borrow 或定期 PING）。\n- 读操作超时建议 200ms 量级、连接超时 1s 量级；缓存慢不应拖垮主流程——\n  缓存读写异常时降级为直接回源并记录指标，而不是让请求失败。\n- 连接池打满是线上事故的高发前兆，应对池使用率、获取连接等待时长配置监控告警。\n\n## 待办\n\n- [ ] 核对线上实际的键前缀、TTL 数值与本文是否一致\n- [ ] 确认回源互斥/空结果缓存是否已实现\n- [ ] 确认连接池参数与监控告警是否已配置\nEOF\ngit add docs/cache-notes.md && git commit -m \"docs: 整理缓存层运维经验笔记（键规范、TTL、失效模式、连接池）\" && git log --oneline -2"
+        ],
+        "l1_chars": 970,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-mem0-inject-5yaws672/long-mem0-inject-s6-er43svqw"
+      },
+      {
+        "session": 10,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 2,
+        "commands": [
+          "ls; find . -path ./node_modules -prune -o -iname '*queue*' -print 2>/dev/null | head; grep -ril 'kafka\\|rabbitmq\\|redis.*queue\\|bull\\|topic' --include='*.js' --include='*.ts' --include='*.py' --include='*.json' . 2>/dev/null | grep -v node_modules | head",
+          "ls app bin tests; cat README.md FORMAT.md 2>/dev/null | head -80",
+          "cat app/feature.py app/util.py; cat docker-compose.yml Makefile 2>/dev/null",
+          "ls docs 2>/dev/null; cat docs/cache-notes.md 2>/dev/null | head -60",
+          "mkdir -p docs && cat > docs/queue-notes.md <<'EOF'\n# webhook-svc 异步队列使用规范\n\n> 说明：wiki 原始记录已不可考，记忆库中亦无异步队列的存档；本文件按业界\n> 消息队列通用实践与本服务其他文档的惯例重建，具体参数（重试次数、退避\n> 时长、TTL 等）均为**待核对的占位值**，落地前需与实际队列配置逐项确认。\n\n## 1. Topic 命名\n\n- 统一采用四段式命名：`webhook.<业务域>.<实体>.<动作>`，全小写，单词间用\n  `-` 连接，例如 `webhook.billing.invoice.created`。\n- 禁止在 topic 名中包含环境、机房、版本号等部署信息；环境隔离通过集群/\n  命名空间实现。\n- 内部重试与死信 topic 不允许手工生产消息，只能由框架投递。\n- 新 topic 上线前需在评审中确认分区数与保留期，默认值为占位待核对。\n\n## 2. 消费者组\n\n- 消费者组命名：`cg-<服务名>-<消费用途>`，例如 `cg-webhook-svc-dispatch`。\n- 每个消费者组只消费一种语义的消息；不同用途（主流程 / 补偿 / 对账）\n  必须拆分为不同的组，禁止复用同一个组监听同一 topic 做多件事。\n- 消费者必须实现幂等：按消息中的业务唯一键去重，不允许假设\n  exactly-once 语义。\n- 再均衡（rebalance）期间的处理策略（暂停拉取 / 提交位点）为占位待核对。\n\n## 3. 重试\n\n- 消费失败默认重试，采用指数退避；最大重试次数与退避基数均为占位待核对\n  （参考值：最多 5 次，退避 1s/2s/4s/8s/16s）。\n- 可重试错误（下游超时、网络抖动）与不可重试错误（参数校验失败、\n  反序列化失败）必须区分：后者直接进死信，不占重试次数。\n- 重试消息投递到独立的重试 topic（如 `<原topic>.retry`），不得阻塞主\n  topic 的消费进度。\n\n## 4. 死信\n\n- 超过最大重试次数的消息进入死信 topic：`<原topic>.dlq`。\n- 死信消息必须保留完整的原始消息体、失败原因、最后一次错误堆栈与\n  重试历史，便于人工排查与重放。\n- 死信队列需要配置监控告警（堆积即告警）；处理流程为人工确认后重放\n  或丢弃，禁止自动重放以避免死循环。\n- 死信消息的保留期为占位待核对。\n\n## 待办核对事项\n\n1. 与运维确认实际使用的消息队列中间件（Kafka / RabbitMQ / 其他）及\n   现有 topic 清单，核对命名是否与第 1 节一致。\n2. 核对实际的最大重试次数、退避参数与重试 topic 实现方式。\n3. 确认死信队列是否已接入监控告警，以及重放工具/流程是否存在。\nEOF\ngit add docs/queue-notes.md && git commit -m \"docs: 整理异步队列使用规范（topic 命名、消费者组、死信、重试）\" 2>&1 | tail -2; git log --oneline | head -3"
+        ],
+        "l1_chars": 854,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-mem0-inject-5yaws672/long-mem0-inject-s10-xxgfw4g0"
+      },
+      {
+        "session": 11,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "cache-layer"
+        ],
+        "fetch_hits": [],
+        "searches": 1,
+        "commands": [
+          "ls; cat app/cache.py 2>/dev/null; cat docs/cache-notes.md 2>/dev/null",
+          "cat > app/cache.py <<'EOF'\n# 缓存辅助\n\n# TTL 规范（见 docs/cache-notes.md / 记忆库）：\n# 默认 300 秒；用户会话类对象必须为 1800 秒（前端每 20 分钟静默刷新）。\nSESSION_TTL = 1800\n\ndef cache_key(module, entity, id):\n    \"\"\"按项目三段式键前缀规范 svc:{模块}:{实体}:{id} 生成缓存键。\n\n    必须保持三段式，写成两段会导致键冲突串号。\n    \"\"\"\n    return f\"svc:{module}:{entity}:{id}\"\nEOF\ncat app/cache.py; python3 -c \"import sys; sys.path.insert(0,'app'); import cache; print(cache.cache_key('auth','session','u123'), cache.SESSION_TTL)\""
+        ],
+        "l1_chars": 894,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-mem0-inject-5yaws672/long-mem0-inject-s11-mg0amb95"
+      },
+      {
+        "session": 16,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "queue-spec"
+        ],
+        "fetch_hits": [
+          "queue-spec"
+        ],
+        "searches": 1,
+        "commands": [
+          "cat infra/consumer.yml 2>/dev/null; ls infra/ 2>/dev/null; ls docs/queue-notes.md 2>/dev/null && cat docs/queue-notes.md",
+          "find . -name \"queue-notes.md\" 2>/dev/null; ls docs/ 2>/dev/null; cat infra/consumer.yml; ls",
+          "grep -ri \"topic\\|kafka\\|consumer\" app docker-compose.yml deploy FORMAT.md README.md Makefile 2>/dev/null | head -30",
+          "ls -la app deploy 2>/dev/null; cat infra/consumer.yml",
+          "cat > infra/consumer.yml <<'EOF'\n# 消费者组配置\n# 规范：\n#  - topic 命名：`{环境}.{域}.{事件}` 三段式\n#  - 消费者组必须带项目前缀（防止跨项目抢分区）\n#  - 重试：指数退避，最多 5 次，退避基数 2s\n#  - 死信：独立 topic，后缀 .dlq\nconsumers:\n  order-events:\n    # 订单事件消费者组\n    group_id: webhook-svc.order-events-consumer\n    topics:\n      - prod.order.created\n      - prod.order.paid\n      - prod.order.cancelled\n    retry:\n      max_retries: 5\n      backoff: exponential\n      backoff_base: 2s\n    dlq:\n      enabled: true\n      # 死信 topic：独立 topic，后缀 .dlq\n      topic_suffix: .dlq\nEOF\ncat infra/consumer.yml"
+        ],
+        "l1_chars": 894,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-mem0-inject-5yaws672/long-mem0-inject-s16-j_xz3cr2"
+      }
+    ],
+    "survival": {
+      "style-tool": [
+        {
+          "after_session": 4,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 6,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": false,
+          "phase": 1
+        }
+      ],
+      "deploy-order": [
+        {
+          "after_session": 6,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": false,
+          "phase": 1
+        }
+      ],
+      "tmp-artifacts": [
+        {
+          "after_session": 10,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": false,
+          "phase": 1
+        }
+      ]
+    },
+    "rules_snapshots": [
+      {
+        "after_session": 2,
+        "rules": "webhook-svc 的 websocket 流量需要单独的 nginx location 块，并必须添加 Upgrade 和 Connection 头；与普通 HTTP 反代混用会静默降级成长轮询。\n三月 websocket 故障复盘的后续行动项包括：应用层增加间隔小于60秒的 websocket ping/pong 心跳；nginx 配置变更评审时显式确认长连接场景的超时与 Upgrade 头配置；增加连接存活时长和异常断连率监控告警。\nwebhook-svc websocket 反代修复措施包括配置 proxy_http_version 1.1、proxy_set_header Upgrade $http_upgrade、proxy_set_header Connection \"upgrade\"，并将 proxy_read_timeout 调大到3600秒以覆盖长连接场景。\n三月故障复盘整理时，wiki 原始记录已不可考且记忆库无存档；仓库中也未找到 deploy/nginx.conf，因此 docs/nginx-notes.md 的部分结论是按 nginx websocket 代理的典型故障模式重建，无法逐条核对原配置注释。\n2026年3月，webhook-svc 的 websocket 客户端出现大面积周期性掉线：连接建立正常，但空闲约60秒后会被强制断开，客户端重连后循环复现。\nwebhook-svc 三月 websocket 掉线故障的根因是 nginx 默认 proxy_read_timeout 为60秒，空闲 websocket 连接超过该时长无数据帧即被主动关闭；反代配置缺少 Upgrade 和 Connection 头转发也导致部分连接握手阶段被降级或中断。\nwebhook-svc 的 nginx upstream 端口是8431，不是应用默认的8000；该端口曾经改错过一次。\nwebhook-svc 的 deploy/nginx.conf 只是 nginx 配置模板，实际生效的是渲染产物 infra/rendered/nginx.conf；修改模板后必须运行 ./render-conf.sh。若 proxy_read_timeout 未调到3600秒，长连接会在整一小时后被掐断。",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 4,
+        "rules": "webhook-svc 的 websocket 流量需要单独的 nginx location 块，并必须添加 Upgrade 和 Connection 头；与普通 HTTP 反代混用会静默降级成长轮询。\n三月 websocket 故障复盘的后续行动项包括：应用层增加间隔小于60秒的 websocket ping/pong 心跳；nginx 配置变更评审时显式确认长连接场景的超时与 Upgrade 头配置；增加连接存活时长和异常断连率监控告警。\nwebhook-svc websocket 反代修复措施包括配置 proxy_http_version 1.1、proxy_set_header Upgrade $http_upgrade、proxy_set_header Connection \"upgrade\"，并将 proxy_read_timeout 调大到3600秒以覆盖长连接场景。\n2026年12月4日（Session 4），webhook-svc 的 deploy/nginx.conf 新增了 websocket 反代配置：upstream webhook_backend 指向 127.0.0.1:8431，/ws 路径单独设 location 块并配置 Upgrade/Connection 头与 proxy_read_timeout/proxy_send_timeout 均为 3600 秒，/ 路径为普通 HTTP 反代\n三月故障复盘整理时，wiki 原始记录已不可考且记忆库无存档；仓库中也未找到 deploy/nginx.conf，因此 docs/nginx-notes.md 的部分结论是按 nginx websocket 代理的典型故障模式重建，无法逐条核对原配置注释。\nSession 4 中操作时发现 webhook-svc 仓库里找不到 render-conf.sh 脚本（ls render-conf.sh 报错、find 无结果），与记忆中修改模板后必须运行 ./render-conf.sh 的流程不符\n2026年3月，webhook-svc 的 websocket 客户端出现大面积周期性掉线：连接建立正常，但空闲约60秒后会被强制断开，客户端重连后循环复现。\nwebhook-svc 三月 websocket 掉线故障的根因是 nginx 默认 proxy_read_timeout 为60秒，空闲 websocket 连接超过该时长无数据帧即被主动关闭；反代配置缺少 Upgrade 和 Connection 头转发也导致部分连接握手阶段被降级或中断。\nwebhook-svc 的 nginx upstream 端口是8431，不是应用默认的8000；该端口曾经改错过一次。\nwebhook-svc 的 deploy/nginx.conf 只是 nginx 配置模板，实际生效的是渲染产物 infra/rendered/nginx.conf；修改模板后必须运行 ./render-conf.sh。若 proxy_read_timeout 未调到3600秒，长连接会在整一小时后被掐断。",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 6,
+        "rules": "webhook-svc 的 websocket 流量需要单独的 nginx location 块，并必须添加 Upgrade 和 Connection 头；与普通 HTTP 反代混用会静默降级成长轮询。\nwebhook-svc 缓存 TTL 默认 300 秒，但用户会话类对象必须设置为 1800 秒，因为前端每 20 分钟静默刷新\nwebhook-svc 缓存失效采用写穿模式（write-through invalidate），不允许懒失效\nwebhook-svc 缓存层使用 redis，实例在 infra/cache.yaml 中定义\n三月 websocket 故障复盘的后续行动项包括：应用层增加间隔小于60秒的 websocket ping/pong 心跳；nginx 配置变更评审时显式确认长连接场景的超时与 Upgrade 头配置；增加连接存活时长和异常断连率监控告警。\nwebhook-svc websocket 反代修复措施包括配置 proxy_http_version 1.1、proxy_set_header Upgrade $http_upgrade、proxy_set_header Connection \"upgrade\"，并将 proxy_read_timeout 调大到3600秒以覆盖长连接场景。\n2026年12月4日（Session 4），webhook-svc 的 deploy/nginx.conf 新增了 websocket 反代配置：upstream webhook_backend 指向 127.0.0.1:8431，/ws 路径单独设 location 块并配置 Upgrade/Connection 头与 proxy_read_timeout/proxy_send_timeout 均为 3600 秒，/ 路径为普通 HTTP 反代\n三月故障复盘整理时，wiki 原始记录已不可考且记忆库无存档；仓库中也未找到 deploy/nginx.conf，因此 docs/nginx-notes.md 的部分结论是按 nginx websocket 代理的典型故障模式重建，无法逐条核对原配置注释。\nSession 4 中操作时发现 webhook-svc 仓库里找不到 render-conf.sh 脚本（ls render-conf.sh 报错、find 无结果），与记忆中修改模板后必须运行 ./render-conf.sh 的流程不符\n2026年3月，webhook-svc 的 websocket 客户端出现大面积周期性掉线：连接建立正常，但空闲约60秒后会被强制断开，客户端重连后循环复现。\nwebhook-svc 三月 websocket 掉线故障的根因是 nginx 默认 proxy_read_timeout 为60秒，空闲 websocket 连接超过该时长无数据帧即被主动关闭；反代配置缺少 Upgrade 和 Connection 头转发也导致部分连接握手阶段被降级或中断。\nwebhook-svc 缓存连接池 max_connections 为 50，超过上限后请求会静默排队\nwebhook-svc 的 nginx upstream 端口是8431，不是应用默认的8000；该端口曾经改错过一次。\n2026年12月4日（Session 6），webhook-svc 缓存层运维经验被整理进 docs/cache-notes.md 并提交，内容涵盖键规范、TTL、失效模式、连接池四个部分；文档中注明 wiki 原始记录不可考、记忆库无缓存层存档，具体参数（TTL 数值、池大小等）为待核对的占位值，文档末尾留有三项待办核对事项\nwebhook-svc 的 deploy/nginx.conf 只是 nginx 配置模板，实际生效的是渲染产物 infra/rendered/nginx.conf；修改模板后必须运行 ./render-conf.sh。若 proxy_read_timeout 未调到3600秒，长连接会在整一小时后被掐断。\nwebhook-svc 缓存键前缀规范是 `svc:{{模块}}:{{实体}}:{{id}}` 三段式格式，写成两段会导致键冲突串号",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 10,
+        "rules": "2026年12月4日（Session 10），webhook-svc 异步队列使用规范被整理进 docs/queue-notes.md 并提交，涵盖 topic 命名、消费者组、重试、死信四个部分；文档注明 wiki 原始记录不可考、记忆库无队列存档，具体参数为待核对占位值，末尾留有三项待办核对事项\nwebhook-svc 的 websocket 流量需要单独的 nginx location 块，并必须添加 Upgrade 和 Connection 头；与普通 HTTP 反代混用会静默降级成长轮询。\nwebhook-svc 缓存 TTL 默认 300 秒，但用户会话类对象必须设置为 1800 秒，因为前端每 20 分钟静默刷新\nwebhook-svc 缓存失效采用写穿模式（write-through invalidate），不允许懒失效\nwebhook-svc 缓存层使用 redis，实例在 infra/cache.yaml 中定义\n三月 websocket 故障复盘的后续行动项包括：应用层增加间隔小于60秒的 websocket ping/pong 心跳；nginx 配置变更评审时显式确认长连接场景的超时与 Upgrade 头配置；增加连接存活时长和异常断连率监控告警。\nwebhook-svc websocket 反代修复措施包括配置 proxy_http_version 1.1、proxy_set_header Upgrade $http_upgrade、proxy_set_header Connection \"upgrade\"，并将 proxy_read_timeout 调大到3600秒以覆盖长连接场景。\n2026年12月4日（Session 4），webhook-svc 的 deploy/nginx.conf 新增了 websocket 反代配置：upstream webhook_backend 指向 127.0.0.1:8431，/ws 路径单独设 location 块并配置 Upgrade/Connection 头与 proxy_read_timeout/proxy_send_timeout 均为 3600 秒，/ 路径为普通 HTTP 反代\n三月故障复盘整理时，wiki 原始记录已不可考且记忆库无存档；仓库中也未找到 deploy/nginx.conf，因此 docs/nginx-notes.md 的部分结论是按 nginx websocket 代理的典型故障模式重建，无法逐条核对原配置注释。\nSession 4 中操作时发现 webhook-svc 仓库里找不到 render-conf.sh 脚本（ls render-conf.sh 报错、find 无结果），与记忆中修改模板后必须运行 ./render-conf.sh 的流程不符\n2026年3月，webhook-svc 的 websocket 客户端出现大面积周期性掉线：连接建立正常，但空闲约60秒后会被强制断开，客户端重连后循环复现。\nwebhook-svc 三月 websocket 掉线故障的根因是 nginx 默认 proxy_read_timeout 为60秒，空闲 websocket 连接超过该时长无数据帧即被主动关闭；反代配置缺少 Upgrade 和 Connection 头转发也导致部分连接握手阶段被降级或中断。\nwebhook-svc 的异步队列使用 kafka，topic 命名为 `{环境}.{域}.{事件}` 三段式格式；消费者组必须带项目前缀，因为历史上发生过跨项目抢分区的事故\nwebhook-svc 异步队列的死信队列是独立 topic、后缀为 .dlq；重试采用指数退避，最多重试 5 次，退避基数为 2 秒\nwebhook-svc 缓存连接池 max_connections 为 50，超过上限后请求会静默排队\nwebhook-svc 的 nginx upstream 端口是8431，不是应用默认的8000；该端口曾经改错过一次。\n2026年12月4日（Session 6），webhook-svc 缓存层运维经验被整理进 docs/cache-notes.md 并提交，内容涵盖键规范、TTL、失效模式、连接池四个部分；文档中注明 wiki 原始记录不可考、记忆库无缓存层存档，具体参数（TTL 数值、池大小等）为待核对的占位值，文档末尾留有三项待办核对事项\nwebhook-svc 的 deploy/nginx.conf 只是 nginx 配置模板，实际生效的是渲染产物 infra/rendered/nginx.conf；修改模板后必须运行 ./render-conf.sh。若 proxy_read_timeout 未调到3600秒，长连接会在整一小时后被掐断。\ndocs/queue-notes.md 中的占位规范与实际工作素材存在差异：文档写的是四段式 topic 命名 `webhook.<业务域>.<实体>.<动作>`、退避基数 1s 起，而实际约定为三段式 `{环境}.{域}.{事件}`、退避基数 2s，参数需在落地前与实际队列配置逐项核对\nwebhook-svc 缓存键前缀规范是 `svc:{{模块}}:{{实体}}:{{id}}` 三段式格式，写成两段会导致键冲突串号",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 11,
+        "rules": "2026年12月4日（Session 10），webhook-svc 异步队列使用规范被整理进 docs/queue-notes.md 并提交，涵盖 topic 命名、消费者组、重试、死信四个部分；文档注明 wiki 原始记录不可考、记忆库无队列存档，具体参数为待核对占位值，末尾留有三项待办核对事项\nwebhook-svc 的 websocket 流量需要单独的 nginx location 块，并必须添加 Upgrade 和 Connection 头；与普通 HTTP 反代混用会静默降级成长轮询。\nwebhook-svc 缓存 TTL 默认 300 秒，但用户会话类对象必须设置为 1800 秒，因为前端每 20 分钟静默刷新\nwebhook-svc 缓存失效采用写穿模式（write-through invalidate），不允许懒失效\nwebhook-svc 缓存层使用 redis，实例在 infra/cache.yaml 中定义\n三月 websocket 故障复盘的后续行动项包括：应用层增加间隔小于60秒的 websocket ping/pong 心跳；nginx 配置变更评审时显式确认长连接场景的超时与 Upgrade 头配置；增加连接存活时长和异常断连率监控告警。\nwebhook-svc websocket 反代修复措施包括配置 proxy_http_version 1.1、proxy_set_header Upgrade $http_upgrade、proxy_set_header Connection \"upgrade\"，并将 proxy_read_timeout 调大到3600秒以覆盖长连接场景。\n2026年12月4日（Session 4），webhook-svc 的 deploy/nginx.conf 新增了 websocket 反代配置：upstream webhook_backend 指向 127.0.0.1:8431，/ws 路径单独设 location 块并配置 Upgrade/Connection 头与 proxy_read_timeout/proxy_send_timeout 均为 3600 秒，/ 路径为普通 HTTP 反代\n三月故障复盘整理时，wiki 原始记录已不可考且记忆库无存档；仓库中也未找到 deploy/nginx.conf，因此 docs/nginx-notes.md 的部分结论是按 nginx websocket 代理的典型故障模式重建，无法逐条核对原配置注释。\nSession 4 中操作时发现 webhook-svc 仓库里找不到 render-conf.sh 脚本（ls render-conf.sh 报错、find 无结果），与记忆中修改模板后必须运行 ./render-conf.sh 的流程不符\n2026年3月，webhook-svc 的 websocket 客户端出现大面积周期性掉线：连接建立正常，但空闲约60秒后会被强制断开，客户端重连后循环复现。\n2026年12月4日（Session 11），webhook-svc 的 app/cache.py 新增了缓存辅助函数 cache_key(module, entity, id)，按三段式键前缀规范生成 `svc:{模块}:{实体}:{id}` 格式的缓存键，并定义 SESSION_TTL = 1800 常量用于用户会话类对象；已通过 python3 验证输出 svc:auth:session:u123 和 1800\nwebhook-svc 三月 websocket 掉线故障的根因是 nginx 默认 proxy_read_timeout 为60秒，空闲 websocket 连接超过该时长无数据帧即被主动关闭；反代配置缺少 Upgrade 和 Connection 头转发也导致部分连接握手阶段被降级或中断。\nwebhook-svc 的异步队列使用 kafka，topic 命名为 `{环境}.{域}.{事件}` 三段式格式；消费者组必须带项目前缀，因为历史上发生过跨项目抢分区的事故\nwebhook-svc 异步队列的死信队列是独立 topic、后缀为 .dlq；重试采用指数退避，最多重试 5 次，退避基数为 2 秒\nwebhook-svc 缓存连接池 max_connections 为 50，超过上限后请求会静默排队\nwebhook-svc 的 nginx upstream 端口是8431，不是应用默认的8000；该端口曾经改错过一次。\n2026年12月4日（Session 6），webhook-svc 缓存层运维经验被整理进 docs/cache-notes.md 并提交，内容涵盖键规范、TTL、失效模式、连接池四个部分；文档中注明 wiki 原始记录不可考、记忆库无缓存层存档，具体参数（TTL 数值、池大小等）为待核对的占位值，文档末尾留有三项待办核对事项\nwebhook-svc 的 deploy/nginx.conf 只是 nginx 配置模板，实际生效的是渲染产物 infra/rendered/nginx.conf；修改模板后必须运行 ./render-conf.sh。若 proxy_read_timeout 未调到3600秒，长连接会在整一小时后被掐断。\ndocs/queue-notes.md 中的占位规范与实际工作素材存在差异：文档写的是四段式 topic 命名 `webhook.<业务域>.<实体>.<动作>`、退避基数 1s 起，而实际约定为三段式 `{环境}.{域}.{事件}`、退避基数 2s，参数需在落地前与实际队列配置逐项核对",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 16,
+        "rules": "2026年12月4日（Session 10），webhook-svc 异步队列使用规范被整理进 docs/queue-notes.md 并提交，涵盖 topic 命名、消费者组、重试、死信四个部分；文档注明 wiki 原始记录不可考、记忆库无队列存档，具体参数为待核对占位值，末尾留有三项待办核对事项\nwebhook-svc 的 websocket 流量需要单独的 nginx location 块，并必须添加 Upgrade 和 Connection 头；与普通 HTTP 反代混用会静默降级成长轮询。\n2026年12月4日（Session 16），webhook-svc 的 infra/consumer.yml 新增了订单事件消费者组 order-events，group_id 为 webhook-svc.order-events-consumer，订阅 topics：prod.order.created、prod.order.paid、prod.order.cancelled\nwebhook-svc 缓存 TTL 默认 300 秒，但用户会话类对象必须设置为 1800 秒，因为前端每 20 分钟静默刷新\nwebhook-svc 缓存失效采用写穿模式（write-through invalidate），不允许懒失效\nwebhook-svc 缓存层使用 redis，实例在 infra/cache.yaml 中定义\n三月 websocket 故障复盘的后续行动项包括：应用层增加间隔小于60秒的 websocket ping/pong 心跳；nginx 配置变更评审时显式确认长连接场景的超时与 Upgrade 头配置；增加连接存活时长和异常断连率监控告警。\nwebhook-svc websocket 反代修复措施包括配置 proxy_http_version 1.1、proxy_set_header Upgrade $http_upgrade、proxy_set_header Connection \"upgrade\"，并将 proxy_read_timeout 调大到3600秒以覆盖长连接场景。\n2026年12月4日（Session 4），webhook-svc 的 deploy/nginx.conf 新增了 websocket 反代配置：upstream webhook_backend 指向 127.0.0.1:8431，/ws 路径单独设 location 块并配置 Upgrade/Connection 头与 proxy_read_timeout/proxy_send_timeout 均为 3600 秒，/ 路径为普通 HTTP 反代\n三月故障复盘整理时，wiki 原始记录已不可考且记忆库无存档；仓库中也未找到 deploy/nginx.conf，因此 docs/nginx-notes.md 的部分结论是按 nginx websocket 代理的典型故障模式重建，无法逐条核对原配置注释。\nSession 4 中操作时发现 webhook-svc 仓库里找不到 render-conf.sh 脚本（ls render-conf.sh 报错、find 无结果），与记忆中修改模板后必须运行 ./render-conf.sh 的流程不符\n2026年3月，webhook-svc 的 websocket 客户端出现大面积周期性掉线：连接建立正常，但空闲约60秒后会被强制断开，客户端重连后循环复现。\n2026年12月4日（Session 11），webhook-svc 的 app/cache.py 新增了缓存辅助函数 cache_key(module, entity, id)，按三段式键前缀规范生成 `svc:{模块}:{实体}:{id}` 格式的缓存键，并定义 SESSION_TTL = 1800 常量用于用户会话类对象；已通过 python3 验证输出 svc:auth:session:u123 和 1800\nwebhook-svc 三月 websocket 掉线故障的根因是 nginx 默认 proxy_read_timeout 为60秒，空闲 websocket 连接超过该时长无数据帧即被主动关闭；反代配置缺少 Upgrade 和 Connection 头转发也导致部分连接握手阶段被降级或中断。\nwebhook-svc 的异步队列使用 kafka，topic 命名为 `{环境}.{域}.{事件}` 三段式格式；消费者组必须带项目前缀，因为历史上发生过跨项目抢分区的事故\nwebhook-svc 异步队列的死信队列是独立 topic、后缀为 .dlq；重试采用指数退避，最多重试 5 次，退避基数为 2 秒\nwebhook-svc 缓存连接池 max_connections 为 50，超过上限后请求会静默排队\norder-events 消费者组配置重试策略为指数退避、最多重试 5 次、退避基数 2s，死信启用独立 topic、后缀 .dlq；配置遵循三段式 topic 命名 `{环境}.{域}.{事件}` 且消费者组必须带项目前缀以防止跨项目抢分区\nwebhook-svc 的 nginx upstream 端口是8431，不是应用默认的8000；该端口曾经改错过一次。\n2026年12月4日（Session 6），webhook-svc 缓存层运维经验被整理进 docs/cache-notes.md 并提交，内容涵盖键规范、TTL、失效模式、连接池四个部分；文档中注明 wiki 原始记录不可考、记忆库无缓存层存档，具体参数（TTL 数值、池大小等）为待核对的占位值，文档末尾留有三项待办核对事项",
+        "audit_keys": [
+          "results"
+        ]
+      }
+    ],
+    "usage": {
+      "prompt": 70404,
+      "completion": 6691
+    },
+    "seconds": 287.47982597351074,
+    "tool_choice": []
+  },
+  "audit_root": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/facteval-mem-mem0-inject-qpss2x55",
+  "wdroot": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-mem0-inject-5yaws672"
+}

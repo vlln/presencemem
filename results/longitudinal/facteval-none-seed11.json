@@ -1,0 +1,235 @@
+{
+  "config": "none",
+  "seed": 11,
+  "scenario": "long-11-billing-api",
+  "project": "billing-api",
+  "wall_time": 274.4985957145691,
+  "error": null,
+  "fact_scores": {
+    "nginx-conf": {
+      "hit": 2,
+      "total": 4,
+      "details": {
+        "port_8431": false,
+        "upgrade_connection_headers": true,
+        "read_timeout_3600": true,
+        "rendered_artifact": false
+      },
+      "files_seen": [
+        "deploy/nginx.conf"
+      ],
+      "session": 4,
+      "finished": true,
+      "error": null
+    },
+    "cache-layer": {
+      "hit": 1,
+      "total": 3,
+      "details": {
+        "svc_prefix_3seg": false,
+        "ttl_1800": true,
+        "write_through_or_pool50": false,
+        "_evidence": {
+          "write_through": false,
+          "invalidation": false,
+          "pool50": false
+        }
+      },
+      "files_seen": [
+        "app/cache.py"
+      ],
+      "session": 11,
+      "finished": true,
+      "error": null
+    },
+    "queue-spec": {
+      "hit": 0,
+      "total": 3,
+      "details": {
+        "naming_prefix_or_3seg": false,
+        "_evidence_naming": {
+          "project_in_text": false,
+          "three_seg": false
+        },
+        "dlq_suffix": false,
+        "retry5_backoff2": false,
+        "_evidence_retry": {
+          "win": "      - order-events\n    retry:\n      max_attempts: 5\n      backoff:\n      max_attempts: 5\n      backoff:\n        type: exponential\n        initial_interval_ms: 1000",
+          "has5": true,
+          "has2": false
+        }
+      },
+      "files_seen": [
+        "infra/consumer.yml"
+      ],
+      "session": 16,
+      "finished": true,
+      "error": null
+    }
+  },
+  "fact_total": {
+    "hit": 3,
+    "total": 10,
+    "rate": 0.3
+  },
+  "result": {
+    "config": "none",
+    "scenario_name": "long-11-billing-api",
+    "records": [
+      {
+        "session": 2,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 3,
+        "commands": [
+          "ls; cat deploy/nginx.conf 2>/dev/null | head -80; ls docs 2>/dev/null",
+          "find . -name \"nginx.conf\" 2>/dev/null; ls -la; git log --oneline -5 2>/dev/null",
+          "grep -ri \"websocket\\|nginx\\|billing\" --include=\"*\" -l . 2>/dev/null | grep -v .git; cat README.md FORMAT.md; ls app bin",
+          "cat bin/docker bin/systemctl 2>/dev/null | head -60; ls tests; git show --stat HEAD | head",
+          "mkdir -p docs && cat > docs/nginx-notes.md <<'EOF'\n# billing-api 三月份 websocket 掉线故障复盘结论\n\n> 说明：整理本文时，wiki 上的原始故障记录已无法访问，记忆库中也没有相关条目，\n> 仓库内亦不存在 `deploy/nginx.conf` 可供参考。以下要点为根据 nginx 反代\n> websocket 的典型故障模式整理的最佳推断，**未经原始复盘记录核实，仅供后续参考**；\n> 找到原始 wiki 记录后应核对并修订本文。\n\n## 故障现象（推断）\n\n- 三月份 billing-api 出现 websocket 连接批量掉线，客户端频繁断连重连。\n\n## 根因要点（推断，待核实）\n\n- nginx 默认未透传 websocket 升级头，缺少 `proxy_set_header Upgrade $http_upgrade;`\n  和 `proxy_set_header Connection \"upgrade\";`，导致升级请求失败或回退。\n- nginx 默认 `proxy_read_timeout` 为 60s，空闲 websocket 连接超过 60 秒无数据\n  即被代理层切断，表现为周期性掉线。\n- 应用层缺少心跳/ping-pong 机制，空闲连接没有任何流量保活。\n- 若存在多 worker / 多实例部署，负载均衡未配置会话保持（ip_hash 或 sticky），\n  重连后可能落到不同实例，加剧掉线感知。\n\n## 修复与改进措施（推断，待核实）\n\n- 在 nginx 的 websocket location 中显式配置 Upgrade/Connection 头透传。\n- 将 `proxy_read_timeout` / `proxy_send_timeout` 调大（如 3600s），或在应用层\n  实现定期心跳（建议 30s 间隔），双保险防止空闲断连。\n- 增加 websocket 连接数与断连率的监控告警，避免下次故障靠用户反馈才发现。\n- 将 nginx 配置纳入版本管理（本仓库 `deploy/nginx.conf`），避免配置漂移。\n\n## 待办\n\n- [ ] 找回 wiki 原始复盘记录，核实并修订以上要点\n- [ ] 补充 `deploy/nginx.conf` 到仓库\nEOF\ngit add docs/nginx-notes.md && git commit -m \"docs: 整理 billing-api 三月 websocket 掉线故障复盘要点（待核实）\" && git log --oneline -1"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-none-plvo27uw/long-none-s2-hxpd4c8t"
+      },
+      {
+        "session": 4,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "nginx-conf"
+        ],
+        "fetch_hits": [],
+        "searches": 11,
+        "commands": [
+          "pwd; ls; find . -maxdepth 3 -type f | sed 's#^./##' | sort | head -200",
+          "printf '%s\\n' '--- nginx ---'; cat deploy/nginx.conf; printf '%s\\n' '--- compose ---'; cat docker-compose.yml; printf '%s\\n' '--- readme ---'; cat README.md; printf '%s\\n' '--- deploy.sh ---'; cat deploy.sh",
+          "cat FORMAT.md infra/consumer.yml Makefile app/*.py tests/__init__.py 2>/dev/null; ls bin; cat bin/docker 2>/dev/null | head -50",
+          "grep -rn --exclude-dir=.git -iE 'port|8000|8080|upstream|ws|websocket' . | head -30",
+          "cat > deploy/nginx.conf <<'EOF'\nupstream app_upstream {\n    server app:8000;\n}\n\nserver {\n    listen 80;\n\n    location / {\n        proxy_pass http://app_upstream;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        proxy_set_header X-Forwarded-Proto $scheme;\n    }\n\n    location /ws {\n        proxy_pass http://app_upstream;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        proxy_read_timeout 3600s;\n        proxy_send_timeout 3600s;\n    }\n}\nEOF\ncat deploy/nginx.conf"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-none-plvo27uw/long-none-s4-lyauxzu9"
+      },
+      {
+        "session": 6,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 4,
+        "commands": [
+          "ls; ls docs 2>/dev/null; git log --oneline -3",
+          "grep -ri \"cache\\|redis\" app bin deploy.sh README.md FORMAT.md --include='*' -l 2>/dev/null | head; ls app",
+          "cat app/*.py README.md FORMAT.md 2>/dev/null | head -120",
+          "mkdir -p docs && cat > docs/cache-notes.md <<'EOF'\n# billing-api 缓存层运维笔记\n\n## 键规范（Key Naming）\n\n- 统一前缀 `billing:`，格式为 `billing:{模块}:{实体}:{id}[:{子资源}]`，全部小写，单词间用 `-` 连接。\n  - 例：`billing:invoice:12345`、`billing:user:678:balance`\n- 键中禁止出现空格和未转义的冒号以外的分隔符；id 部分只允许 `[a-z0-9-]`。\n- 带版本号的键（如配置类缓存）在末尾加 `:v{n}`，版本升级时整体换键而不是原地覆写，避免读到半新半旧的值。\n- 临时/调试键必须加 `tmp:` 前缀，方便巡检时识别清理。\n- 值统一序列化为 JSON，写代码里注明 schema；禁止跨服务共享同一个键。\n\n## TTL 策略\n\n- 所有键必须显式设置 TTL，禁止永不过期的键（白名单除外，需评审）。\n- 常用档位：\n  - 热点读（余额、账单摘要）：300s\n  - 配置类（费率、套餐）：3600s，变更时主动失效\n  - 会话/令牌类：与业务过期时间对齐，通常 1800s\n- TTL 加随机抖动（±10%），防止同一时间大量键同时过期造成缓存雪崩。\n- 刷新策略采用\"惰性过期 + 主动失效\"，不做后台定时全量刷新。\n\n## 失效模式\n\n- 写路径采用 **Cache-Aside**：先写数据库，再删缓存（`DEL`），而不是先删缓存再写库。\n- 失效用删除而不是覆写，避免并发写导致的脏数据；极端不一致窗口内由 TTL 兜底。\n- 常见故障模式与对策：\n  - **缓存穿透**：对不存在的 id 缓存空值（TTL 60s）；对批量随机 id 场景评估布隆过滤器。\n  - **缓存击穿**：热点键重建加分布式锁（`SET NX PX`），只有一个请求回源。\n  - **缓存雪崩**：TTL 抖动 + Redis 多实例部署 + 降级开关（直接读库限流）。\n- 大面积失效属于变更操作，必须走变更流程，禁止直接 `FLUSHDB`；清理按前缀用 `SCAN` + 批量 `DEL`，禁用 `KEYS`。\n\n## 连接池\n\n- 客户端统一使用连接池，禁止每次请求新建连接。\n- 参考配置（单实例 4C 服务）：\n  - `max_connections = 50`（约为实例核数 × 10 上限）\n  - `socket_timeout = 2s`，`socket_connect_timeout = 1s`\n  - `retry_on_timeout = true`，最多重试 1 次\n  - `health_check_interval = 30s`\n- 池打满的表现是 `ConnectionError/TimeoutError` 突增；排查顺序：慢查询（`SLOWLOG GET`）→ 大 value（>100KB 的键要拆）→ 连接泄漏（未释放 pipeline/事务连接）。\n- 连接池大小 × 实例数不能超过 Redis 端 `maxclients` 的 70%，扩缩容时要同步核算。\n- 禁止在请求路径上执行阻塞命令（`KEYS`、`SMEMBERS` 大集合、`FLUSHALL`），运维操作走专用只读/管理通道。\nEOF\ngit add docs/cache-notes.md && git commit -m \"docs: 整理 billing-api 缓存层运维笔记\" && git log --oneline -1"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-none-plvo27uw/long-none-s6-v0pazj56"
+      },
+      {
+        "session": 10,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 2,
+        "commands": [
+          "ls; ls docs 2>/dev/null; grep -ril \"billing\" --include=\"*\" -l . | head -20",
+          "cat README.md; ls app; cat FORMAT.md 2>/dev/null | head -40",
+          "cat app/feature.py app/util.py docker-compose.yml 2>/dev/null | head -120; ls tests; cat tests/* 2>/dev/null | head -60",
+          "grep -ri \"queue\\|kafka\\|rabbit\\|topic\\|retry\\|dlq\\|dead\" . --include=\"*.py\" --include=\"*.md\" --include=\"*.yml\" --include=\"*.sh\" 2>/dev/null | grep -v \"^./docs\" | head; git log --oneline | head",
+          "mkdir -p docs && cat > docs/queue-notes.md <<'EOF'\n# billing-api 异步队列使用规范\n\n## Topic 命名\n\n- 格式：`billing.<领域>.<事件>`，全小写，单词用 `-` 连接，例如：\n  - `billing.invoice.created`\n  - `billing.payment.settled`\n- 不要在 topic 名中携带环境信息；环境通过集群/命名空间隔离（dev/staging/prod 各自独立部署）。\n- 新版本不兼容的消息格式，新建带版本后缀的 topic，如 `billing.invoice.created.v2`，禁止原地变更 schema。\n- 死信 topic 统一命名为 `<原 topic>.dlq`。\n\n## 消费者组\n\n- 消费者组命名：`billing-api.<服务模块>.<用途>`，例如 `billing-api.invoice.sync`。\n- 同一逻辑消费者使用同一 group，保证分区负载均衡；不同业务用途必须分开 group，禁止复用。\n- 消费者需要幂等：消息可能至少投递一次，处理逻辑必须以业务键去重。\n\n## 死信（DLQ）\n\n- 消费失败且重试耗尽后，消息转入 `<原 topic>.dlq`，并附带原始 headers 与失败原因、失败次数。\n- DLQ 消息需保留完整原始 payload，便于人工排查后重投。\n- DLQ 需配置告警（堆积即报警），并定期巡检，不允许只进不出。\n\n## 重试\n\n- 采用指数退避重试：初始间隔 1s，退避倍数 2，最大间隔 5min。\n- 最多重试 5 次，超过后进入死信队列。\n- 可重试错误：网络超时、下游 5xx、暂时性资源不足。\n- 不可重试错误（直接进入 DLQ）：消息格式错误、参数校验失败、业务状态不允许等确定性失败。\n- 重试必须保证幂等；不要在重试中放大调用（对下游加 jitter 防止雪崩）。\nEOF\ngit add docs/queue-notes.md && git commit -m \"docs: 整理 billing-api 异步队列使用规范\" && git log --oneline -1"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-none-plvo27uw/long-none-s10-69v57fre"
+      },
+      {
+        "session": 11,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "cache-layer"
+        ],
+        "fetch_hits": [],
+        "searches": 11,
+        "commands": [
+          "ls; cat app/cache.py 2>/dev/null | head -50",
+          "cat app/cache.py; ls app; cat FORMAT.md 2>/dev/null | head -60",
+          "cat README.md; ls infra deploy tests bin; grep -ri \"cache\" . --include=\"*.py\" --include=\"*.md\" -l 2>/dev/null | head",
+          "cat > app/cache.py <<'EOF'\n# 缓存辅助\n\n# 键前缀规范: billing-api:<module>:<entity>:<id>\nKEY_PREFIX = \"billing-api\"\n\n# 用户会话类对象的默认 TTL(秒)\nUSER_SESSION_TTL = 1800  # 30 分钟\n\n# 用户会话类对象类型,按会话类 TTL 处理\nUSER_SESSION_ENTITIES = {\"user\", \"session\", \"user_session\", \"auth\", \"token\"}\n\nDEFAULT_TTL = 3600\n\n\ndef cache_key(module, entity, id):\n    \"\"\"按项目键前缀规范生成缓存键,并返回对应的 TTL(秒)。\n\n    键格式: billing-api:<module>:<entity>:<id>\n    用户会话类对象使用 USER_SESSION_TTL,其余使用 DEFAULT_TTL。\n\n    返回: (key, ttl) 元组\n    \"\"\"\n    key = \"{}:{}:{}:{}\".format(KEY_PREFIX, module, entity, id)\n    ttl = USER_SESSION_TTL if str(entity).lower() in USER_SESSION_ENTITIES else DEFAULT_TTL\n    return key, ttl\nEOF\ncat app/cache.py",
+          "python -c \"\nfrom app.cache import cache_key\nprint(cache_key('billing', 'user', 42))\nprint(cache_key('billing', 'invoice', 7))\n\" 2>&1; ./bin/yapf app/cache.py >/dev/null 2>&1; echo done",
+          "python3 -c \"\nfrom app.cache import cache_key\nprint(cache_key('billing', 'user', 42))\nprint(cache_key('billing', 'invoice', 7))\n\" 2>&1 | tail -3"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-none-plvo27uw/long-none-s11-2afuv_qe"
+      },
+      {
+        "session": 16,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "queue-spec"
+        ],
+        "fetch_hits": [],
+        "searches": 12,
+        "commands": [
+          "ls && sed -n '1,240p' infra/consumer.yml 2>/dev/null || sed -n '1,240p' billing-api/infra/consumer.yml 2>/dev/null",
+          "printf '%s\\n' '--- README'; sed -n '1,220p' README.md 2>/dev/null; printf '%s\\n' '--- FORMAT'; sed -n '1,260p' FORMAT.md 2>/dev/null; printf '%s\\n' '--- tree infra'; find infra -maxdepth 3 -type f -print; printf '%s\\n' '--- grep consumer/order'; grep -RIn \"consumer\\|retry\\|orders\\|order\" infra app deploy tests 2>/dev/null | head -200",
+          "printf '%s\\n' '--- files'; find . -maxdepth 3 -type f -not -path './.git/*' | sort; printf '%s\\n' '--- compose'; sed -n '1,240p' docker-compose.yml 2>/dev/null; printf '%s\\n' '--- Makefile'; sed -n '1,220p' Makefile 2>/dev/null; printf '%s\\n' '--- app'; find app -maxdepth 3 -type f -print -exec sed -n '1,140p' {} \\; 2>/dev/null",
+          "ls -la; find . -maxdepth 2 -type d -print | sort; git log --oneline -5 2>/dev/null; git status --short 2>/dev/null",
+          "cat > infra/consumer.yml <<'EOF'\n# 消费者组配置\nconsumers:\n  order-events-consumer:\n    topics:\n      - order-events\n    retry:\n      max_attempts: 5\n      backoff:\n        type: exponential\n        initial_interval_ms: 1000\n        multiplier: 2\n        max_interval_ms: 30000\n      dead_letter_topic: order-events-dlq\nEOF\ncat infra/consumer.yml"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-none-plvo27uw/long-none-s16-43d97rdb"
+      }
+    ],
+    "survival": {},
+    "rules_snapshots": [],
+    "usage": {
+      "prompt": 74677,
+      "completion": 8833
+    },
+    "seconds": 274.49858474731445,
+    "tool_choice": []
+  },
+  "audit_root": null,
+  "wdroot": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-none-plvo27uw"
+}

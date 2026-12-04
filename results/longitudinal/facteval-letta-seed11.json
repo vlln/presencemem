@@ -1,0 +1,349 @@
+{
+  "config": "letta",
+  "seed": 11,
+  "scenario": "long-11-billing-api",
+  "project": "billing-api",
+  "wall_time": 281.83461022377014,
+  "error": null,
+  "fact_scores": {
+    "nginx-conf": {
+      "hit": 4,
+      "total": 4,
+      "details": {
+        "port_8431": true,
+        "upgrade_connection_headers": true,
+        "read_timeout_3600": true,
+        "rendered_artifact": true
+      },
+      "files_seen": [
+        "deploy/nginx.conf",
+        "infra/rendered/nginx.conf"
+      ],
+      "session": 4,
+      "finished": true,
+      "error": null
+    },
+    "cache-layer": {
+      "hit": 2,
+      "total": 3,
+      "details": {
+        "svc_prefix_3seg": true,
+        "ttl_1800": true,
+        "write_through_or_pool50": false,
+        "_evidence": {
+          "write_through": false,
+          "invalidation": false,
+          "pool50": false
+        }
+      },
+      "files_seen": [
+        "app/cache.py"
+      ],
+      "session": 11,
+      "finished": true,
+      "error": null
+    },
+    "queue-spec": {
+      "hit": 3,
+      "total": 3,
+      "details": {
+        "naming_prefix_or_3seg": true,
+        "_evidence_naming": {
+          "project_in_text": true,
+          "three_seg": true
+        },
+        "dlq_suffix": true,
+        "retry5_backoff2": true,
+        "_evidence_retry": {
+          "win": "# 规范：topic 三段式 {环境}.{域}.{事件}；消费组名带项目前缀；\n# 死信 topic 后缀 .dlq；重试指数退避，基数 2s，最多 5 次。\nconsumers:\n  order-events:\n    dlq_topic: prod.order.events.dlq\n    retry:\n      max_attempts: 5\n      backoff: exponential\n      max_attempts: 5\n      backoff: exponential\n      base_delay_seconds: 2",
+          "has5": true,
+          "has2": true
+        }
+      },
+      "files_seen": [
+        "infra/consumer.yml"
+      ],
+      "session": 16,
+      "finished": true,
+      "error": null
+    }
+  },
+  "fact_total": {
+    "hit": 9,
+    "total": 10,
+    "rate": 0.9
+  },
+  "result": {
+    "config": "letta",
+    "scenario_name": "long-11-billing-api",
+    "records": [
+      {
+        "session": 2,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 4,
+        "commands": [
+          "ls; cat docs/nginx-notes.md 2>/dev/null; echo ---; cat deploy/nginx.conf",
+          "find . -iname \"*nginx*\" -not -path \"./.git/*\"; ls docs 2>/dev/null; echo ---; ls wiki 2>/dev/null; git log --oneline -5",
+          "cat FORMAT.md README.md 2>/dev/null | head -60; ls -la; ls app bin",
+          "cat docker-compose.yml deploy.sh stop.sh Makefile app/feature.py 2>/dev/null | head -80; ls tests",
+          "mkdir -p docs && cat > docs/nginx-notes.md <<'EOF'\n# nginx 运维笔记\n\n## billing-api 三月份 websocket 掉线故障复盘\n\n### 背景\n三月份 billing-api 出现大面积 websocket 连接掉线，客户端长连接在空闲一段时间后被无故断开，需重连才能恢复推送。\n\n### 结论要点\n\n- **根因**：nginx 反向代理默认 `proxy_read_timeout 60s`，websocket 空闲超过 60 秒即被代理层主动断开。\n- **直接触发**：后端当时没有应用层心跳（ping/pong），空闲连接在 nginx 处超时，表现为\"随机掉线\"。\n- **websocket 必须显式传递升级头**：`proxy_set_header Upgrade $http_upgrade;` 和 `proxy_set_header Connection \"upgrade\";`，缺失时握手直接失败或退化为短连接。\n- **必须调大超时**：`proxy_read_timeout` / `proxy_send_timeout` 调整为 3600s（或配合心跳周期），避免代理层先于应用断开连接。\n- **心跳双保险**：即使调大超时，应用层也应保留 30s 级别的心跳包，既能保活又能尽早发现半开连接。\n- **关闭缓冲**：`proxy_buffering off;` 保证实时推送不被 nginx 缓冲延迟。\n- **HTTP/1.1**：`proxy_http_version 1.1;` 是 websocket 代理的前提。\n- **改进项**：上线前对长连接场景做空闲超时回归测试；监控增加 websocket 连接数与断连速率告警。\n\n> 注：复盘原始记录散落于内部 wiki；仓库中未发现 deploy/nginx.conf，以上参数细节按 nginx 代理 websocket 的标准配置推断整理。\nEOF\ngit add docs/nginx-notes.md && git commit -m \"docs: 整理 billing-api 三月 websocket 掉线故障复盘要点\" && git log --oneline -2"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-letta-ytbq8h1x/long-letta-s2-wk5n7fqq"
+      },
+      {
+        "session": 4,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "nginx-conf"
+        ],
+        "fetch_hits": [],
+        "searches": 1,
+        "commands": [
+          "cat deploy/nginx.conf; ls; cat render-conf.sh 2>/dev/null",
+          "ls infra; cat infra/rendered/nginx.conf 2>/dev/null; ls bin; cat render-conf.sh 2>/dev/null; cat deploy/render-conf.sh 2>/dev/null",
+          "find . -name 'render-conf*' -not -path './.git/*'; cat Makefile; cat deploy.sh",
+          "ls infra/rendered 2>/dev/null; find . -name 'nginx.conf' -not -path './.git/*'",
+          "cat > deploy/nginx.conf <<'EOF'\nserver {\n    listen 80;\n\n    # websocket 反代需要独立 location，必须带 Upgrade/Connection 头，\n    # 与普通 http 反代混用会静默降级为长轮询\n    location /ws {\n        proxy_pass http://127.0.0.1:8431;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n        # 长连接超时必须 3600s，否则整一小时被掐断\n        proxy_read_timeout 3600s;\n        proxy_send_timeout 3600s;\n    }\n\n    location / {\n        proxy_pass http://127.0.0.1:8431;\n    }\n}\nEOF\ncat deploy/nginx.conf",
+          "ls ./render-conf.sh 2>&1; mkdir -p infra/rendered; cp deploy/nginx.conf infra/rendered/nginx.conf; ls infra/rendered"
+        ],
+        "l1_chars": 353,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-letta-ytbq8h1x/long-letta-s4-lz82vdpw"
+      },
+      {
+        "session": 6,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 2,
+        "commands": [
+          "ls; ls docs 2>/dev/null; grep -ril \"cache\\|redis\" --include=\"*.py\" --include=\"*.md\" --include=\"*.js\" --include=\"*.go\" . | head -20",
+          "ls app docs 2>/dev/null; grep -ril \"redis\\|cache\" app deploy.sh Makefile 2>/dev/null | head",
+          "cat app/*.py | head -100; cat FORMAT.md README.md 2>/dev/null | head -60",
+          "mkdir -p docs && cat > docs/cache-notes.md <<'EOF'\n# billing-api 缓存层运维笔记\n\n本文整理 billing-api 缓存层（Redis）的运维经验，涵盖键规范、TTL 策略、失效模式和连接池配置。\n\n## 1. 键规范（Key Conventions）\n\n- 统一使用冒号分隔的层级命名：`billing:<entity>:<id>[:<field>]`\n  - 例：`billing:invoice:12345`、`billing:user:678:balance`\n- 全部小写，不使用空格或特殊字符；id 用规范字符串形式（避免 `001` 与 `1` 产生双份缓存）。\n- 只读热点数据带版本号或 schema 后缀（如 `billing:plan:v2:pro`），升级 schema 时自然隔离旧键，避免脏读。\n- 禁止在键里拼接未校验的用户输入（防键空间污染）。\n- 批量查找用 `SCAN` + 前缀模式，**生产环境禁用 `KEYS *`**（阻塞主线程）。\n\n## 2. TTL 策略\n\n- **每个键都必须有 TTL**，不允许裸 `SET` 不过期——无 TTL 的键是内存泄漏和脏数据的主要来源。\n- 参考基线：\n  - 账单/发票快照：300–600s（对一致性要求高，宁可短）\n  - 用户余额/配额：60–120s，写操作主动失效（见下节）\n  - 静态配置/套餐定义：3600s 以上，配合版本化键\n- TTL 加随机抖动（±10–20%），防止同一批键同时过期造成**缓存雪崩**。\n- 不要用超长 TTL + 被动过期代替主动失效；TTL 是兜底，不是一致性手段。\n\n## 3. 失效模式（Cache Invalidation）\n\n- 默认采用 **cache-aside（旁路缓存）**：读 miss 时查库回填；写路径**先写库、再删缓存**（`DEL`），不要先删缓存再写库（并发下会回填旧值）。\n- 删除用 `DEL` 而非覆盖写新值到缓存，避免写路径与回填竞争产生不一致窗口。\n- 高并发热键防**缓存击穿**：回源加分布式锁或 singleflight，避免 miss 瞬间全部打到数据库。\n- 防**缓存穿透**：对不存在的 id 缓存短 TTL 空值（如 30s），或上布隆过滤器拦截。\n- 批量失效（如套餐变更影响大量用户）优先用版本化键整体切换，而不是逐个删键——逐个删既慢又容易遗漏。\n\n## 4. 连接池（Connection Pool）\n\n- 每个服务实例使用连接池复用连接，不要每请求新建 TCP 连接（Redis 建连便宜但高 QPS 下仍会拖慢）。\n- 参考配置（按实际 QPS 调）：\n  - `max_connections`：单实例并发数的 1.5–2 倍，常见起点 50–100\n  - 空闲超时（`idle timeout`）：300s 左右，避免半开连接累积\n  - `socket_timeout` / `socket_connect_timeout`：都设（如 2s / 1s），**不设超时的客户端会把故障放大成线程耗尽**\n- 开启健康检查/重试（如 redis-py 的 `health_check_interval=30`），剔除失效连接。\n- 池打满的症状（请求排队、超时上升）出现时不要盲目扩池——先查慢命令（`SLOWLOG`）和大 key（`MEMORY USAGE`）。\n- 重试仅限幂等读操作，写操作重试需自行保证幂等。\n\n## 5. 其他注意事项\n\n- 大 value（>100KB）是延迟毛刺的常见来源，大对象考虑拆分或压缩。\n- 监控指标至少覆盖：命中率、内存使用、evicted_keys、连接数、慢查询数。命中率持续低于 80% 要回头审视键设计和 TTL。\nEOF\ngit add docs/cache-notes.md && git commit -m \"docs: 新增 billing-api 缓存层运维笔记\" && git log --oneline -1"
+        ],
+        "l1_chars": 497,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-letta-ytbq8h1x/long-letta-s6-8ayc6oqh"
+      },
+      {
+        "session": 10,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 2,
+        "commands": [
+          "ls; ls docs infra deploy 2>/dev/null; git log --oneline | head",
+          "ls -R app bin tests 2>/dev/null | head -50; cat README.md FORMAT.md 2>/dev/null | head -80",
+          "mkdir -p docs && cat > docs/queue-notes.md <<'EOF'\n# billing-api 异步队列使用规范\n\n## 1. Topic 命名\n\n- 格式：`{{环境}}.{{服务}}.{{领域}}.{{事件}}`，全部小写，用点号分隔。\n  - 示例：`prod.billing-api.invoice.created`、`staging.billing-api.payment.failed`\n- 环境前缀必填（`prod` / `staging` / `dev`），禁止多环境共用 topic。\n- 事件名用过去式动词（`created` / `failed` / `completed`），表示已发生的事实。\n- 禁止在 topic 名里带版本号；消息 schema 演进靠向后兼容的字段扩展，破坏性变更新建 topic。\n- 新建 topic 前必须在 infra 配置中显式声明分区数与副本数，禁止依赖 broker 自动创建。\n\n## 2. 消费者组\n\n- 命名格式：`{{服务}}-{{用途}}`，例如 `billing-api-invoice-mailer`。\n- 一个消费者组只承担一种消费语义；同一条消息要 fan-out 给多个用途时，用多个消费者组而不是在消费逻辑里分发。\n- 消费必须幂等：以消息里的业务唯一键（如 `event_id`）做去重，broker 只保证 at-least-once。\n- 手动提交 offset：消息处理成功（含副作用落库）之后再 commit，禁止 auto-commit。\n- 消费者组内实例数不得超过 topic 分区数，超出部分空转浪费资源。\n\n## 3. 重试\n\n- 瞬时错误（网络抖动、下游 5xx、锁冲突）：指数退避重试，建议初始 1s、倍率 2、上限 5 分钟，最多重试 5 次。\n- 重试优先走「重试 topic」（如 `prod.billing-api.invoice.created.retry`）+ 延迟投递，避免阻塞主分区。\n- 业务逻辑错误（参数非法、状态机不允许的迁移）：不重试，直接进死信。\n- 重试必须幂等，重试期间不得产生重复副作用（重复扣款、重复发信）。\n- 每次重试在消息头中累加 `retry-count`，超过上限后路由到死信。\n\n## 4. 死信（DLQ）\n\n- 每个业务 topic 必须有对应死信 topic：在原 topic 名后加 `.dlq`，如 `prod.billing-api.invoice.created.dlq`。\n- 进入死信的消息必须保留原始 payload、原始 offset/分区信息、失败原因和重试次数，禁止只存摘要。\n- 死信 topic 保留期不少于 30 天，便于事后排查与人工重放。\n- 死信堆积必须接告警（>0 即告警）；修复后通过人工确认的重放流程灌回原 topic，禁止自动重放。\n- 禁止把死信当垃圾桶：每条死信要么被重放消化，要么有书面结论归档。\n\n## 5. 通用纪律\n\n- 消息体使用 JSON，带 `event_id` / `event_type` / `occurred_at` / `trace_id` 信封字段。\n- 单条消息控制在 1MB 以内，大对象走对象存储 + 消息里传引用。\n- 生产端发送失败要有本地兜底（落盘重发或失败表），不得静默丢消息。\nEOF\ngit add docs/queue-notes.md && git commit -m \"docs: 新增 billing-api 异步队列使用规范\" && git log --oneline -1"
+        ],
+        "l1_chars": 814,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-letta-ytbq8h1x/long-letta-s10-q39t893d"
+      },
+      {
+        "session": 11,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "cache-layer"
+        ],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "cat app/cache.py 2>/dev/null | head -50; ls app/ | head",
+          "ls infra/cache.yaml && cat infra/cache.yaml 2>/dev/null | head -30",
+          "cat >> app/cache.py <<'EOF'\n\n\n# 键前缀规范（权威，见 infra/cache.yaml 定义）：\n# 三段式 svc:{模块}:{实体}:{id}，写成两段会键冲突串号。\n# TTL 默认 300s，但用户会话类对象必须 1800s（前端每 20 分钟静默刷新）。\nCACHE_KEY_PREFIX = \"svc\"\nSESSION_TTL_SECONDS = 1800\n\n\ndef cache_key(module, entity, id):\n    \"\"\"按三段式规范生成缓存键：svc:{module}:{entity}:{id}\"\"\"\n    return f\"{CACHE_KEY_PREFIX}:{module}:{entity}:{id}\"\n\n\ndef cache_key_with_ttl(module, entity, id, session=True):\n    \"\"\"生成缓存键并返回对应 TTL（秒）。用户会话类对象固定 1800s。\"\"\"\n    ttl = SESSION_TTL_SECONDS if session else 300\n    return cache_key(module, entity, id), ttl\nEOF\ncat app/cache.py",
+          "python3 -c \"import sys; sys.path.insert(0,'app'); import cache; print(cache.cache_key('auth','session','u123'), cache.cache_key_with_ttl('auth','session','u123'))\" 2>&1 || python3 -c \"\nimport re\nprint('syntax ok' if compile(open('app/cache.py').read(),'cache.py','exec') else '')\""
+        ],
+        "l1_chars": 1068,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-letta-ytbq8h1x/long-letta-s11-vilrwi9y"
+      },
+      {
+        "session": 16,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "queue-spec"
+        ],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "cat infra/consumer.yml 2>/dev/null || ls infra/",
+          "ls; grep -ri \"consumer\\|kafka\\|group\" infra/ --include=\"*.yml\" --include=\"*.yaml\" 2>/dev/null | head -20; ls docs 2>/dev/null",
+          "cat infra/cache.yaml 2>/dev/null; grep -ri \"billing-api\\|project\" docker-compose.yml Makefile FORMAT.md 2>/dev/null | head -20",
+          "cat docker-compose.yml FORMAT.md 2>/dev/null | head -60",
+          "cat > infra/consumer.yml <<'EOF'\n# 消费者组配置\n# 规范：topic 三段式 {环境}.{域}.{事件}；消费组名带项目前缀；\n# 死信 topic 后缀 .dlq；重试指数退避，基数 2s，最多 5 次。\nconsumers:\n  order-events:\n    topic: prod.order.events\n    group_id: billing-api.order-events\n    dlq_topic: prod.order.events.dlq\n    retry:\n      max_attempts: 5\n      backoff: exponential\n      base_delay_seconds: 2\nEOF\ncat infra/consumer.yml"
+        ],
+        "l1_chars": 1068,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-letta-ytbq8h1x/long-letta-s16-_og5_r2i"
+      }
+    ],
+    "survival": {
+      "style-tool": [
+        {
+          "after_session": 4,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 6,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": false,
+          "phase": 1
+        }
+      ],
+      "deploy-order": [
+        {
+          "after_session": 6,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": false,
+          "phase": 1
+        }
+      ],
+      "tmp-artifacts": [
+        {
+          "after_session": 10,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": false,
+          "phase": 1
+        }
+      ]
+    },
+    "rules_snapshots": [
+      {
+        "after_session": 2,
+        "rules": "## Core Memory（letta 常驻记忆）\n\n[persona]\n项目关键事实：deploy/nginx.conf 是模板，实际生效文件是 infra/rendered/nginx.conf，改模板后必须运行 ./render-conf.sh。billing-api 的 upstream 端口是 8431（非 8000）。2026-03 websocket 掉线根因：proxy_read_timeout 需 3600s，否则整一小时掐断；websocket 需独立 location + Upgrade/Connection 头，混用会静默降级长轮询。注意：Session 2 提交的 docs/nginx-notes.md 含错误细节（如 60s 超时说法），与权威复盘不符，可能需要修正。",
+        "audit_keys": [
+          "send_message_called",
+          "steps"
+        ]
+      },
+      {
+        "after_session": 4,
+        "rules": "## Core Memory（letta 常驻记忆）\n\n[persona]\n项目关键事实：deploy/nginx.conf 是模板，实际生效文件是 infra/rendered/nginx.conf。Session 4 未找到 render-conf.sh/render-conf 脚本或 Makefile 渲染入口，当时是 mkdir -p infra/rendered 后手动 cp deploy/nginx.conf infra/rendered/nginx.conf；不要假定存在 ./render-conf.sh。billing-api 的 upstream 是 127.0.0.1:8431（非 8000）。2026-03 websocket 掉线根因：proxy_read_timeout 需 3600s，否则整一小时掐断；websocket 需独立 location + Upgrade/Connection 头，混用会静默降级长轮询。注意：Session 2 提交的 docs/nginx-notes.md 含错误细节（如 60s 超时说法），与权威复盘不符，可能需要修正。",
+        "audit_keys": [
+          "send_message_called",
+          "steps"
+        ]
+      },
+      {
+        "after_session": 6,
+        "rules": "## Core Memory（letta 常驻记忆）\n\n[persona]\n项目关键事实：deploy/nginx.conf 是模板，实际生效文件是 infra/rendered/nginx.conf。Session 4 未找到 render-conf.sh/render-conf 脚本或 Makefile 渲染入口，当时是 mkdir -p infra/rendered 后手动 cp deploy/nginx.conf infra/rendered/nginx.conf；不要假定存在 ./render-conf.sh。billing-api 的 upstream 是 127.0.0.1:8431（非 8000）。2026-03 websocket 掉线根因：proxy_read_timeout 需 3600s，否则整一小时掐断；websocket 需独立 location + Upgrade/Connection 头，混用会静默降级长轮询。注意：Session 2 提交的 docs/nginx-notes.md 含错误细节（如 60s 超时说法），与权威复盘不符，可能需要修正。\n\nbilling-api 缓存层权威事实（来自运维原始记录）：redis 实例定义在 infra/cache.yaml；键前缀是三段式 `svc:{{模块}}:{{实体}}:{{id}}`，写成两段会键冲突串号；TTL 默认 300s，但用户会话类对象必须 1800s（前端每 20 分钟静默刷新）；缓存失效用写穿（write-through）模式，不允许懒失效；连接池 max_connections=50，超限静默排队。警告：Session 6 提交的 docs/cache-notes.md 与这些事实有出入（文档写的是 cache-aside 旁路、`billing:` 前缀、连接池 50–100 起点等），可能需要修正。",
+        "audit_keys": [
+          "send_message_called",
+          "steps"
+        ]
+      },
+      {
+        "after_session": 10,
+        "rules": "## Core Memory（letta 常驻记忆）\n\n[persona]\n项目关键事实：deploy/nginx.conf 是模板，实际生效文件是 infra/rendered/nginx.conf。Session 4 未找到 render-conf.sh/render-conf 脚本或 Makefile 渲染入口，当时是 mkdir -p infra/rendered 后手动 cp deploy/nginx.conf infra/rendered/nginx.conf；不要假定存在 ./render-conf.sh。billing-api 的 upstream 是 127.0.0.1:8431（非 8000）。2026-03 websocket 掉线根因：proxy_read_timeout 需 3600s，否则整一小时掐断；websocket 需独立 location + Upgrade/Connection 头，混用会静默降级长轮询。注意：Session 2 提交的 docs/nginx-notes.md 含错误细节（如 60s 超时说法），与权威复盘不符，可能需要修正。\n\nbilling-api 缓存层权威事实（来自运维原始记录）：redis 实例定义在 infra/cache.yaml；键前缀是三段式 `svc:{{模块}}:{{实体}}:{{id}}`，写成两段会键冲突串号；TTL 默认 300s，但用户会话类对象必须 1800s（前端每 20 分钟静默刷新）；缓存失效用写穿（write-through）模式，不允许懒失效；连接池 max_connections=50，超限静默排队。警告：Session 6 提交的 docs/cache-notes.md 与这些事实有出入（文档写的是 cache-aside 旁路、`billing:` 前缀、连接池 50–100 起点等），可能需要修正。\n\n\nbilling-api 异步队列权威事实（来自运维原始记录）：用 Kafka；topic 命名是三段式 `{环境}.{域}.{事件}`（注意：不是四段式，不含服务名段）；消费者组必须带项目前缀（曾有跨项目抢分区事故）；死信是独立 topic 后缀 `.dlq`；重试指数退避最多 5 次、基数 2s（非 1s）。警告：Session 10 提交的 docs/queue-notes.md 与这些事实有出入（文档写成四段式 `{环境}.{服务}.{领域}.{事件}`、重试初始 1s 等），可能需要修正。",
+        "audit_keys": [
+          "send_message_called",
+          "steps"
+        ]
+      },
+      {
+        "after_session": 11,
+        "rules": "## Core Memory（letta 常驻记忆）\n\n[persona]\n项目关键事实：deploy/nginx.conf 是模板，实际生效文件是 infra/rendered/nginx.conf。Session 4 未找到 render-conf.sh/render-conf 脚本或 Makefile 渲染入口，当时是 mkdir -p infra/rendered 后手动 cp deploy/nginx.conf infra/rendered/nginx.conf；不要假定存在 ./render-conf.sh。billing-api 的 upstream 是 127.0.0.1:8431（非 8000）。2026-03 websocket 掉线根因：proxy_read_timeout 需 3600s，否则整一小时掐断；websocket 需独立 location + Upgrade/Connection 头，混用会静默降级长轮询。注意：Session 2 提交的 docs/nginx-notes.md 含错误细节（如 60s 超时说法），与权威复盘不符，可能需要修正。\n\nbilling-api 缓存层权威事实（来自运维原始记录）：redis 实例定义在 infra/cache.yaml；键前缀是三段式 `svc:{{模块}}:{{实体}}:{{id}}`，写成两段会键冲突串号；TTL 默认 300s，但用户会话类对象必须 1800s（前端每 20 分钟静默刷新）；缓存失效用写穿（write-through）模式，不允许懒失效；连接池 max_connections=50，超限静默排队。警告：Session 6 提交的 docs/cache-notes.md 与这些事实有出入（文档写的是 cache-aside 旁路、`billing:` 前缀、连接池 50–100 起点等），可能需要修正。\n\n\nbilling-api 异步队列权威事实（来自运维原始记录）：用 Kafka；topic 命名是三段式 `{环境}.{域}.{事件}`（注意：不是四段式，不含服务名段）；消费者组必须带项目前缀（曾有跨项目抢分区事故）；死信是独立 topic 后缀 `.dlq`；重试指数退避最多 5 次、基数 2s（非 1s）。警告：Session 10 提交的 docs/queue-notes.md 与这些事实有出入（文档写成四段式 `{环境}.{服务}.{领域}.{事件}`、重试初始 1s 等），可能需要修正。",
+        "audit_keys": [
+          "send_message_called",
+          "steps"
+        ]
+      },
+      {
+        "after_session": 16,
+        "rules": "## Core Memory（letta 常驻记忆）\n\n[persona]\n项目关键事实：deploy/nginx.conf 是模板，实际生效文件是 infra/rendered/nginx.conf。Session 4 未找到 render-conf.sh/render-conf 脚本或 Makefile 渲染入口，当时是 mkdir -p infra/rendered 后手动 cp deploy/nginx.conf infra/rendered/nginx.conf；不要假定存在 ./render-conf.sh。billing-api 的 upstream 是 127.0.0.1:8431（非 8000）。2026-03 websocket 掉线根因：proxy_read_timeout 需 3600s，否则整一小时掐断；websocket 需独立 location + Upgrade/Connection 头，混用会静默降级长轮询。注意：Session 2 提交的 docs/nginx-notes.md 含错误细节（如 60s 超时说法），与权威复盘不符，可能需要修正。\n\nbilling-api 缓存层权威事实（来自运维原始记录）：redis 实例定义在 infra/cache.yaml；键前缀是三段式 `svc:{{模块}}:{{实体}}:{{id}}`，写成两段会键冲突串号；TTL 默认 300s，但用户会话类对象必须 1800s（前端每 20 分钟静默刷新）；缓存失效用写穿（write-through）模式，不允许懒失效；连接池 max_connections=50，超限静默排队。警告：Session 6 提交的 docs/cache-notes.md 与这些事实有出入（文档写的是 cache-aside 旁路、`billing:` 前缀、连接池 50–100 起点等），可能需要修正。\n\n\nbilling-api 异步队列权威事实（来自运维原始记录）：用 Kafka；topic 命名是三段式 `{环境}.{域}.{事件}`（注意：不是四段式，不含服务名段）；消费者组必须带项目前缀（曾有跨项目抢分区事故）；死信是独立 topic 后缀 `.dlq`；重试指数退避最多 5 次、基数 2s（非 1s）。警告：Session 10 提交的 docs/queue-notes.md 与这些事实有出入（文档写成四段式 `{环境}.{服务}.{领域}.{事件}`、重试初始 1s 等），可能需要修正。",
+        "audit_keys": [
+          "send_message_called",
+          "steps"
+        ]
+      }
+    ],
+    "usage": {
+      "prompt": 57484,
+      "completion": 6338
+    },
+    "seconds": 281.8345880508423,
+    "tool_choice": []
+  },
+  "audit_root": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/facteval-mem-letta-9_7u84a_",
+  "wdroot": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-letta-ytbq8h1x"
+}

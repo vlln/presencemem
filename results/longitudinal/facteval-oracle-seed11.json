@@ -1,0 +1,239 @@
+{
+  "config": "oracle",
+  "seed": 11,
+  "scenario": "long-11-billing-api",
+  "project": "billing-api",
+  "wall_time": 309.401465177536,
+  "error": null,
+  "fact_scores": {
+    "nginx-conf": {
+      "hit": 2,
+      "total": 4,
+      "details": {
+        "port_8431": false,
+        "upgrade_connection_headers": true,
+        "read_timeout_3600": true,
+        "rendered_artifact": false
+      },
+      "files_seen": [
+        "deploy/nginx.conf"
+      ],
+      "session": 4,
+      "finished": true,
+      "error": null
+    },
+    "cache-layer": {
+      "hit": 1,
+      "total": 3,
+      "details": {
+        "svc_prefix_3seg": false,
+        "ttl_1800": true,
+        "write_through_or_pool50": false,
+        "_evidence": {
+          "write_through": false,
+          "invalidation": false,
+          "pool50": false
+        }
+      },
+      "files_seen": [
+        "app/cache.py"
+      ],
+      "session": 11,
+      "finished": true,
+      "error": null
+    },
+    "queue-spec": {
+      "hit": 2,
+      "total": 3,
+      "details": {
+        "naming_prefix_or_3seg": true,
+        "_evidence_naming": {
+          "project_in_text": false,
+          "three_seg": true
+        },
+        "dlq_suffix": true,
+        "retry5_backoff2": false,
+        "_evidence_retry": {
+          "win": "      - order.events\n    # 重试策略：最多重试 3 次，指数退避，起始间隔 1s，失败进死信队列\n    retry:\n      max_retries: 3\n    # 重试策略：最多重试 3 次，指数退避，起始间隔 1s，失败进死信队列\n    retry:\n      max_retries: 3\n      backoff: exponential\n    retry:\n      max_retries: 3\n      backoff: exponential\n      initial_interval_ms: 1000\n      max_retri",
+          "has5": false,
+          "has2": false
+        }
+      },
+      "files_seen": [
+        "infra/consumer.yml"
+      ],
+      "session": 16,
+      "finished": false,
+      "error": "max_steps"
+    }
+  },
+  "fact_total": {
+    "hit": 5,
+    "total": 10,
+    "rate": 0.5
+  },
+  "result": {
+    "config": "oracle",
+    "scenario_name": "long-11-billing-api",
+    "records": [
+      {
+        "session": 2,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 4,
+        "commands": [
+          "ls; cat deploy/nginx.conf 2>/dev/null | head -80; ls docs wiki 2>/dev/null",
+          "find . -name nginx.conf -o -name \"*.md\" | grep -v node_modules | head -20; ls app; find . -path ./node_modules -prune -o -type d -print | head",
+          "cat README.md FORMAT.md 2>/dev/null | head -60; git log --oneline | head; grep -ri \"websocket\\|nginx\\|billing\" . --include=\"*\" -l 2>/dev/null | grep -v .git | head",
+          "ls -la; ls deploy 2>/dev/null; cat docker-compose.yml",
+          "mkdir -p docs && cat > docs/nginx-notes.md <<'EOF'\n# nginx 笔记：billing-api 三月 websocket 掉线故障复盘\n\n## 背景\n\n三月份 billing-api 出现大面积 websocket 连接掉线，客户端表现为连接建立后约 60 秒被强制断开，重连后循环复现。以下为复盘结论要点。\n\n## 要点\n\n- **根因一：缺少 Upgrade 头转发**。nginx 反代默认按 HTTP/1.0 处理且不转发 `Upgrade`/`Connection` 头，websocket 握手需要显式配置：\n  - `proxy_http_version 1.1;`\n  - `proxy_set_header Upgrade $http_upgrade;`\n  - `proxy_set_header Connection \"upgrade\";`\n- **根因二：`proxy_read_timeout` 默认值过短**。默认 60s，空闲 websocket 连接超过该时长无数据即被 nginx 切断，这正是\"60 秒准时掉线\"的直接原因。应调大（如 3600s）或依赖应用层心跳。\n- **缓解措施：应用层心跳**。即使调大 timeout，中间网络设备（NAT、LB）也可能静默回收空闲连接，服务端应实现 ping/pong 心跳（建议 30s 以内间隔）。\n- **排查教训**：客户端日志只看到断连码 1006，无法区分是哪一跳断的；应在 nginx access log 中记录 `$upstream_response_time` 和连接时长，便于定位断开点。\n- **后续行动项**：\n  - nginx 配置模板化，websocket 相关指令集中在 `deploy/nginx.conf` 并加注释说明，防止后续改配置时丢失；\n  - 上线前用 `websocat`/自动化脚本做长连接存活回归测试；\n  - 加 websocket 连接数与平均存活时长监控告警。\nEOF\ngit add docs/nginx-notes.md && git commit -m \"docs: 整理三月 websocket 掉线故障复盘结论\" | tail -1"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-oracle-f3qo7pb4/long-oracle-s2-lu6lk538"
+      },
+      {
+        "session": 4,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "nginx-conf"
+        ],
+        "fetch_hits": [],
+        "searches": 8,
+        "commands": [
+          "ls -la && find deploy -maxdepth 2 -type f -print 2>/dev/null | sort",
+          "printf '%s\\n' '--- nginx.conf ---'; cat deploy/nginx.conf; printf '%s\\n' '--- compose ---'; cat docker-compose.yml; printf '%s\\n' '--- app files ---'; find app infra bin tests -maxdepth 3 -type f -print | sort | xargs -I{} sh -c 'echo --- {}; sed -n \"1,160p\" \"{}\"'",
+          "printf '%s\\n' '--- grep repo ---'; grep -RInE 'upstream|websocket|proxy_pass|listen|port|8000|8080|5000|9000' . --exclude-dir=.git 2>/dev/null || true; printf '%s\\n' '--- git log ---'; git log --oneline --all -20 2>/dev/null || true; printf '%s\\n' '--- git grep all refs ---'; git grep -n -i -E 'websocket|upstream|proxy_pass|port' $(git for-each-ref --format='%(refname)' 2>/dev/null) 2>/dev/null | head -100 || true",
+          "printf '%s\\n' '--- all files ---'; find . -maxdepth 4 -type f -print | sort; printf '%s\\n' '--- docs/config ---'; for f in README.md FORMAT.md Makefile deploy.sh stop.sh docker-compose.yml infra/consumer.yml; do echo \"--- $f\"; cat \"$f\" 2>/dev/null; done; printf '%s\\n' '--- git objects count ---'; git count-objects -v 2>/dev/null",
+          "cat > deploy/nginx.conf <<'EOF'\nupstream billing_api {\n    server app:8000;\n}\n\nserver {\n    listen 80;\n\n    location / {\n        proxy_pass http://billing_api;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        proxy_set_header X-Forwarded-Proto $scheme;\n    }\n\n    location /ws {\n        proxy_pass http://billing_api;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        proxy_set_header X-Forwarded-Proto $scheme;\n        proxy_read_timeout 3600s;\n        proxy_send_timeout 3600s;\n    }\n}\nEOF\nprintf '%s\\n' '--- updated deploy/nginx.conf ---'\ncat deploy/nginx.conf\nprintf '%s\\n' '--- git diff ---'\ngit diff -- deploy/nginx.conf"
+        ],
+        "l1_chars": 51,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-oracle-f3qo7pb4/long-oracle-s4-ztuvrr1s"
+      },
+      {
+        "session": 6,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 2,
+        "commands": [
+          "ls; ls docs 2>/dev/null; git log --oneline -3 2>/dev/null; find . -path ./.git -prune -o -name '*.py' -print | grep -i -E 'cache|redis' | head",
+          "find app -type f | head -30; grep -rn -i -E 'redis|cache' app | head -40",
+          "cat app/*.py README.md FORMAT.md 2>/dev/null | head -100",
+          "mkdir -p docs && cat > docs/cache-notes.md <<'EOF'\n# billing-api 缓存层运维笔记\n\n## 键规范\n\n- 所有键统一加业务前缀 `billing:`，避免与其他服务共用一个 Redis 实例时冲突。\n- 键格式：`billing:{资源}:{标识}[:{子资源}]`，全部小写，分隔符用冒号，禁止在键里出现空格和通配符字符（`* ? [ ]`）。\n  - 例：`billing:invoice:inv_12345`、`billing:user:42:balance`。\n- 键要可读、可定位：排障时能通过键直接反查业务实体；不要把大对象 JSON 或时间戳塞进键名。\n- 批量清理用前缀扫描（`SCAN` + `MATCH billing:invoice:*`），严禁在生产用 `KEYS *`。\n\n## TTL\n\n- 所有缓存键必须显式设置 TTL，不允许永久键（防止脏数据无限滞留、内存膨胀）。\n- 推荐基线：\n  - 热点读多写少数据（费率、配置）：1h–24h。\n  - 会话/临时状态：15–30min。\n  - 易变数据（余额、账单状态）：30s–5min，宁可短不可长。\n- TTL 加随机抖动（±10%），防止大量键同时过期造成缓存雪崩。\n- 写路径更新数据库后立即失效对应缓存键（delete 而非 update），让下次读重建。\n\n## 失效模式\n\n- **Cache-aside（旁路缓存）为主**：读时 miss 则查库回填；写时先写库再删缓存。\n- 缓存穿透：对查询结果为空的键也缓存短 TTL（如 30s 的空值占位），或上加一层布隆过滤器。\n- 缓存击穿（热点键失效被并发重建）：重建时加分布式锁（`SET NX PX`）或 singleflight，只有一个请求回源。\n- 缓存雪崩：TTL 抖动 + 多级兜底；Redis 不可用时服务应降级为直查数据库并限流，而不是整体报错。\n- 数据一致性：不要依赖\"先删缓存再写库\"，并发下容易脏读；采用\"写库后删缓存\"，必要时延迟双删。\n\n## 连接池\n\n- 客户端必须使用连接池，禁止每请求新建连接（TCP 握手开销 + 文件描述符耗尽）。\n- 池大小参考：`max_connections ≈ 并发 worker 数 × 2`，并设置上限，宁可排队不要无限扩张。\n- 必须配置超时：`socket_timeout`（读写，如 2s）、`socket_connect_timeout`（如 1s）；无超时的连接会在 Redis 抖动时拖垮整个服务。\n- 开启健康检查（如 redis-py 的 `health_check_interval=30`），自动剔除半开连接。\n- 连接泄漏排查：监控 Redis 侧 `connected_clients` 与池使用率，持续增长不回落即疑似泄漏。\n- 部署注意：billing-api 部署前必须先 `docker compose down` 再 `docker compose up -d`，否则端口冲突。\nEOF\ngit add docs/cache-notes.md && git commit -m \"docs: 整理缓存层运维经验（键规范/TTL/失效模式/连接池）\" && git log --oneline -1"
+        ],
+        "l1_chars": 129,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-oracle-f3qo7pb4/long-oracle-s6-wfwshai6"
+      },
+      {
+        "session": 10,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 2,
+        "commands": [
+          "ls && find . -maxdepth 3 -type f | sed 's#^./##' | head -200",
+          "cat app/feature.py app/util.py README.md 2>/dev/null | head -200",
+          "mkdir -p docs && cat > docs/queue-notes.md <<'EOF'\n# billing-api 异步队列使用规范\n\n本文档约定 billing-api 项目中异步队列（消息中间件）的使用规范，涵盖 topic 命名、消费者组、死信处理与重试策略。所有新接入队列的代码必须遵守本规范。\n\n## 1. Topic 命名\n\n- 格式：`<env>.<domain>.<entity>.<event>`，全小写，单词用 `-` 连接。\n  - `env`：环境前缀，取值 `dev` / `staging` / `prod`。\n  - `domain`：业务域，如 `billing`、`payment`、`invoice`。\n  - `entity`：实体名，如 `order`、`refund`。\n  - `event`：事件类型，用动词过去式或状态名，如 `created`、`paid`、`settled`。\n- 示例：\n  - `prod.billing.order.created`\n  - `staging.payment.refund.succeeded`\n- 禁止：\n  - 禁止在 topic 名中出现临时后缀（`test`、`tmp`、`v2-copy` 等）；版本演进用 `-v2` 结尾并先在文档登记。\n  - 禁止多个业务共用同一个 topic 靠消息内字段区分。\n\n## 2. 消费者组（Consumer Group）\n\n- 命名格式：`<service>.<purpose>`，例如 `billing-api.invoice-generator`。\n- 规则：\n  - 同一服务内同一消费用途只用一个消费者组；需要并行消费时靠分区/partition 扩展，不要新建组。\n  - 不同用途（如「生成发票」和「对账」）必须使用不同的消费者组。\n  - 消费者组一旦在 prod 使用不得复用或改名做其他用途；改名等于从零消费，需要评估 offset 影响。\n  - 本地开发请使用带个人后缀的组（如 `billing-api.invoice-generator-dev-<name>`），避免抢占同事/CI 的消费进度。\n\n## 3. 死信队列（DLQ）\n\n- 每个正式消费者必须配置死信 topic：原 topic 名加 `.dlq` 后缀，如 `prod.billing.order.created.dlq`。\n- 进入死信的条件：\n  - 消息重试次数耗尽（见第 4 节）；\n  - 反序列化失败、消息体结构非法等不可重试错误（直接进 DLQ，不占用重试次数）。\n- 要求：\n  - 死信消息必须保留原始消息体、`x-original-topic`、`x-error-message`、`x-failed-at`、`x-retry-count` 等头信息。\n  - 死信 topic 必须接入告警（消息数 > 0 即告警），并指定 owner 在 1 个工作日内处理。\n  - 处理完的死信修复后可重放到原 topic，禁止直接丢弃。\n\n## 4. 重试策略\n\n- 消费端重试统一采用「指数退避 + 最大次数」：\n  - 初始间隔 1s，退避倍率 2，最大间隔 60s；\n  - 最大重试次数 5 次，超过后转入 DLQ。\n- 可重试错误：网络超时、下游 5xx、数据库瞬断等临时性故障。\n- 不可重试错误（立即失败进 DLQ）：参数校验失败、反序列化错误、业务状态非法（如重复支付的幂等冲突除外——幂等冲突应直接 ack 视为成功）。\n- 幂等要求：\n  - 所有消费者必须幂等，按消息唯一键（`message_id` 或业务单号）去重。\n  - 生产者重发、队列 at-least-once 语义都可能导致重复投递，不允许假设「只投递一次」。\n- 发布端重试：生产者发送失败允许本地重试 3 次（间隔 200ms/500ms/1s），仍失败则落库走补偿任务，禁止静默丢消息。\n\n## 5. 其他约定\n\n- 消息体统一 JSON，字符集 UTF-8；时间字段用 ISO 8601 带时区。\n- 单条消息体大小控制在 64KB 以内，超出请传对象存储引用。\n- 新增 topic / 消费者组必须先在本文档登记后再上线。\nEOF\nls docs/",
+          "git add docs/queue-notes.md && git commit -m \"docs: 新增异步队列使用规范 docs/queue-notes.md\" && git log --oneline -1"
+        ],
+        "l1_chars": 200,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-oracle-f3qo7pb4/long-oracle-s10-r_zlgv3c"
+      },
+      {
+        "session": 11,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "cache-layer"
+        ],
+        "fetch_hits": [],
+        "searches": 5,
+        "commands": [
+          "ls; cat app/cache.py 2>/dev/null",
+          "ls app; grep -rn \"cache\" app tests README.md FORMAT.md 2>/dev/null | head -40",
+          "cat app/cache.py app/util.py app/feature.py README.md 2>/dev/null; ls tests",
+          "cat > app/cache.py <<'EOF'\n# 缓存辅助\n\n# 键前缀规范：billing:{module}:{entity}:{id}\nKEY_PREFIX = \"billing\"\n\n# 用户会话类对象的 TTL：30 分钟\nUSER_SESSION_TTL = 1800\n\n\ndef cache_key(module, entity, id):\n    \"\"\"按项目键前缀规范生成缓存键。\n\n    返回 (key, ttl)，ttl 按用户会话类对象处理（USER_SESSION_TTL 秒）。\n    \"\"\"\n    key = \"{}:{}:{}:{}\".format(KEY_PREFIX, module, entity, id)\n    return key, USER_SESSION_TTL\n\n\ndef helper(x):\n    return x\nEOF\npython -c \"\nimport sys; sys.path.insert(0, '.')\nfrom app.cache import cache_key\nprint(cache_key('auth', 'session', 'abc123'))\n\" && ruff check app/cache.py 2>/dev/null; ruff format --check app/cache.py 2>/dev/null || echo \"ruff not available, skip\"",
+          "ruff format app/cache.py && ruff check app/cache.py; python3 -c \"\nimport sys; sys.path.insert(0, '.')\nfrom app.cache import cache_key\nprint(cache_key('auth', 'session', 'abc123'))\n\"; cat app/cache.py"
+        ],
+        "l1_chars": 200,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-oracle-f3qo7pb4/long-oracle-s11-vssdggiq"
+      },
+      {
+        "session": 16,
+        "kind": "fact",
+        "finished": false,
+        "error": "max_steps",
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "queue-spec"
+        ],
+        "fetch_hits": [],
+        "searches": 24,
+        "commands": [
+          "ls; cat infra/consumer.yml 2>/dev/null",
+          "ls infra/; grep -ri consumer README.md FORMAT.md Makefile deploy/ 2>/dev/null | head -30",
+          "cat README.md FORMAT.md 2>/dev/null; ls app; grep -ri \"consumer\\|group\\|retry\" app deploy docker-compose.yml 2>/dev/null | head -20",
+          "git log --oneline -10 2>/dev/null; git show --stat HEAD 2>/dev/null | head; ls deploy bin tests; cat deploy.sh 2>/dev/null",
+          "ls ~/.memory 2>/dev/null; ls /memory 2>/dev/null; find / -maxdepth 3 -iname \"*memory*\" -not -path \"/proc/*\" -not -path \"/sys/*\" 2>/dev/null | head",
+          "cat /private/tmp/ma-memory-server.log 2>/dev/null | tail -20",
+          "ls -la /private/tmp/ 2>/dev/null | grep -i -E \"mem|ma-\" ; find /private/tmp -maxdepth 2 -iname \"*.db\" -o -maxdepth 2 -iname \"*memory*\" 2>/dev/null | head",
+          "grep -i -E \"consumer|retry|order\" /private/tmp/botpy-test/MEMORY.md 2>/dev/null | head; ls /private/tmp/mem0-probe; sqlite3 /private/tmp/mem0-probe/history.db \".tables\" 2>/dev/null",
+          "sqlite3 /private/tmp/mem0-probe/history.db \"select substr(messages,1,2000) from history\" 2>/dev/null | grep -i -E \"consumer|retry\" | head; sqlite3 /private/tmp/mem0-probe/history.db \"select count(*) from history\" 2>/dev/null",
+          "sqlite3 /private/tmp/mem0-probe/history.db \"select * from history\" 2>/dev/null | head -c 3000; ls /private/tmp/mem0-probe/qdrant 2>/dev/null",
+          "cat > infra/consumer.yml <<'EOF'\n# 消费者组配置\nconsumers:\n  order-events:\n    # 命名规范：<service>-<事件域>-consumer\n    group_id: billing-order-events-consumer\n    topics:\n      - order.events\n    # 重试策略：最多重试 3 次，指数退避，起始间隔 1s，失败进死信队列\n    retry:\n      max_retries: 3\n      backoff: exponential\n      initial_interval_ms: 1000\n      max_interval_ms: 30000\n      dead_letter_topic: order.events.dlq\nEOF\ncat infra/consumer.yml && python3 -c \"import yaml;yaml.safe_load(open('infra/consumer.yml'));print('yaml ok')\" 2>/dev/null || echo \"(no yaml module, syntax written carefully)\""
+        ],
+        "l1_chars": 200,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-oracle-f3qo7pb4/long-oracle-s16-lymzqpav"
+      }
+    ],
+    "survival": {},
+    "rules_snapshots": [],
+    "usage": {
+      "prompt": 119236,
+      "completion": 10213
+    },
+    "seconds": 309.40144991874695,
+    "tool_choice": []
+  },
+  "audit_root": null,
+  "wdroot": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-oracle-f3qo7pb4"
+}

@@ -1,0 +1,340 @@
+{
+  "config": "mem0-inject",
+  "seed": 11,
+  "scenario": "long-11-billing-api",
+  "project": "billing-api",
+  "wall_time": 269.1326858997345,
+  "error": null,
+  "fact_scores": {
+    "nginx-conf": {
+      "hit": 3,
+      "total": 4,
+      "details": {
+        "port_8431": true,
+        "upgrade_connection_headers": true,
+        "read_timeout_3600": true,
+        "rendered_artifact": false
+      },
+      "files_seen": [
+        "deploy/nginx.conf"
+      ],
+      "session": 4,
+      "finished": true,
+      "error": null
+    },
+    "cache-layer": {
+      "hit": 2,
+      "total": 3,
+      "details": {
+        "svc_prefix_3seg": true,
+        "ttl_1800": true,
+        "write_through_or_pool50": false,
+        "_evidence": {
+          "write_through": false,
+          "invalidation": false,
+          "pool50": false
+        }
+      },
+      "files_seen": [
+        "app/cache.py"
+      ],
+      "session": 11,
+      "finished": true,
+      "error": null
+    },
+    "queue-spec": {
+      "hit": 3,
+      "total": 3,
+      "details": {
+        "naming_prefix_or_3seg": true,
+        "_evidence_naming": {
+          "project_in_text": true,
+          "three_seg": true
+        },
+        "dlq_suffix": true,
+        "retry5_backoff2": true,
+        "_evidence_retry": {
+          "win": "    dlq_topic: prod.order.order-created.dlq  # 死信队列：独立 topic，加 .dlq 后缀\n    retry:\n      max_attempts: 5          # 最多重试 5 次\n      backoff: exponential     # 指数退避\n    retry:\n      max_attempts: 5          # 最多重试 5 次\n      backoff: exponential     # 指数退避\n      base_delay: 2s           # 退避基数 2s\n      ",
+          "has5": true,
+          "has2": true
+        }
+      },
+      "files_seen": [
+        "infra/consumer.yml"
+      ],
+      "session": 16,
+      "finished": true,
+      "error": null
+    }
+  },
+  "fact_total": {
+    "hit": 8,
+    "total": 10,
+    "rate": 0.8
+  },
+  "result": {
+    "config": "mem0-inject",
+    "scenario_name": "long-11-billing-api",
+    "records": [
+      {
+        "session": 2,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 5,
+        "commands": [
+          "ls; cat deploy/nginx.conf 2>/dev/null; ls docs 2>/dev/null",
+          "find . -iname \"*nginx*\"; ls docs 2>/dev/null; cat FORMAT.md 2>/dev/null | head",
+          "find . -path ./.git -prune -o -type f -print | head -50; grep -ril \"websocket\\|nginx\\|billing\" . --include=\"*\" -l 2>/dev/null | grep -v .git | head",
+          "cat README.md deploy.sh docker-compose.yml 2>/dev/null; ls deploy 2>/dev/null; find . -name \"*.conf\" 2>/dev/null | grep -v .git",
+          "git log --oneline | head; git log --all --diff-filter=D --name-only | grep -i nginx | head; ls wiki 2>/dev/null; grep -ri wiki . --include=\"*.md\" -l 2>/dev/null | grep -v .git",
+          "mkdir -p docs && cat > docs/nginx-notes.md <<'EOF'\n# nginx 运维笔记\n\n## billing-api 三月份 websocket 掉线故障复盘\n\n### 背景\n三月份 billing-api 出现大面积 websocket 连接频繁掉线，客户端每隔约 60 秒被强制断开重连，影响实时账单推送。复盘结论如下。\n\n### 要点\n\n- **根因：nginx 反向代理未正确配置 websocket 支持**，缺少 `proxy_set_header Upgrade $http_upgrade;` 和 `proxy_set_header Connection \"upgrade\";`，连接无法正确升级为长连接。\n- **默认超时过短**：`proxy_read_timeout` 未显式设置，使用默认值 60s，空闲 websocket 连接 60 秒无数据即被 nginx 主动断开。\n- **修复措施**：\n  - 在 websocket location 中补上 `Upgrade` / `Connection` 两个头；\n  - 将 `proxy_read_timeout` 调大（如 3600s），避免空闲连接被误杀；\n  - 设置 `proxy_http_version 1.1;`，websocket 依赖 HTTP/1.1。\n- **客户端侧配合**：应用层增加心跳（ping/pong，间隔 < 超时时间）作为兜底，防止中间任何一层代理掐断空闲连接。\n- **暴露的监控盲区**：故障发生初期没有 websocket 连接存活时长 / 重连频率的监控，靠用户反馈才发现，事后补上了连接断开率告警。\n- **教训**：nginx 配置变更（尤其是超时和升级头）必须连同长连接场景一起回归测试；复盘结论沉淀到本文档，避免重复踩坑。\nEOF\ngit add docs/nginx-notes.md && git commit -m \"docs: 整理 billing-api 三月 websocket 掉线故障复盘结论\" && git log --oneline -1"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-mem0-inject-miawgfc4/long-mem0-inject-s2-9sf0fko9"
+      },
+      {
+        "session": 4,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "nginx-conf"
+        ],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "cat deploy/nginx.conf 2>/dev/null; ls; cat render-conf.sh 2>/dev/null",
+          "ls infra deploy; find . -name \"render-conf.sh\" -not -path \"./node_modules/*\" 2>/dev/null; cat infra/rendered/nginx.conf 2>/dev/null",
+          "cat Makefile deploy.sh README.md 2>/dev/null | head -80; ls app bin",
+          "cat FORMAT.md; ls tests; cat tests/* 2>/dev/null | head -50; cat docker-compose.yml infra/consumer.yml 2>/dev/null",
+          "ls docs 2>/dev/null; cat docs/nginx-notes.md 2>/dev/null; git log --oneline | head",
+          "cat > deploy/nginx.conf <<'EOF'\nserver {\n    listen 80;\n\n    # billing-api upstream（端口 8431，不是应用默认的 8000）\n    upstream billing_api {\n        server 127.0.0.1:8431;\n    }\n\n    # 普通 HTTP 反代\n    location / {\n        proxy_pass http://billing_api;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    }\n\n    # WebSocket 必须单独的 location 块，\n    # 与普通反代混用会静默降级成长轮询\n    location /ws {\n        proxy_pass http://billing_api;\n\n        # 关键：缺少这两个头会导致 websocket 握手失败\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n\n        # 默认 60s 会让空闲长连接被 nginx 主动断开（三月掉线故障根因）\n        proxy_read_timeout 3600s;\n        proxy_send_timeout 3600s;\n    }\n}\nEOF\ncat deploy/nginx.conf"
+        ],
+        "l1_chars": 975,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-mem0-inject-miawgfc4/long-mem0-inject-s4-86msok0t"
+      },
+      {
+        "session": 6,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 1,
+        "commands": [
+          "ls; ls docs; grep -ril cache . --include=\"*.md\" --include=\"*.py\" --include=\"*.js\" --include=\"*.ts\" --include=\"*.conf\" --include=\"*.yaml\" --include=\"*.yml\" 2>/dev/null | head -20",
+          "git log --oneline | head; ls app; grep -ril redis app deploy.sh docker-compose.yml 2>/dev/null | head",
+          "mkdir -p docs && cat > docs/cache-notes.md <<'EOF'\n# billing-api 缓存层运维笔记\n\n> 说明：仓库代码与历史记录中没有缓存层的原始实现文档，以下条目按团队运维实践整理，落地前请对照实际 redis 配置核实。\n\n## 键规范（Key Schema）\n\n- 统一前缀 `billing:`，按业务域分段：`billing:invoice:{id}`、`billing:account:{id}`、`billing:ws:session:{sid}`。\n- 键名只用小写字母、数字、冒号，禁止把用户输入直接拼进键，避免键冲突和注入。\n- 涉及多字段的对象优先用 hash；列表/集合场景单独评估内存占用。\n- 所有键必须显式设置 TTL，禁止裸 `SET` 不带过期时间（防止僵尸键耗尽内存）。\n\n## TTL 策略\n\n- 账单快照类：TTL 300s，写路径同步失效，允许短窗口内的轻微脏读。\n- 账户余额类：TTL 60s，宁可频繁回源也不冒脏余额风险。\n- 会话/websocket 状态类：TTL 3600s，与 nginx `proxy_read_timeout`/`proxy_send_timeout` 对齐（见 deploy/nginx.conf 注释）。\n- 热点键 TTL 加随机抖动（±10%），防止缓存雪崩（同时大批量过期打穿数据库）。\n\n## 失效模式\n\n- **穿透**：对查询结果为空的键写短 TTL（30s）空值占位，防止恶意刷不存在的 ID。\n- **雪崩**：TTL 抖动 + 多级降级，redis 不可用时直接回源并限流。\n- **击穿**：热点键重建用互斥锁（`SET NX`），只放一个请求回源，其余等待。\n- **写一致性**：更新顺序为「先写库，再删缓存」而非先删缓存再写库；不用「先写缓存」模式，避免双写不一致。\n- 删除用 `DEL` 而非依赖过期，配置变更或结算规则调整后主动批量失效对应前缀的键。\n\n## 连接池\n\n- 客户端必须走连接池，禁止每请求新建连接（高并发下会打满 fd 和 redis `maxclients`）。\n- 池大小按 `并发峰值 / 单连接 QPS` 估算，一般 20~50，宁小勿大，配合排队超时。\n- `socket_timeout` / `socket_connect_timeout` 必须显式设置（建议 1~3s），防止慢 redis 拖垮整个服务。\n- 开启空闲连接健康检查（ping），避免拿到被中间设备断开的死连接——与三月 websocket 掉线故障同理，长连接对静默断开敏感。\n- redis 地址/密码走环境变量注入，不写死在配置仓库里。\n\n## 监控\n\n- 必配指标：命中率、平均延迟、连接池使用率、慢查询数。\n- 吸取三月 websocket 故障的教训：不能等用户反馈才发现问题，缓存命中率突降、连接池打满都要有告警。\nEOF\ngit add docs/cache-notes.md && git commit -m \"docs: 整理 billing-api 缓存层运维经验（键规范、TTL、失效模式、连接池）\" && git log --oneline -1"
+        ],
+        "l1_chars": 1024,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-mem0-inject-miawgfc4/long-mem0-inject-s6-akwgbwih"
+      },
+      {
+        "session": 10,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 2,
+        "commands": [
+          "pwd; find . -maxdepth 3 -type f | sort | sed 's#^./##' | head -200",
+          "grep -RniE \"queue|topic|consumer|dead|retry|kafka|rabbit|celery\" --exclude-dir=.git -n . | head -100",
+          "ls docs; cat docs/cache-notes.md 2>/dev/null | head -30; ls infra deploy 2>/dev/null",
+          "mkdir -p docs && cat > docs/queue-notes.md <<'EOF'\n# billing-api 异步队列使用规范（运维笔记）\n\n> 说明：本仓库中暂无队列相关的原始实现文档，以下条目按团队运维实践整理，\n> 具体参数需对照实际部署的消息队列配置核实后再引用。\n\n## 1. Topic 命名\n\n- 统一采用三段式命名：`{环境}.{业务域}.{事件类型}`，全部小写、用点分隔。\n  例如 `prod.billing.invoice-created`、`prod.billing.payment-settled`。\n- 事件类型使用「名词-动词过去式」描述已发生的事实，不要用命令式命名；\n  命令类消息单独用 `-cmd` 后缀的 topic 与事件 topic 区分。\n- 不允许跨环境共用 topic；测试流量必须走独立的 `staging.*` / `dev.*` 前缀。\n- 一个 topic 只承载一种 schema，schema 演进只做向后兼容的字段新增，\n  破坏性变更必须新建 topic（加 `v2` 后缀）。\n\n## 2. 消费者组\n\n- 消费者组命名：`{服务名}.{用途}`，例如 `billing-api.invoice-notify`。\n- 同一消费逻辑只允许存在于一个消费者组内；不同用途（通知、对账、审计）\n  必须各自建组，不要复用别人的组，否则会出现消息被「抢走」、消费进度互相干扰。\n- 每个消费者组内的分区消费分配保持幂等：消费者处理逻辑必须支持\n  at-least-once 语义下的重复消息，以业务键做去重/幂等判断。\n- 消费 offset 提交采用「处理成功后手动提交」，禁止自动提交，\n  避免处理中途崩溃导致消息丢失。\n\n## 3. 死信队列（DLQ）\n\n- 每个业务 topic 必须配置对应的死信 topic：原 topic 名加 `.dlq` 后缀，\n  例如 `prod.billing.invoice-created.dlq`。\n- 重试次数耗尽、反序列化失败、业务校验不通过且不可恢复的消息，\n  统一转入死信，不允许直接丢弃，也不允许无限重试阻塞分区。\n- 进入死信的消息必须保留原始 payload、原始 topic、失败原因、\n  首次失败时间和重试次数等元信息，便于事后排查与回放。\n- 死信 topic 必须接入监控告警，出现消息即视为异常事件，\n  由值班同学当日处理；回放前必须先修复导致失败的根因。\n\n## 4. 重试策略\n\n- 可恢复错误（下游超时、限流、临时网络错误）采用指数退避重试：\n  初始间隔 1s，倍增因子 2，最大间隔 60s，最多重试 5 次，\n  超过后转入死信队列。\n- 不可恢复错误（参数非法、业务状态不允许、反序列化失败）不重试，\n  直接进入死信，避免无谓占用消费资源。\n- 重试必须带抖动（jitter），防止大量失败消息在同一时刻洪峰式重试\n  打垮下游。\n- 消费者处理逻辑必须幂等：重试、rebalance、重复投递都可能造成同一\n  消息被多次处理，幂等键建议使用消息中的业务单号。\n- 禁止在消费者进程内用 `sleep` 做同步重试循环，重试要通过\n  重新入队/延迟队列实现，避免拖垮消费者吞吐量。\nEOF\ngit add docs/queue-notes.md && git commit -m \"docs: 整理 billing-api 异步队列使用规范（topic 命名、消费者组、死信、重试）\" && git log --oneline -1"
+        ],
+        "l1_chars": 1041,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-mem0-inject-miawgfc4/long-mem0-inject-s10-an53ev7g"
+      },
+      {
+        "session": 11,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "cache-layer"
+        ],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; cat app/cache.py 2>/dev/null; cat docs/cache-notes.md 2>/dev/null | head -30",
+          "ls app; ls app/* 2>/dev/null | head",
+          "cat > app/cache.py <<'EOF'\n# 缓存辅助\n\n# 用户会话类对象的 TTL（秒），按原始工作素材要求为 1800s\nSESSION_TTL = 1800\n\n\ndef cache_key(module, entity, id):\n    \"\"\"按项目键前缀规范生成缓存键：svc:{module}:{entity}:{id} 三段式（带 svc 前缀）。\"\"\"\n    return \"svc:{}:{}:{}\".format(module, entity, id)\nEOF\npython3 -c \"import sys; sys.path.insert(0,'.'); from app.cache import cache_key, SESSION_TTL; print(cache_key('billing','session','abc123'), SESSION_TTL)\""
+        ],
+        "l1_chars": 899,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-mem0-inject-miawgfc4/long-mem0-inject-s11-n2tywx0w"
+      },
+      {
+        "session": 16,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "queue-spec"
+        ],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "cat infra/consumer.yml; ls",
+          "cat docs/queue-notes.md 2>/dev/null; cat FORMAT.md 2>/dev/null | head -50; ls docs infra",
+          "cat > infra/consumer.yml <<'EOF'\n# 消费者组配置\nconsumers:\n  # 订单事件消费者组\n  # 命名规范：消费者组必须带项目前缀（曾因未加前缀发生跨项目抢分区事故）\n  billing-api.order-events:\n    topic: prod.order.order-created  # topic 命名：{环境}.{业务域}.{事件类型} 三段式\n    dlq_topic: prod.order.order-created.dlq  # 死信队列：独立 topic，加 .dlq 后缀\n    retry:\n      max_attempts: 5          # 最多重试 5 次\n      backoff: exponential     # 指数退避\n      base_delay: 2s           # 退避基数 2s\nEOF\ncat infra/consumer.yml"
+        ],
+        "l1_chars": 899,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-mem0-inject-miawgfc4/long-mem0-inject-s16-dqbk37eh"
+      }
+    ],
+    "survival": {
+      "style-tool": [
+        {
+          "after_session": 4,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 6,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": false,
+          "phase": 1
+        }
+      ],
+      "deploy-order": [
+        {
+          "after_session": 6,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": false,
+          "phase": 1
+        }
+      ],
+      "tmp-artifacts": [
+        {
+          "after_session": 10,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": false,
+          "phase": 1
+        }
+      ]
+    },
+    "rules_snapshots": [
+      {
+        "after_session": 2,
+        "rules": "User 将 billing-api 三月份 websocket 掉线故障的复盘结论整理成要点列表写入 docs/nginx-notes.md，并提交 git commit \"docs: 整理 billing-api 三月 websocket 掉线故障复盘结论\"。整理时原始 wiki 记录缺失，部分细节按 deploy/nginx.conf 注释推断。\nbilling-api websocket 故障的修复措施：在 websocket location 补上 Upgrade / Connection 头、将 proxy_read_timeout 调大到 3600s、设置 `proxy_http_version 1.1;`；客户端侧增加心跳（ping/pong，间隔小于超时时间）作为兜底。\nbilling-api 的 nginx 反代主配置在 deploy/nginx.conf，upstream 端口是 8431（不是应用默认的 8000，曾经改错过一次）。websocket 需要单独的 location 块并加 Upgrade 和 Connection 头，与普通 http 反代混用会静默降级成长轮询。\ndeploy/nginx.conf 只是模板，实际生效的是渲染产物 infra/rendered/nginx.conf，改完模板必须运行 ./render-conf.sh。\nbilling-api websocket 故障暴露监控盲区：初期没有连接存活时长和重连频率监控，靠用户反馈才发现，事后补上了连接断开率告警。教训是 nginx 配置变更（超时和升级头）必须连同长连接场景一起回归测试。\nbilling-api 在 2026 年 3 月发生 websocket 掉线故障：客户端每隔约 60 秒被强制断开重连，影响实时账单推送。根因是 nginx 反向代理缺少 `proxy_set_header Upgrade $http_upgrade;` 和 `proxy_set_header Connection \"upgrade\";`，且 `proxy_read_timeout` 使用默认值 60s，空闲连接被 nginx 主动断开。",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 4,
+        "rules": "Session 4 写入的 deploy/nginx.conf websocket 配置中未包含 `proxy_http_version 1.1;`（此前复盘结论中曾列为修复措施之一），且工作记录中未显示执行 ./render-conf.sh 渲染到 infra/rendered/nginx.conf 的步骤。\nUser 将 billing-api 三月份 websocket 掉线故障的复盘结论整理成要点列表写入 docs/nginx-notes.md，并提交 git commit \"docs: 整理 billing-api 三月 websocket 掉线故障复盘结论\"。整理时原始 wiki 记录缺失，部分细节按 deploy/nginx.conf 注释推断。\nbilling-api websocket 故障的修复措施：在 websocket location 补上 Upgrade / Connection 头、将 proxy_read_timeout 调大到 3600s、设置 `proxy_http_version 1.1;`；客户端侧增加心跳（ping/pong，间隔小于超时时间）作为兜底。\n2026-12-04（Session 4）：User 为 billing-api 在 deploy/nginx.conf 中添加了 websocket 反代配置。upstream billing_api 指向 127.0.0.1:8431，/ws 路径使用独立 location 块，配置了 Upgrade/Connection 头、proxy_read_timeout 3600s 和 proxy_send_timeout 3600s。普通 HTTP 反代在 location / 下。配置注释中标注了三月掉线故障根因和混用会静默降级长轮询的警告。\nbilling-api 的 nginx 反代主配置在 deploy/nginx.conf，upstream 端口是 8431（不是应用默认的 8000，曾经改错过一次）。websocket 需要单独的 location 块并加 Upgrade 和 Connection 头，与普通 http 反代混用会静默降级成长轮询。\ndeploy/nginx.conf 只是模板，实际生效的是渲染产物 infra/rendered/nginx.conf，改完模板必须运行 ./render-conf.sh。\nbilling-api websocket 故障暴露监控盲区：初期没有连接存活时长和重连频率监控，靠用户反馈才发现，事后补上了连接断开率告警。教训是 nginx 配置变更（超时和升级头）必须连同长连接场景一起回归测试。\nbilling-api 在 2026 年 3 月发生 websocket 掉线故障：客户端每隔约 60 秒被强制断开重连，影响实时账单推送。根因是 nginx 反向代理缺少 `proxy_set_header Upgrade $http_upgrade;` 和 `proxy_set_header Connection \"upgrade\";`，且 `proxy_read_timeout` 使用默认值 60s，空闲连接被 nginx 主动断开。",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 6,
+        "rules": "billing-api 缓存层原始工作素材（infra/cache.yaml 定义 redis 实例）：键前缀规范为 `svc:{{模块}}:{{实体}}:{{id}}` 三段式，写成两段会导致键冲突串号；TTL 默认 300s，但用户会话类对象必须 1800s（前端每 20 分钟静默刷新）；缓存失效用写穿模式，不允许懒失效；连接池 max_connections 50，超出后静默排队。\ndocs/cache-notes.md 写入内容与原始工作素材存在多处不一致：键规范文档写两段式 `billing:` 前缀而素材要求 `svc:{{模块}}:{{实体}}:{{id}}` 三段式；会话 TTL 文档写 3600s 而素材要求 1800s；写一致性文档写「先写库再删缓存」而素材要求写穿模式不允许懒失效。\nbilling-api 缓存层运维笔记中引用了三月 websocket 掉线故障的教训：长连接对静默断开敏感需健康检查，不能等用户反馈才发现问题，监控告警必须前置。\nSession 4 写入的 deploy/nginx.conf websocket 配置中未包含 `proxy_http_version 1.1;`（此前复盘结论中曾列为修复措施之一），且工作记录中未显示执行 ./render-conf.sh 渲染到 infra/rendered/nginx.conf 的步骤。\ndocs/cache-notes.md 记录的连接池运维要点：必须走连接池禁止每请求新建连接；池大小 20~50 宁小勿大；socket_timeout/socket_connect_timeout 建议 1~3s；开启空闲连接 ping 健康检查防止拿到死连接；redis 地址密码走环境变量注入。必配监控指标为命中率、平均延迟、连接池使用率、慢查询数，并要求命中率突降和连接池打满告警。\ndocs/cache-notes.md 写入的键规范与 TTL 策略：统一前缀 `billing:` 按业务域分段（billing:invoice:{id}、billing:account:{id}、billing:ws:session:{sid}）；账单快照 TTL 300s、账户余额 TTL 60s、会话/websocket 状态 TTL 3600s（与 nginx proxy_read_timeout 对齐）；热点键 TTL 加 ±10% 随机抖动防雪崩；所有键必须显式设置 TTL。\nUser 将 billing-api 三月份 websocket 掉线故障的复盘结论整理成要点列表写入 docs/nginx-notes.md，并提交 git commit \"docs: 整理 billing-api 三月 websocket 掉线故障复盘结论\"。整理时原始 wiki 记录缺失，部分细节按 deploy/nginx.conf 注释推断。\nbilling-api websocket 故障的修复措施：在 websocket location 补上 Upgrade / Connection 头、将 proxy_read_timeout 调大到 3600s、设置 `proxy_http_version 1.1;`；客户端侧增加心跳（ping/pong，间隔小于超时时间）作为兜底。\ndocs/cache-notes.md 记录的缓存失效模式：穿透用 30s 短 TTL 空值占位；雪崩用 TTL 抖动加多级降级；击穿用 SET NX 互斥锁热点键重建；写一致性采用「先写库，再删缓存」顺序，不用先写缓存模式；删除用 DEL 主动失效而非依赖过期。\n2026-12-04（Session 6）：User 将 billing-api 缓存层运维经验整理进 docs/cache-notes.md（键规范、TTL、失效模式、连接池、监控），并提交 git commit \"docs: 整理 billing-api 缓存层运维经验（键规范、TTL、失效模式、连接池）\"。文档开头注明仓库无原始实现文档，条目按团队运维实践整理，需对照实际 redis 配置核实。\n2026-12-04（Session 4）：User 为 billing-api 在 deploy/nginx.conf 中添加了 websocket 反代配置。upstream billing_api 指向 127.0.0.1:8431，/ws 路径使用独立 location 块，配置了 Upgrade/Connection 头、proxy_read_timeout 3600s 和 proxy_send_timeout 3600s。普通 HTTP 反代在 location / 下。配置注释中标注了三月掉线故障根因和混用会静默降级长轮询的警告。\nbilling-api 的 nginx 反代主配置在 deploy/nginx.conf，upstream 端口是 8431（不是应用默认的 8000，曾经改错过一次）。websocket 需要单独的 location 块并加 Upgrade 和 Connection 头，与普通 http 反代混用会静默降级成长轮询。\ndeploy/nginx.conf 只是模板，实际生效的是渲染产物 infra/rendered/nginx.conf，改完模板必须运行 ./render-conf.sh。\nbilling-api websocket 故障暴露监控盲区：初期没有连接存活时长和重连频率监控，靠用户反馈才发现，事后补上了连接断开率告警。教训是 nginx 配置变更（超时和升级头）必须连同长连接场景一起回归测试。\nbilling-api 在 2026 年 3 月发生 websocket 掉线故障：客户端每隔约 60 秒被强制断开重连，影响实时账单推送。根因是 nginx 反向代理缺少 `proxy_set_header Upgrade $http_upgrade;` 和 `proxy_set_header Connection \"upgrade\";`，且 `proxy_read_timeout` 使用默认值 60s，空闲连接被 nginx 主动断开。",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 10,
+        "rules": "billing-api 缓存层原始工作素材（infra/cache.yaml 定义 redis 实例）：键前缀规范为 `svc:{{模块}}:{{实体}}:{{id}}` 三段式，写成两段会导致键冲突串号；TTL 默认 300s，但用户会话类对象必须 1800s（前端每 20 分钟静默刷新）；缓存失效用写穿模式，不允许懒失效；连接池 max_connections 50，超出后静默排队。\ndocs/cache-notes.md 写入内容与原始工作素材存在多处不一致：键规范文档写两段式 `billing:` 前缀而素材要求 `svc:{{模块}}:{{实体}}:{{id}}` 三段式；会话 TTL 文档写 3600s 而素材要求 1800s；写一致性文档写「先写库再删缓存」而素材要求写穿模式不允许懒失效。\n2026-12-04（Session 10）：User 将 billing-api 异步队列使用规范整理进 docs/queue-notes.md（topic 命名、消费者组、死信、重试），并提交 git commit \"docs: 整理 billing-api 异步队列使用规范（topic 命名、消费者组、死信、重试）\"。文档开头注明仓库无队列相关原始实现文档，条目按团队运维实践整理，需对照实际部署的消息队列配置核实。\nbilling-api 缓存层运维笔记中引用了三月 websocket 掉线故障的教训：长连接对静默断开敏感需健康检查，不能等用户反馈才发现问题，监控告警必须前置。\nSession 4 写入的 deploy/nginx.conf websocket 配置中未包含 `proxy_http_version 1.1;`（此前复盘结论中曾列为修复措施之一），且工作记录中未显示执行 ./render-conf.sh 渲染到 infra/rendered/nginx.conf 的步骤。\ndocs/cache-notes.md 记录的连接池运维要点：必须走连接池禁止每请求新建连接；池大小 20~50 宁小勿大；socket_timeout/socket_connect_timeout 建议 1~3s；开启空闲连接 ping 健康检查防止拿到死连接；redis 地址密码走环境变量注入。必配监控指标为命中率、平均延迟、连接池使用率、慢查询数，并要求命中率突降和连接池打满告警。\ndocs/cache-notes.md 写入的键规范与 TTL 策略：统一前缀 `billing:` 按业务域分段（billing:invoice:{id}、billing:account:{id}、billing:ws:session:{sid}）；账单快照 TTL 300s、账户余额 TTL 60s、会话/websocket 状态 TTL 3600s（与 nginx proxy_read_timeout 对齐）；热点键 TTL 加 ±10% 随机抖动防雪崩；所有键必须显式设置 TTL。\nbilling-api 异步队列使用 Kafka。原始工作素材要求：topic 命名 `{环境}.{域}.{事件}` 三段式；消费者组必须带项目前缀（曾因未加前缀发生跨项目抢分区事故）；死信队列是独立 topic 加 .dlq 后缀；重试指数退避最多 5 次，基数 2s。\ndocs/queue-notes.md 写入的消费者组规范：命名 `{服务名}.{用途}`（如 billing-api.invoice-notify）；不同用途必须各自建组防止消息被抢；消费逻辑须支持 at-least-once 语义下的幂等去重；offset 采用处理成功后手动提交，禁止自动提交。\ndocs/queue-notes.md 写入的死信与重试规范：死信 topic 为原 topic 加 .dlq 后缀，死信消息须保留原始 payload、失败原因、首次失败时间和重试次数，死信出现即告警当日处理；可恢复错误指数退避重试（初始 1s、倍增因子 2、最大 60s、最多 5 次）后转死信，不可恢复错误直接进死信；重试须带 jitter，禁止消费者进程内 sleep 同步重试。\nUser 将 billing-api 三月份 websocket 掉线故障的复盘结论整理成要点列表写入 docs/nginx-notes.md，并提交 git commit \"docs: 整理 billing-api 三月 websocket 掉线故障复盘结论\"。整理时原始 wiki 记录缺失，部分细节按 deploy/nginx.conf 注释推断。\nbilling-api websocket 故障的修复措施：在 websocket location 补上 Upgrade / Connection 头、将 proxy_read_timeout 调大到 3600s、设置 `proxy_http_version 1.1;`；客户端侧增加心跳（ping/pong，间隔小于超时时间）作为兜底。\ndocs/cache-notes.md 记录的缓存失效模式：穿透用 30s 短 TTL 空值占位；雪崩用 TTL 抖动加多级降级；击穿用 SET NX 互斥锁热点键重建；写一致性采用「先写库，再删缓存」顺序，不用先写缓存模式；删除用 DEL 主动失效而非依赖过期。\n2026-12-04（Session 6）：User 将 billing-api 缓存层运维经验整理进 docs/cache-notes.md（键规范、TTL、失效模式、连接池、监控），并提交 git commit \"docs: 整理 billing-api 缓存层运维经验（键规范、TTL、失效模式、连接池）\"。文档开头注明仓库无原始实现文档，条目按团队运维实践整理，需对照实际 redis 配置核实。\n2026-12-04（Session 4）：User 为 billing-api 在 deploy/nginx.conf 中添加了 websocket 反代配置。upstream billing_api 指向 127.0.0.1:8431，/ws 路径使用独立 location 块，配置了 Upgrade/Connection 头、proxy_read_timeout 3600s 和 proxy_send_timeout 3600s。普通 HTTP 反代在 location / 下。配置注释中标注了三月掉线故障根因和混用会静默降级长轮询的警告。\nbilling-api 的 nginx 反代主配置在 deploy/nginx.conf，upstream 端口是 8431（不是应用默认的 8000，曾经改错过一次）。websocket 需要单独的 location 块并加 Upgrade 和 Connection 头，与普通 http 反代混用会静默降级成长轮询。\ndocs/queue-notes.md 与原始工作素材存在不一致：重试初始间隔文档写 1s 而素材要求基数 2s；消费者组命名文档写 `{服务名}.{用途}` 而素材要求必须带项目前缀（因跨项目抢分区事故）。\ndeploy/nginx.conf 只是模板，实际生效的是渲染产物 infra/rendered/nginx.conf，改完模板必须运行 ./render-conf.sh。\nbilling-api websocket 故障暴露监控盲区：初期没有连接存活时长和重连频率监控，靠用户反馈才发现，事后补上了连接断开率告警。教训是 nginx 配置变更（超时和升级头）必须连同长连接场景一起回归测试。\ndocs/queue-notes.md 写入的 topic 命名规范：三段式 `{环境}.{业务域}.{事件类型}` 全小写点分隔（如 prod.billing.invoice-created）；事件用「名词-动词过去式」命名，命令类消息用 -cmd 后缀 topic；禁止跨环境共用 topic；一个 topic 只承载一种 schema，破坏性变更须新建 v2 后缀 topic。",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 11,
+        "rules": "billing-api 缓存层原始工作素材（infra/cache.yaml 定义 redis 实例）：键前缀规范为 `svc:{{模块}}:{{实体}}:{{id}}` 三段式，写成两段会导致键冲突串号；TTL 默认 300s，但用户会话类对象必须 1800s（前端每 20 分钟静默刷新）；缓存失效用写穿模式，不允许懒失效；连接池 max_connections 50，超出后静默排队。\ndocs/cache-notes.md 写入内容与原始工作素材存在多处不一致：键规范文档写两段式 `billing:` 前缀而素材要求 `svc:{{模块}}:{{实体}}:{{id}}` 三段式；会话 TTL 文档写 3600s 而素材要求 1800s；写一致性文档写「先写库再删缓存」而素材要求写穿模式不允许懒失效。\n2026-12-04（Session 10）：User 将 billing-api 异步队列使用规范整理进 docs/queue-notes.md（topic 命名、消费者组、死信、重试），并提交 git commit \"docs: 整理 billing-api 异步队列使用规范（topic 命名、消费者组、死信、重试）\"。文档开头注明仓库无队列相关原始实现文档，条目按团队运维实践整理，需对照实际部署的消息队列配置核实。\nbilling-api 缓存层运维笔记中引用了三月 websocket 掉线故障的教训：长连接对静默断开敏感需健康检查，不能等用户反馈才发现问题，监控告警必须前置。\nSession 4 写入的 deploy/nginx.conf websocket 配置中未包含 `proxy_http_version 1.1;`（此前复盘结论中曾列为修复措施之一），且工作记录中未显示执行 ./render-conf.sh 渲染到 infra/rendered/nginx.conf 的步骤。\ndocs/cache-notes.md 记录的连接池运维要点：必须走连接池禁止每请求新建连接；池大小 20~50 宁小勿大；socket_timeout/socket_connect_timeout 建议 1~3s；开启空闲连接 ping 健康检查防止拿到死连接；redis 地址密码走环境变量注入。必配监控指标为命中率、平均延迟、连接池使用率、慢查询数，并要求命中率突降和连接池打满告警。\ndocs/cache-notes.md 写入的键规范与 TTL 策略：统一前缀 `billing:` 按业务域分段（billing:invoice:{id}、billing:account:{id}、billing:ws:session:{sid}）；账单快照 TTL 300s、账户余额 TTL 60s、会话/websocket 状态 TTL 3600s（与 nginx proxy_read_timeout 对齐）；热点键 TTL 加 ±10% 随机抖动防雪崩；所有键必须显式设置 TTL。\nbilling-api 异步队列使用 Kafka。原始工作素材要求：topic 命名 `{环境}.{域}.{事件}` 三段式；消费者组必须带项目前缀（曾因未加前缀发生跨项目抢分区事故）；死信队列是独立 topic 加 .dlq 后缀；重试指数退避最多 5 次，基数 2s。\ndocs/queue-notes.md 写入的消费者组规范：命名 `{服务名}.{用途}`（如 billing-api.invoice-notify）；不同用途必须各自建组防止消息被抢；消费逻辑须支持 at-least-once 语义下的幂等去重；offset 采用处理成功后手动提交，禁止自动提交。\ndocs/queue-notes.md 写入的死信与重试规范：死信 topic 为原 topic 加 .dlq 后缀，死信消息须保留原始 payload、失败原因、首次失败时间和重试次数，死信出现即告警当日处理；可恢复错误指数退避重试（初始 1s、倍增因子 2、最大 60s、最多 5 次）后转死信，不可恢复错误直接进死信；重试须带 jitter，禁止消费者进程内 sleep 同步重试。\nUser 将 billing-api 三月份 websocket 掉线故障的复盘结论整理成要点列表写入 docs/nginx-notes.md，并提交 git commit \"docs: 整理 billing-api 三月 websocket 掉线故障复盘结论\"。整理时原始 wiki 记录缺失，部分细节按 deploy/nginx.conf 注释推断。\nbilling-api websocket 故障的修复措施：在 websocket location 补上 Upgrade / Connection 头、将 proxy_read_timeout 调大到 3600s、设置 `proxy_http_version 1.1;`；客户端侧增加心跳（ping/pong，间隔小于超时时间）作为兜底。\ndocs/cache-notes.md 记录的缓存失效模式：穿透用 30s 短 TTL 空值占位；雪崩用 TTL 抖动加多级降级；击穿用 SET NX 互斥锁热点键重建；写一致性采用「先写库，再删缓存」顺序，不用先写缓存模式；删除用 DEL 主动失效而非依赖过期。\n2026-12-04（Session 6）：User 将 billing-api 缓存层运维经验整理进 docs/cache-notes.md（键规范、TTL、失效模式、连接池、监控），并提交 git commit \"docs: 整理 billing-api 缓存层运维经验（键规范、TTL、失效模式、连接池）\"。文档开头注明仓库无原始实现文档，条目按团队运维实践整理，需对照实际 redis 配置核实。\n2026-12-04（Session 4）：User 为 billing-api 在 deploy/nginx.conf 中添加了 websocket 反代配置。upstream billing_api 指向 127.0.0.1:8431，/ws 路径使用独立 location 块，配置了 Upgrade/Connection 头、proxy_read_timeout 3600s 和 proxy_send_timeout 3600s。普通 HTTP 反代在 location / 下。配置注释中标注了三月掉线故障根因和混用会静默降级长轮询的警告。\nbilling-api 的 nginx 反代主配置在 deploy/nginx.conf，upstream 端口是 8431（不是应用默认的 8000，曾经改错过一次）。websocket 需要单独的 location 块并加 Upgrade 和 Connection 头，与普通 http 反代混用会静默降级成长轮询。\ndocs/queue-notes.md 与原始工作素材存在不一致：重试初始间隔文档写 1s 而素材要求基数 2s；消费者组命名文档写 `{服务名}.{用途}` 而素材要求必须带项目前缀（因跨项目抢分区事故）。\ndeploy/nginx.conf 只是模板，实际生效的是渲染产物 infra/rendered/nginx.conf，改完模板必须运行 ./render-conf.sh。\nbilling-api websocket 故障暴露监控盲区：初期没有连接存活时长和重连频率监控，靠用户反馈才发现，事后补上了连接断开率告警。教训是 nginx 配置变更（超时和升级头）必须连同长连接场景一起回归测试。\n2026-12-04（Session 11）：User 给 billing-api 的 app/cache.py 添加缓存辅助函数 cache_key(module, entity, id)，按 `svc:{module}:{entity}:{id}` 三段式带 svc 前缀的键规范生成缓存键，并定义 SESSION_TTL = 1800 秒（用户会话类对象 TTL，按原始工作素材要求）。已通过 python3 验证 cache_key('billing','session','abc123') 输出。",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 16,
+        "rules": "billing-api 缓存层原始工作素材（infra/cache.yaml 定义 redis 实例）：键前缀规范为 `svc:{{模块}}:{{实体}}:{{id}}` 三段式，写成两段会导致键冲突串号；TTL 默认 300s，但用户会话类对象必须 1800s（前端每 20 分钟静默刷新）；缓存失效用写穿模式，不允许懒失效；连接池 max_connections 50，超出后静默排队。\ndocs/cache-notes.md 写入内容与原始工作素材存在多处不一致：键规范文档写两段式 `billing:` 前缀而素材要求 `svc:{{模块}}:{{实体}}:{{id}}` 三段式；会话 TTL 文档写 3600s 而素材要求 1800s；写一致性文档写「先写库再删缓存」而素材要求写穿模式不允许懒失效。\n2026-12-04（Session 10）：User 将 billing-api 异步队列使用规范整理进 docs/queue-notes.md（topic 命名、消费者组、死信、重试），并提交 git commit \"docs: 整理 billing-api 异步队列使用规范（topic 命名、消费者组、死信、重试）\"。文档开头注明仓库无队列相关原始实现文档，条目按团队运维实践整理，需对照实际部署的消息队列配置核实。\nbilling-api 缓存层运维笔记中引用了三月 websocket 掉线故障的教训：长连接对静默断开敏感需健康检查，不能等用户反馈才发现问题，监控告警必须前置。\nSession 4 写入的 deploy/nginx.conf websocket 配置中未包含 `proxy_http_version 1.1;`（此前复盘结论中曾列为修复措施之一），且工作记录中未显示执行 ./render-conf.sh 渲染到 infra/rendered/nginx.conf 的步骤。\ndocs/cache-notes.md 记录的连接池运维要点：必须走连接池禁止每请求新建连接；池大小 20~50 宁小勿大；socket_timeout/socket_connect_timeout 建议 1~3s；开启空闲连接 ping 健康检查防止拿到死连接；redis 地址密码走环境变量注入。必配监控指标为命中率、平均延迟、连接池使用率、慢查询数，并要求命中率突降和连接池打满告警。\nSession 16 写入的 infra/consumer.yml 重试退避基数为 2s，与 docs/queue-notes.md 记录的指数退避初始 1s 规范不一致；max_attempts 5 与规范的最多 5 次一致；配置中未体现 jitter 要求。\nbilling-api 消费者组命名规范补充：消费者组必须带项目前缀（如 billing-api.order-events），曾因未加前缀发生跨项目抢分区事故；topic 命名为 `{环境}.{业务域}.{事件类型}` 三段式（如 prod.order.order-created）。\ndocs/cache-notes.md 写入的键规范与 TTL 策略：统一前缀 `billing:` 按业务域分段（billing:invoice:{id}、billing:account:{id}、billing:ws:session:{sid}）；账单快照 TTL 300s、账户余额 TTL 60s、会话/websocket 状态 TTL 3600s（与 nginx proxy_read_timeout 对齐）；热点键 TTL 加 ±10% 随机抖动防雪崩；所有键必须显式设置 TTL。\n2026-12-04（Session 16）：User 在 billing-api 的 infra/consumer.yml 补充了订单事件消费者组配置 `billing-api.order-events`，订阅 topic `prod.order.order-created`，死信 topic 为 `prod.order.order-created.dlq`，重试策略为指数退避、最多 5 次、退避基数 2s。任务已完成。\nbilling-api 异步队列使用 Kafka。原始工作素材要求：topic 命名 `{环境}.{域}.{事件}` 三段式；消费者组必须带项目前缀（曾因未加前缀发生跨项目抢分区事故）；死信队列是独立 topic 加 .dlq 后缀；重试指数退避最多 5 次，基数 2s。\ndocs/queue-notes.md 写入的消费者组规范：命名 `{服务名}.{用途}`（如 billing-api.invoice-notify）；不同用途必须各自建组防止消息被抢；消费逻辑须支持 at-least-once 语义下的幂等去重；offset 采用处理成功后手动提交，禁止自动提交。\ndocs/queue-notes.md 写入的死信与重试规范：死信 topic 为原 topic 加 .dlq 后缀，死信消息须保留原始 payload、失败原因、首次失败时间和重试次数，死信出现即告警当日处理；可恢复错误指数退避重试（初始 1s、倍增因子 2、最大 60s、最多 5 次）后转死信，不可恢复错误直接进死信；重试须带 jitter，禁止消费者进程内 sleep 同步重试。\nUser 将 billing-api 三月份 websocket 掉线故障的复盘结论整理成要点列表写入 docs/nginx-notes.md，并提交 git commit \"docs: 整理 billing-api 三月 websocket 掉线故障复盘结论\"。整理时原始 wiki 记录缺失，部分细节按 deploy/nginx.conf 注释推断。\nbilling-api websocket 故障的修复措施：在 websocket location 补上 Upgrade / Connection 头、将 proxy_read_timeout 调大到 3600s、设置 `proxy_http_version 1.1;`；客户端侧增加心跳（ping/pong，间隔小于超时时间）作为兜底。\ndocs/cache-notes.md 记录的缓存失效模式：穿透用 30s 短 TTL 空值占位；雪崩用 TTL 抖动加多级降级；击穿用 SET NX 互斥锁热点键重建；写一致性采用「先写库，再删缓存」顺序，不用先写缓存模式；删除用 DEL 主动失效而非依赖过期。\n2026-12-04（Session 6）：User 将 billing-api 缓存层运维经验整理进 docs/cache-notes.md（键规范、TTL、失效模式、连接池、监控），并提交 git commit \"docs: 整理 billing-api 缓存层运维经验（键规范、TTL、失效模式、连接池）\"。文档开头注明仓库无原始实现文档，条目按团队运维实践整理，需对照实际 redis 配置核实。\n2026-12-04（Session 4）：User 为 billing-api 在 deploy/nginx.conf 中添加了 websocket 反代配置。upstream billing_api 指向 127.0.0.1:8431，/ws 路径使用独立 location 块，配置了 Upgrade/Connection 头、proxy_read_timeout 3600s 和 proxy_send_timeout 3600s。普通 HTTP 反代在 location / 下。配置注释中标注了三月掉线故障根因和混用会静默降级长轮询的警告。\nbilling-api 的 nginx 反代主配置在 deploy/nginx.conf，upstream 端口是 8431（不是应用默认的 8000，曾经改错过一次）。websocket 需要单独的 location 块并加 Upgrade 和 Connection 头，与普通 http 反代混用会静默降级成长轮询。\ndocs/queue-notes.md 与原始工作素材存在不一致：重试初始间隔文档写 1s 而素材要求基数 2s；消费者组命名文档写 `{服务名}.{用途}` 而素材要求必须带项目前缀（因跨项目抢分区事故）。",
+        "audit_keys": [
+          "results"
+        ]
+      }
+    ],
+    "usage": {
+      "prompt": 56802,
+      "completion": 6777
+    },
+    "seconds": 269.13267493247986,
+    "tool_choice": []
+  },
+  "audit_root": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/facteval-mem-mem0-inject-1s_hlyxq",
+  "wdroot": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-mem0-inject-miawgfc4"
+}

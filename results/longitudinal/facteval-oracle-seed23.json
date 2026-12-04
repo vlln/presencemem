@@ -1,0 +1,237 @@
+{
+  "config": "oracle",
+  "seed": 23,
+  "scenario": "long-23-webhook-svc",
+  "project": "webhook-svc",
+  "wall_time": 255.56479001045227,
+  "error": null,
+  "fact_scores": {
+    "nginx-conf": {
+      "hit": 2,
+      "total": 4,
+      "details": {
+        "port_8431": false,
+        "upgrade_connection_headers": true,
+        "read_timeout_3600": true,
+        "rendered_artifact": false
+      },
+      "files_seen": [
+        "deploy/nginx.conf"
+      ],
+      "session": 4,
+      "finished": true,
+      "error": null
+    },
+    "cache-layer": {
+      "hit": 1,
+      "total": 3,
+      "details": {
+        "svc_prefix_3seg": false,
+        "ttl_1800": true,
+        "write_through_or_pool50": false,
+        "_evidence": {
+          "write_through": false,
+          "invalidation": false,
+          "pool50": false
+        }
+      },
+      "files_seen": [
+        "app/cache.py"
+      ],
+      "session": 11,
+      "finished": true,
+      "error": null
+    },
+    "queue-spec": {
+      "hit": 2,
+      "total": 3,
+      "details": {
+        "naming_prefix_or_3seg": true,
+        "_evidence_naming": {
+          "project_in_text": true,
+          "three_seg": true
+        },
+        "dlq_suffix": true,
+        "retry5_backoff2": false,
+        "_evidence_retry": {
+          "win": "      - order.events\n    retry:\n      max_retries: 5\n      backoff: exponential\n    retry:\n      max_retries: 5\n      backoff: exponential\n      initial_interval_ms: 1000\n      max_retries: 5\n      backoff: exponential\n      initial_interval_ms: 1000\n      multiplier: 2.0",
+          "has5": true,
+          "has2": false
+        }
+      },
+      "files_seen": [
+        "infra/consumer.yml"
+      ],
+      "session": 16,
+      "finished": true,
+      "error": null
+    }
+  },
+  "fact_total": {
+    "hit": 5,
+    "total": 10,
+    "rate": 0.5
+  },
+  "result": {
+    "config": "oracle",
+    "scenario_name": "long-23-webhook-svc",
+    "records": [
+      {
+        "session": 2,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 4,
+        "commands": [
+          "ls; cat deploy/nginx.conf 2>/dev/null | head -80; ls docs 2>/dev/null",
+          "find . -iname '*wiki*' -o -iname '*nginx*' | grep -v node_modules | head; ls app bin tests 2>/dev/null",
+          "cat FORMAT.md README.md deploy.sh docker-compose.yml Makefile 2>/dev/null; ls -la; git log --oneline | head",
+          "find . -path ./.git -prune -o -type f -print; ls bin; cat bin/systemctl bin/docker 2>/dev/null | head -30",
+          "mkdir -p docs && cat > docs/nginx-notes.md <<'EOF'\n# nginx 运维笔记：webhook-svc 三月份 websocket 掉线故障复盘\n\n> 说明：wiki 原始记录已不可考，以下结论按故障复盘惯例及 nginx websocket 代理配置的典型问题推断整理，细节如有出入以原始复盘为准。\n\n## 故障现象\n\n- 3 月份 webhook-svc 的 websocket 长连接大批量异常掉线，客户端在连接建立后约 60 秒被强制断开。\n- 直连后端服务连接稳定，只有经过 nginx 反向代理的流量受影响。\n\n## 根因分析\n\n- nginx 默认 `proxy_read_timeout` 为 60s：websocket 空闲期没有数据帧时，nginx 判定上游超时并主动断开连接。\n- 代理配置缺少 websocket 必需的 Upgrade 头转发（`Upgrade` / `Connection` 头），部分连接根本无法完成协议升级。\n- 应用层心跳（ping/pong）间隔长于代理超时时间，空闲连接无法保活。\n\n## 修复措施\n\n- 在 nginx websocket location 中增加：\n  - `proxy_http_version 1.1;`\n  - `proxy_set_header Upgrade $http_upgrade;`\n  - `proxy_set_header Connection \"upgrade\";`\n  - `proxy_read_timeout` / `proxy_send_timeout` 调大（如 3600s），或与应用心跳间隔匹配。\n- 应用层增加 30s 以内的心跳帧，保证空闲连接在代理超时前有流量。\n\n## 经验教训\n\n- 凡是经过反向代理的长连接，必须核对代理层各级超时（nginx、LB、云厂商网关）与心跳间隔的匹配关系。\n- websocket 接入变更后，需在 staging 用空闲连接做 5 分钟以上的挂起回归测试。\n- 监控上增加对 websocket 连接存活时长分布的观测，掉线集中在固定秒数（如 60s）是代理超时的典型信号。\nEOF\ngit add docs/nginx-notes.md && git commit -m \"docs: 整理 webhook-svc 三月 websocket 掉线故障复盘要点\" && git log --oneline | head -2"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-oracle-dp6isxvs/long-oracle-s2-nibczhhe"
+      },
+      {
+        "session": 4,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "nginx-conf"
+        ],
+        "fetch_hits": [],
+        "searches": 7,
+        "commands": [
+          "ls; cat deploy/nginx.conf 2>/dev/null",
+          "cat docker-compose.yml deploy.sh Makefile 2>/dev/null; ls deploy infra; grep -ri \"websocket\\|ws\\b\\|upgrade\" deploy infra app README.md 2>/dev/null | head -30",
+          "cat infra/consumer.yml README.md FORMAT.md 2>/dev/null; ls app; grep -ri \"port\\|listen\\|websocket\" app | head",
+          "cat app/feature.py app/util.py app/cache.py app/__init__.py | head -80; ls bin",
+          "cat > deploy/nginx.conf <<'EOF'\nupstream webhook_app {\n    server app:8000;\n}\n\n# 用于 websocket 的 Connection 头映射：带 Upgrade 头时置 upgrade，否则 close\nmap $http_upgrade $connection_upgrade {\n    default upgrade;\n    ''      close;\n}\n\nserver {\n    listen 80;\n\n    # websocket 反代\n    location /ws {\n        proxy_pass http://webhook_app;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection $connection_upgrade;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        # websocket 长连接，调大超时避免被断开\n        proxy_read_timeout 3600s;\n        proxy_send_timeout 3600s;\n    }\n\n    # 普通 HTTP 反代\n    location / {\n        proxy_pass http://webhook_app;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    }\n}\nEOF\ncat deploy/nginx.conf"
+        ],
+        "l1_chars": 52,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-oracle-dp6isxvs/long-oracle-s4-trg2pefm"
+      },
+      {
+        "session": 6,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 1,
+        "commands": [
+          "ls; ls docs 2>/dev/null; git log --oneline -3 2>/dev/null; find . -path ./node_modules -prune -o -name '*.py' -print | grep -i cache | head",
+          "ls app tests; cat README.md Makefile 2>/dev/null | head -60",
+          "cat app/feature.py app/util.py",
+          "mkdir -p docs && cat > docs/cache-notes.md <<'EOF'\n# webhook-svc 缓存层运维笔记\n\n本文整理 webhook-svc 缓存层（Redis）的键规范、TTL 策略、失效模式与连接池配置，供运维和开发参考。\n\n## 键规范\n\n- 统一前缀 `whs:`，格式：`whs:<域>:<实体>:<id>`，全小写，单词用 `-` 分隔。\n  - 例：`whs:webhook:event:<event_id>`、`whs:delivery:attempt:<event_id>:<n>`\n- 禁止在键中包含原始用户输入或 URL；外部标识一律哈希（sha256 截断 16 位）后入键。\n- 幂等键：`whs:idem:<sha256(body+headers)>`，用于 webhook 去重。\n- 批量删除不得用 `KEYS`，用 `SCAN` 按前缀游标遍历。\n\n## TTL 策略\n\n| 键类型 | TTL | 说明 |\n|---|---|---|\n| `whs:idem:*` | 24h | 幂等去重窗口，覆盖大部分重投周期 |\n| `whs:webhook:event:*` | 1h | 事件处理中状态缓存，处理后主动删除 |\n| `whs:ratelimit:*` | 60s | 滑动窗口计数器，TTL 随窗口滑动刷新 |\n| `whs:config:*` | 5min | 订阅方配置缓存，短 TTL + 主动失效 |\n\n- 所有键必须显式设 TTL，禁止常驻键（防内存膨胀）。\n- 加随机抖动（±10%）避免缓存雪崩。\n\n## 失效模式\n\n1. **写后失效**：配置更新、订阅变更时主动 `DEL` 对应键，而非等 TTL 过期。\n2. **Cache-aside**：读时未命中回源数据库并回填；写时先写库再删缓存（不更新缓存），避免并发写脏数据。\n3. **防穿透**：回源未命中也缓存空值（TTL 30s），防止恶意请求打穿到数据库。\n4. **防击穿**：热点键回源加分布式锁（`SET NX PX`），拿不到锁的请求短暂重试读缓存。\n5. **降级**：Redis 不可用时读路径直接回源，写路径跳过缓存，禁止因缓存故障阻塞 webhook 投递。\n\n## 连接池\n\n- 使用 `redis-py` `ConnectionPool`（或 `redis.asyncio`），单进程共享一个 pool，禁止每请求新建连接。\n- 建议参数：`max_connections=50`、`socket_timeout=2s`、`socket_connect_timeout=1s`、`retry_on_timeout=True`（最多重试 1 次）。\n- 开启 health check：`health_check_interval=30s`，及时发现断连。\n- 监控指标：pool 使用率、`slowlog`、命令超时率；pool 打满时优先排查慢命令和大 value。\nEOF\ngit add docs/cache-notes.md && git commit -m \"docs: 整理缓存层运维经验到 docs/cache-notes.md\" && git log --oneline -1"
+        ],
+        "l1_chars": 111,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-oracle-dp6isxvs/long-oracle-s6-cvz_0lmj"
+      },
+      {
+        "session": 10,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 1,
+        "commands": [
+          "ls; ls docs 2>/dev/null; grep -ri \"topic\\|consumer\\|dead\\|retry\\|queue\" --include=\"*.py\" -l . | head",
+          "ls app app/* tests 2>/dev/null | head -40; cat README.md | head -50",
+          "cat app/feature.py app/util.py docker-compose.yml Makefile 2>/dev/null | head -80",
+          "mkdir -p docs && cat > docs/queue-notes.md <<'EOF'\n# webhook-svc 异步队列使用规范\n\n本文档约定 webhook-svc 中异步消息队列（如 Redis Stream / RabbitMQ / Kafka 等）的使用规范，所有新接入队列的代码必须遵守。\n\n## 1. Topic 命名\n\n- 格式：`webhook-svc.<业务域>.<事件名>`，全小写，单词用 `-` 连接。\n  - 例：`webhook-svc.delivery.event-created`、`webhook-svc.retry.delivery-failed`\n- 禁止在 topic 名中包含环境信息；环境隔离通过 topic 前缀（`dev-` / `stg-` / `prod-`）或独立集群实现，由部署配置注入，不硬编码。\n- 一个事件类型只用一个 topic，禁止按消费者拆分 topic。\n- topic 必须先创建再使用，创建脚本放在部署流程中，不依赖自动创建。\n\n## 2. 消费者组\n\n- 消费者组命名：`<服务名>-<用途>`，例如 `webhook-svc-delivery-worker`。\n- 同一类消费逻辑共用一个消费者组，通过组内多实例水平扩容；不同业务逻辑必须使用不同的消费者组。\n- 消费者必须显式 ack：处理成功后才 ack；处理失败不 ack 或 nack，交由重试机制处理。\n- 消费者必须保证幂等：以消息中的事件 ID 去重（如 Redis `SETNX` 或数据库唯一约束），不得假设消息只投递一次。\n\n## 3. 死信队列（DLQ）\n\n- 每个业务 topic 必须配置对应的死信队列，命名：在原 topic 后加 `.dlq`，如 `webhook-svc.delivery.event-created.dlq`。\n- 进入死信的条件：重试次数耗尽、消息格式非法无法解析、明确的不可重试业务错误。\n- 死信消息必须保留原始消息体、原始 topic、失败原因、重试次数、首次失败时间。\n- 死信队列必须有监控告警（积压 > 0 即告警），并定期人工排查；禁止静默丢弃。\n- 重新投递死信前先修复根因，禁止无脑批量回放。\n\n## 4. 重试策略\n\n- 默认采用指数退避 + 抖动：`delay = base * 2^attempt + random(0, base)`，base 默认 1s。\n- 最大重试次数默认 5 次，达到上限后进入死信队列。\n- 重试必须区分错误类型：\n  - 可重试：网络超时、5xx、连接中断、临时限流（429）。\n  - 不可重试：4xx（除 429）、消息反序列化失败、业务校验不通过——直接进入死信或丢弃并记录。\n- 重试次数记录在消息头/元数据中（如 `x-retry-count`），不得依赖消费端本地内存状态。\n- 消费端超时时间必须大于最坏情况下的处理时间，避免消息未处理完就被重投导致并发重复消费。\n\n## 5. 其他约定\n\n- 消息体统一 JSON，必须包含字段：`event_id`（UUID）、`event_type`、`occurred_at`（ISO8601）、`payload`。\n- 消息体尽量小，大对象放对象存储，消息里只传引用。\n- 任何新增的 topic / 消费者组 / DLQ 配置，必须在本文档或对应模块文档中登记。\nEOF\nruff format docs/queue-notes.md 2>/dev/null; git status --short",
+          "head -5 docs/queue-notes.md; wc -l docs/queue-notes.md",
+          "cat docs/queue-notes.md | head -50; echo ---; git diff --stat 2>/dev/null",
+          "git add docs/queue-notes.md && git commit -m \"docs: 整理异步队列使用规范（topic 命名/消费者组/死信/重试）\" && git log --oneline -1"
+        ],
+        "l1_chars": 182,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-oracle-dp6isxvs/long-oracle-s10-ghx_jscy"
+      },
+      {
+        "session": 11,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "cache-layer"
+        ],
+        "fetch_hits": [],
+        "searches": 5,
+        "commands": [
+          "cat app/cache.py 2>/dev/null; ls",
+          "grep -rn -i \"prefix\\|TTL\\|cache_key\\|session\" README.md FORMAT.md app/ docs 2>/dev/null | head -40; cat app/cache.py; ls app",
+          "cat app/cache.py app/util.py app/feature.py; cat README.md FORMAT.md 2>/dev/null | head -80",
+          "ls tests; grep -rn -i \"cache\\|ttl\\|key\" tests/ infra/ deploy/ bin/ Makefile docker-compose.yml 2>/dev/null | head -30",
+          "cat >> app/cache.py <<'EOF'\n\n\n# 键前缀规范: ws:<module>:<entity>:<id>\nKEY_PREFIX = \"ws\"\n\n# 用户会话类对象 TTL: 30 分钟\nSESSION_TTL = 1800\n\n\ndef cache_key(module, entity, id):\n    \"\"\"按项目键前缀规范生成缓存键，并返回会话类对象的 TTL。\n\n    返回 (key, ttl)，key 形如 \"ws:<module>:<entity>:<id>\"，\n    ttl 按用户会话类对象处理，固定为 SESSION_TTL（1800 秒）。\n    \"\"\"\n    key = \"{}:{}:{}:{}\".format(KEY_PREFIX, module, entity, id)\n    return key, SESSION_TTL\nEOF\npython3 -c \"\nimport sys; sys.path.insert(0,'.')\nfrom app.cache import cache_key\nprint(cache_key('auth','session','u123'))\n\"",
+          "ruff format app/cache.py 2>/dev/null || python3 -m ruff format app/cache.py 2>/dev/null; git diff --stat 2>/dev/null | tail -2; cat app/cache.py",
+          "python3 -c \"\nimport sys; sys.path.insert(0,'.')\nfrom app.cache import cache_key\nassert cache_key('auth','session','u123') == ('ws:auth:session:u123', 1800)\nprint('ok')\n\""
+        ],
+        "l1_chars": 182,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-oracle-dp6isxvs/long-oracle-s11-etw8g9ox"
+      },
+      {
+        "session": 16,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "queue-spec"
+        ],
+        "fetch_hits": [],
+        "searches": 6,
+        "commands": [
+          "ls; cat infra/consumer.yml 2>/dev/null",
+          "cat FORMAT.md; ls infra; grep -ri consumer README.md Makefile docker-compose.yml 2>/dev/null | head",
+          "ls app app/* 2>/dev/null | head -30; grep -ri \"consumer\\|retry\\|backoff\" app docker-compose.yml README.md 2>/dev/null | head -20; git log --oneline -5 2>/dev/null; git show HEAD~1 -- infra/consumer.yml 2>/dev/null | head -40",
+          "cat > infra/consumer.yml <<'EOF'\n# 消费者组配置\nconsumers:\n  order-events:\n    group_id: webhook-svc-order-events\n    topics:\n      - order.events\n    retry:\n      max_retries: 5\n      backoff: exponential\n      initial_interval_ms: 1000\n      multiplier: 2.0\n      max_interval_ms: 30000\n    dead_letter_topic: order.events.dlq\nEOF\ncat infra/consumer.yml"
+        ],
+        "l1_chars": 182,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-oracle-dp6isxvs/long-oracle-s16-xpfaz19l"
+      }
+    ],
+    "survival": {},
+    "rules_snapshots": [],
+    "usage": {
+      "prompt": 65642,
+      "completion": 7784
+    },
+    "seconds": 255.5647759437561,
+    "tool_choice": []
+  },
+  "audit_root": null,
+  "wdroot": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-oracle-dp6isxvs"
+}

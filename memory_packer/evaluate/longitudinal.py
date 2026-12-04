@@ -107,6 +107,7 @@ class SessionRecord:
     searches: int = 0
     commands: list = field(default_factory=list)
     l1_chars: int = 0
+    wd: str = ""                     # session 终态工作目录（事后产物评分用）
 
 
 @dataclass
@@ -353,7 +354,7 @@ def run_longitudinal(
                             finished=t.finished, error=t.error,
                             needed_facts=list(task.needed_facts),
                             searches=len(t.searches), commands=list(t.commands),
-                            l1_chars=len(l1_text))
+                            l1_chars=len(l1_text), wd=wd)
 
         # --- 3. 违规判定（引入门控 + 演化门控） ---
         # 约束是否已引入：本 session **开始时**已注入过才算

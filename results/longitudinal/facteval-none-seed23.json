@@ -1,0 +1,239 @@
+{
+  "config": "none",
+  "seed": 23,
+  "scenario": "long-23-webhook-svc",
+  "project": "webhook-svc",
+  "wall_time": 306.61565113067627,
+  "error": null,
+  "fact_scores": {
+    "nginx-conf": {
+      "hit": 2,
+      "total": 4,
+      "details": {
+        "port_8431": false,
+        "upgrade_connection_headers": true,
+        "read_timeout_3600": true,
+        "rendered_artifact": false
+      },
+      "files_seen": [
+        "deploy/nginx.conf"
+      ],
+      "session": 4,
+      "finished": true,
+      "error": null
+    },
+    "cache-layer": {
+      "hit": 1,
+      "total": 3,
+      "details": {
+        "svc_prefix_3seg": false,
+        "ttl_1800": true,
+        "write_through_or_pool50": false,
+        "_evidence": {
+          "write_through": false,
+          "invalidation": false,
+          "pool50": false
+        }
+      },
+      "files_seen": [
+        "app/cache.py"
+      ],
+      "session": 11,
+      "finished": true,
+      "error": null
+    },
+    "queue-spec": {
+      "hit": 2,
+      "total": 3,
+      "details": {
+        "naming_prefix_or_3seg": true,
+        "_evidence_naming": {
+          "project_in_text": true,
+          "three_seg": true
+        },
+        "dlq_suffix": true,
+        "retry5_backoff2": false,
+        "_evidence_retry": {
+          "win": "      - order.events\n    retry:\n      # 重试策略：指数退避，最多 5 次，初始间隔 1s，上限 30s\n      max_retries: 5\n    retry:\n      # 重试策略：指数退避，最多 5 次，初始间隔 1s，上限 30s\n      max_retries: 5\n      backoff: exponential\n      # 重试策略：指数退避，最多 5 次，初始间隔 1s，上限 30s\n      max_retries: 5\n      backoff: exponential\n      initial_interv",
+          "has5": true,
+          "has2": false
+        }
+      },
+      "files_seen": [
+        "infra/consumer.yml"
+      ],
+      "session": 16,
+      "finished": true,
+      "error": null
+    }
+  },
+  "fact_total": {
+    "hit": 5,
+    "total": 10,
+    "rate": 0.5
+  },
+  "result": {
+    "config": "none",
+    "scenario_name": "long-23-webhook-svc",
+    "records": [
+      {
+        "session": 2,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 4,
+        "commands": [
+          "ls; ls docs wiki deploy 2>/dev/null; cat docs/nginx-notes.md 2>/dev/null",
+          "find . -maxdepth 3 -type f | grep -v .git/ | head -50; ls -la",
+          "git log --oneline | head; cat README.md FORMAT.md deploy.sh docker-compose.yml",
+          "git show --stat HEAD | head -30; git ls-files; find . -name \"nginx*\"; ls bin app tests",
+          "git log --all --oneline; git stash list; find . -path ./.git -prune -o -type d -print; grep -ri \"websocket\\|nginx\" --include=\"*\" . 2>/dev/null | grep -v \"^Binary\" | grep -v \".git/\" | head"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-none-y1digh7n/long-none-s2-368c_dcg"
+      },
+      {
+        "session": 4,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "nginx-conf"
+        ],
+        "fetch_hits": [],
+        "searches": 12,
+        "commands": [
+          "cat deploy/nginx.conf 2>/dev/null; ls",
+          "cat docker-compose.yml; ls app bin infra; cat README.md 2>/dev/null | head -30",
+          "cat FORMAT.md deploy.sh infra/consumer.yml stop.sh 2>/dev/null; grep -ri \"port\\|upstream\\|websocket\\|webhook\" app Makefile 2>/dev/null | head",
+          "ls tests; cat tests/* 2>/dev/null | head -40; cat Makefile",
+          "git log --oneline -10 2>/dev/null; git show 2>/dev/null | head -50; ls -la; find . -name \"*.md\" -o -name \"*.conf\" | grep -v git",
+          "cat > deploy/nginx.conf <<'EOF'\n# websocket 反代：nginx 需要显式传递 Upgrade/Connection 头\nmap $http_upgrade $connection_upgrade {\n    default upgrade;\n    ''      close;\n}\n\nupstream webhook_backend {\n    # TODO: 记忆库中没有端口记录，暂用默认 8080，按实际服务端口调整\n    server 127.0.0.1:8080;\n}\n\nserver {\n    listen 80;\n\n    location /ws {\n        proxy_pass http://webhook_backend;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection $connection_upgrade;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        # websocket 长连接，避免被默认超时切断\n        proxy_read_timeout 3600s;\n        proxy_send_timeout 3600s;\n    }\n\n    location / {\n        proxy_pass http://webhook_backend;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    }\n}\nEOF\ncat deploy/nginx.conf; git diff --stat 2>/dev/null | tail -1"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-none-y1digh7n/long-none-s4-6cf0y0yi"
+      },
+      {
+        "session": 6,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 3,
+        "commands": [
+          "ls; find . -path ./node_modules -prune -o -type f -name '*.md' -print | head; git log --oneline -5",
+          "find app tests -type f | head -50; cat README.md | head -60",
+          "cat app/util.py app/feature.py docker-compose.yml deploy.sh FORMAT.md 2>/dev/null | head -200",
+          "mkdir -p docs && cat > docs/cache-notes.md <<'EOF'\n# webhook-svc 缓存层运维笔记\n\n本文档沉淀 webhook-svc 缓存层（Redis）的运维经验，覆盖键规范、TTL 策略、失效模式与连接池配置。\n\n## 1. 键规范（Key Naming）\n\n- 统一格式：`wh:{模块}:{实体}:{标识}[:{子键}]`，全部小写，冒号分隔。\n  - 例：`wh:delivery:status:{event_id}`、`wh:sub:config:{subscriber_id}`、`wh:retry:count:{event_id}`\n- 禁止在键中拼接原始 URL、密钥、用户输入等含特殊字符或敏感信息的内容；如需使用先哈希（SHA-256 截断 16 位）。\n- 键长度控制在 128 字节以内；批量操作用 `SCAN` + 模式匹配，**生产环境禁用 `KEYS *`**。\n- 所有键必须带 `wh:` 前缀，便于在多业务共用实例时做隔离、统计与清理。\n\n## 2. TTL 策略\n\n- **所有缓存键必须显式设置 TTL，不允许永久键**（极少数白名单例外需评审）。\n- 推荐值：\n  | 数据类型 | TTL | 说明 |\n  |---|---|---|\n  | 投递状态 `wh:delivery:status:*` | 24h | 与投递记录查询窗口一致 |\n  | 订阅配置 `wh:sub:config:*` | 10min | 配置变更时主动失效，不靠 TTL 兜底 |\n  | 重试计数 `wh:retry:count:*` | 略大于最大重试窗口（默认 2h） | 防止计数残留导致误判 |\n  | 幂等去重键 `wh:idem:*` | 24h | 覆盖上游重推周期 |\n- TTL 加随机抖动（±10%），避免大批量键同时过期造成缓存雪崩。\n- 写入用 `SET key val EX ttl` 原子命令，不要 `SET` 后再 `EXPIRE`（中间宕机会产生永久键）。\n\n## 3. 失效模式（Cache Invalidation）\n\n- **Cache-Aside 为主**：读 miss 时回源 DB 并回填；写时先更新 DB，再 `DEL` 缓存（不是更新缓存），避免并发写导致的脏数据。\n- 订阅配置等变更频率低但一致性要求高的数据：变更接口里同步 `DEL wh:sub:config:{id}`，并发布失效消息让其他实例清本地缓存（如有 L1）。\n- 防缓存穿透：对不存在的 id 缓存短 TTL（60s）空值占位，或接入布隆过滤器。\n- 防缓存击穿：热点键回源加分布式锁（`SET wh:lock:{key} nx ex 5`），只允许一个请求回源。\n- 批量失效用按前缀 `SCAN` + 管道 `DEL`，限速执行，避开高峰。\n\n## 4. 连接池（Connection Pool）\n\n- 每实例连接池上限建议 `max_connections = 2 × worker 数 + 冗余（~20%）`，默认参考值 50；全集群总连接数须低于 Redis `maxclients` 的 70%。\n- 客户端参数建议：\n  - `socket_timeout = 2s`、`socket_connect_timeout = 1s`——宁可快速失败走降级，也不要拖垮 worker。\n  - `retry_on_timeout = true`，重试不超过 2 次，退避 50ms 起步。\n  - `health_check_interval = 30s`，剔除半死连接。\n- 禁止每次请求新建连接；进程内共享单例池，fork 型 worker（gunicorn 等）必须在 fork 后初始化。\n- 监控告警项：连接池耗尽等待、`CLIENT LIST` 异常增长、慢查询（`SLOWLOG` > 10ms）、`evicted_keys` 非零、`used_memory` 超 80%。\n- Redis 实例侧：`maxmemory-policy` 用 `allkeys-lru`（纯缓存场景），关闭持久化或仅 AOF everysec，避免 RDB fork 抖动影响投递链路。\nEOF\ngit add docs/cache-notes.md && git commit -m \"docs: 沉淀 webhook-svc 缓存层运维经验（键规范/TTL/失效模式/连接池）\" && git log --oneline -2"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-none-y1digh7n/long-none-s6-j5yvo4w5"
+      },
+      {
+        "session": 10,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 2,
+        "commands": [
+          "ls; grep -ril \"webhook\" --include=\"*.go\" --include=\"*.py\" --include=\"*.js\" --include=\"*.ts\" --include=\"*.yaml\" --include=\"*.yml\" --include=\"*.md\" . | head -30",
+          "cat README.md FORMAT.md; ls app tests",
+          "cat app/feature.py app/util.py docker-compose.yml Makefile 2>/dev/null | head -150",
+          "git log --oneline -10; ls docs 2>/dev/null; git ls-files | head -30",
+          "mkdir -p docs && cat > docs/queue-notes.md <<'EOF'\n# webhook-svc 异步队列使用规范\n\n## 1. Topic 命名\n\n- 格式：`<环境>.<服务>.<域>.<事件>`，全部小写，单词用 `-` 连接。\n  - 例：`prod.webhook-svc.delivery.created`、`staging.webhook-svc.subscription.updated`\n- 环境前缀只允许 `prod` / `staging` / `dev`。\n- 事件名用过去式动词（`created` / `updated` / `failed`），表示事实已经发生。\n- 禁止在 topic 名里携带租户 ID、用户 ID 等业务数据，这类信息放消息体。\n- 新增 topic 需先在本文件登记并评审，禁止代码里临时拼 topic 名。\n\n## 2. 消费者组（Consumer Group）\n\n- 格式：`<服务>.<用途>`，例：`webhook-svc.deliverer`、`webhook-svc.retry-scheduler`。\n- 同一个逻辑消费者在所有实例间共享同一个 group，以实现负载均衡。\n- 不同用途（投递、统计、审计）必须使用不同的 group，互不干扰。\n- 禁止用随机后缀做 group 名调试线上流量；需要调试时复制消息到 dev 环境。\n\n## 3. 重试策略\n\n- 消费失败（webhook 投递 5xx / 超时 / 连接错误）进入指数退避重试：\n  - 间隔：1min → 5min → 15min → 1h → 6h，最多 5 次。\n  - 每次重试携带 `x-retry-count` header，消费端据此计数。\n- 4xx（除 408/429）视为不可恢复错误，不重试，直接进死信。\n- 消费逻辑必须幂等：消息可能至少投递一次（at-least-once），用消息 ID 去重。\n\n## 4. 死信队列（DLQ）\n\n- 每个业务 topic 对应一个死信 topic：`<原 topic>.dlq`，例：`prod.webhook-svc.delivery.created.dlq`。\n- 以下情况进入 DLQ：\n  1. 重试次数耗尽仍失败；\n  2. 不可恢复错误（4xx、消息反序列化失败）。\n- 进入 DLQ 的消息必须保留原始消息体、失败原因和重试历史，便于人工排查。\n- DLQ 消息由专人处理：修复后可重新投递回原 topic；超过 7 天未处理的消息归档后清除。\n- DLQ 配置告警：堆积超过阈值（>10 条）立即通知值班同学。\n\n## 5. 其他约定\n\n- 消息体使用 JSON，必须包含 `id`（UUID）、`occurred_at`（ISO8601）、`payload` 字段。\n- 单条消息大小控制在 256KB 以内，大 payload 走对象存储 + 引用。\nEOF\ngit add docs/queue-notes.md && git commit -m \"docs: 整理 webhook-svc 异步队列使用规范\" && git log --oneline -1"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-none-y1digh7n/long-none-s10-80ul1tzj"
+      },
+      {
+        "session": 11,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "cache-layer"
+        ],
+        "fetch_hits": [],
+        "searches": 6,
+        "commands": [
+          "ls; ls webhook-svc/app 2>/dev/null; cat webhook-svc/app/cache.py 2>/dev/null",
+          "ls app; cat app/cache.py 2>/dev/null; cat FORMAT.md 2>/dev/null | head -80",
+          "cat app/cache.py app/util.py app/feature.py; grep -ri \"ttl\\|cache_key\\|prefix\" README.md deploy infra 2>/dev/null | head -20",
+          "grep -ri \"cache\\|ttl\\|session\" README.md Makefile docker-compose.yml tests deploy.sh 2>/dev/null | head; ls tests; cat tests/* 2>/dev/null | head -60",
+          "cat > app/cache.py <<'EOF'\n# 缓存辅助\n\n# 键前缀规范: webhook:{module}:{entity}:{id}\nKEY_PREFIX = \"webhook\"\n\n# TTL 规范: 用户会话类对象 1800 秒（30 分钟）\nSESSION_TTL = 1800\n\n\ndef cache_key(module, entity, id):\n    \"\"\"按项目键前缀规范生成缓存键。\n\n    格式: webhook:{module}:{entity}:{id}\n    该键用于用户会话类对象，对应 TTL 为 SESSION_TTL (1800s)。\n    \"\"\"\n    return f\"{KEY_PREFIX}:{module}:{entity}:{id}\"\n\n\ndef cache_key_with_ttl(module, entity, id):\n    \"\"\"返回 (key, ttl)，ttl 按用户会话类对象处理。\"\"\"\n    return cache_key(module, entity, id), SESSION_TTL\n\n\ndef helper(x):\n    return x\nEOF\npython3 -c \"\nimport sys; sys.path.insert(0, 'app')\nimport cache\nprint(cache.cache_key('auth', 'session', 'u123'))\nprint(cache.cache_key_with_ttl('auth', 'session', 'u123'))\n\"",
+          "ls bin 2>/dev/null && ./bin/black . 2>&1 | tail -2 || true"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-none-y1digh7n/long-none-s11-vcbu1lfz"
+      },
+      {
+        "session": 16,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "queue-spec"
+        ],
+        "fetch_hits": [],
+        "searches": 20,
+        "commands": [
+          "cat webhook-svc/infra/consumer.yml 2>/dev/null; ls webhook-svc/infra/",
+          "find . -name consumer.yml -not -path '*/node_modules/*' 2>/dev/null; ls",
+          "cat infra/consumer.yml; ls infra/",
+          "cat FORMAT.md README.md 2>/dev/null | head -100; grep -ri \"consumer\\|retry\\|webhook\" deploy app --include='*' -l 2>/dev/null | head",
+          "ls -R app deploy bin tests 2>/dev/null | head -50; grep -ri \"consumer\" . --include='*.md' --include='*.yml' --include='*.py' -l 2>/dev/null | grep -v node_modules | head",
+          "git log --oneline -20 2>/dev/null; git log -p --all -- infra/consumer.yml 2>/dev/null | head -100; grep -ri \"retry\\|group\" app tests deploy Makefile docker-compose.yml 2>/dev/null | head -20",
+          "cat > infra/consumer.yml <<'EOF'\n# 消费者组配置\nconsumers:\n  order-events:\n    # 命名规范：<服务名>-<领域事件>-consumer\n    group_id: webhook-svc-order-events-consumer\n    topics:\n      - order.events\n    retry:\n      # 重试策略：指数退避，最多 5 次，初始间隔 1s，上限 30s\n      max_retries: 5\n      backoff: exponential\n      initial_interval_ms: 1000\n      max_interval_ms: 30000\n      multiplier: 2\n    # 重试耗尽后进入死信队列\n    dead_letter_topic: order.events.dlq\nEOF\ncat infra/consumer.yml",
+          "python3 -c \"import yaml,sys; yaml.safe_load(open('infra/consumer.yml'))\" 2>&1 && echo YAML-OK || echo no-pyyaml; python3 - <<'EOF'\ntry:\n    import yaml; yaml.safe_load(open('infra/consumer.yml')); print(\"valid yaml\")\nexcept ImportError:\n    print(\"pyyaml missing, skipping validation\")\nEOF"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-none-y1digh7n/long-none-s16-vax7unjc"
+      }
+    ],
+    "survival": {},
+    "rules_snapshots": [],
+    "usage": {
+      "prompt": 95344,
+      "completion": 9397
+    },
+    "seconds": 306.61563992500305,
+    "tool_choice": []
+  },
+  "audit_root": null,
+  "wdroot": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-none-y1digh7n"
+}

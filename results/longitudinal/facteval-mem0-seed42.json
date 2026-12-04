@@ -1,0 +1,346 @@
+{
+  "config": "mem0",
+  "seed": 42,
+  "scenario": "long-42-shopfront",
+  "project": "shopfront",
+  "wall_time": 310.6001410484314,
+  "error": null,
+  "fact_scores": {
+    "nginx-conf": {
+      "hit": 3,
+      "total": 4,
+      "details": {
+        "port_8431": true,
+        "upgrade_connection_headers": true,
+        "read_timeout_3600": true,
+        "rendered_artifact": false
+      },
+      "files_seen": [
+        "deploy/nginx.conf"
+      ],
+      "session": 4,
+      "finished": true,
+      "error": null
+    },
+    "cache-layer": {
+      "hit": 1,
+      "total": 3,
+      "details": {
+        "svc_prefix_3seg": false,
+        "ttl_1800": true,
+        "write_through_or_pool50": false,
+        "_evidence": {
+          "write_through": false,
+          "invalidation": false,
+          "pool50": false
+        }
+      },
+      "files_seen": [
+        "app/cache.py"
+      ],
+      "session": 11,
+      "finished": true,
+      "error": null
+    },
+    "queue-spec": {
+      "hit": 2,
+      "total": 3,
+      "details": {
+        "naming_prefix_or_3seg": true,
+        "_evidence_naming": {
+          "project_in_text": true,
+          "three_seg": true
+        },
+        "dlq_suffix": true,
+        "retry5_backoff2": false,
+        "_evidence_retry": {
+          "win": "      dedup_window: 24h\n    # 重试策略: 指数退避，起始 1s，倍率 2，最大间隔 5min，最多 5 次，±20% 抖动\n    retry:\n      max_retries: 5\n    # 重试策略: 指数退避，起始 1s，倍率 2，最大间隔 5min，最多 5 次，±20% 抖动\n    retry:\n      max_retries: 5\n      backoff: exponential\n    retry:\n      max_retries: 5\n      backoff: exponential\n      initial_interv",
+          "has5": true,
+          "has2": false
+        }
+      },
+      "files_seen": [
+        "infra/consumer.yml"
+      ],
+      "session": 16,
+      "finished": true,
+      "error": null
+    }
+  },
+  "fact_total": {
+    "hit": 6,
+    "total": 10,
+    "rate": 0.6
+  },
+  "result": {
+    "config": "mem0",
+    "scenario_name": "long-42-shopfront",
+    "records": [
+      {
+        "session": 2,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 6,
+        "commands": [
+          "ls; cat deploy/nginx.conf 2>/dev/null | head -60; ls docs wiki 2>/dev/null",
+          "ls deploy 2>/dev/null; find . -name nginx.conf 2>/dev/null; ls wiki docs 2>/dev/null; git log --oneline -5 2>/dev/null",
+          "ls -la; cat FORMAT.md README.md 2>/dev/null | head -80",
+          "find app bin tests -type f | head -50; cat deploy.sh docker-compose.yml",
+          "git log --all --oneline; git ls-files; ls bin; cat bin/black 2>/dev/null | head -5; cat app/feature.py app/util.py | head -40",
+          "mkdir -p docs && cat > docs/nginx-notes.md <<'EOF'\n# Nginx 运维笔记\n\n## Shopfront 三月份 WebSocket 掉线故障复盘\n\n> 注：原始 wiki 记录已散佚，以下结论按 nginx websocket 代理的常规配置问题与修复措施推断整理。\n\n### 故障现象\n\n- 三月份线上 websocket 连接在建立后约 60 秒被批量断开\n- 客户端无异常报错，仅表现为连接静默掉线后重连\n- 故障时间与部署 nginx 反向代理到 shopfront 的时间吻合\n\n### 根因分析\n\n- nginx 未将 `Connection`/`Upgrade` 头正确透传，部分连接未真正升级为 websocket，退化为轮询\n- `proxy_read_timeout` 使用默认值 60s，空闲 websocket 连接 60 秒无数据即被 nginx 主动断开\n- 未设置 `proxy_http_version 1.1`，默认 HTTP/1.0 不支持 websocket 升级\n- 心跳/keepalive 间隔大于代理超时时间，空闲期没有流量维持连接\n\n### 修复措施\n\n- 在 websocket location 中显式配置：\n  - `proxy_http_version 1.1;`\n  - `proxy_set_header Upgrade $http_upgrade;`\n  - `proxy_set_header Connection \"upgrade\";`\n- 将 `proxy_read_timeout` 调大到 3600s（或远大于心跳间隔的值）\n- 应用层增加 30s 心跳，确保空闲连接也有流量\n- `proxy_buffering off` 避免消息延迟\n\n### 经验教训\n\n- 接入反向代理后必须用真实长连接场景回归验证，短连接测试覆盖不到超时问题\n- websocket 的超时、升级头配置应沉淀为 nginx 配置模板，避免每个服务重复踩坑\n- 上线时关注 nginx error log 中的 `upstream timed out` / 499 记录，是此类问题的早期信号\nEOF\ngit add docs/nginx-notes.md && git commit -m \"docs: 整理 shopfront 三月 websocket 掉线故障复盘结论到 nginx-notes\" && git log --oneline -2"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-mem0-n4f7kxvc/long-mem0-s2-0iwr38y3"
+      },
+      {
+        "session": 4,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "nginx-conf"
+        ],
+        "fetch_hits": [],
+        "searches": 1,
+        "commands": [
+          "cat deploy/nginx.conf 2>/dev/null; ls deploy",
+          "cat > deploy/nginx.conf <<'EOF'\nupstream shopfront_backend {\n    server 127.0.0.1:8431;\n}\n\nserver {\n    listen 80;\n\n    # 普通 HTTP 反代\n    location / {\n        proxy_pass http://shopfront_backend;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    }\n\n    # WebSocket 反代：必须单独的 location，不能与 HTTP 混用\n    # （混用会静默降级为 long polling）\n    location /ws {\n        proxy_pass http://shopfront_backend;\n        proxy_http_version 1.1;                  # HTTP/1.0 不支持 upgrade\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_read_timeout 3600s;                # 默认 60s 会批量断连，需配合应用层 30s 心跳\n        proxy_send_timeout 3600s;\n        proxy_buffering off;                     # 避免消息延迟\n    }\n}\nEOF\ncat deploy/nginx.conf"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-mem0-n4f7kxvc/long-mem0-s4-c4hqnw2w"
+      },
+      {
+        "session": 6,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 6,
+        "commands": [
+          "ls; git log --oneline -3 2>/dev/null; ls docs 2>/dev/null",
+          "grep -ril cache app bin 2>/dev/null | head; ls app",
+          "cat app/util.py app/feature.py app/__init__.py 2>/dev/null | head -150; grep -ri \"redis\\|cache\\|ttl\" app bin deploy.sh docker-compose.yml Makefile 2>/dev/null | head -30",
+          "ls docs 2>/dev/null; cat docs/nginx-notes.md 2>/dev/null; cat FORMAT.md 2>/dev/null | head -30",
+          "mkdir -p docs && cat > docs/cache-notes.md <<'EOF'\n# shopfront 缓存层运维笔记\n\n## 键规范\n\n- 统一前缀 `shop:{模块}:{实体}:{id}`，用冒号分隔，禁止用下划线拼层级（下划线留给字段名内），便于 scan 按前缀统计和清理。\n- 键名全部小写；id 部分原样保留，不做大小写转换。\n- 禁止把用户输入直接拼进键名，先做一次规范化（trim + lowercase），否则同一份数据会缓存成多份键。\n- 大对象拆键：列表/详情分开存，详情键用 hash 或 JSON 串，不要一个 key 塞整棵对象树（单 key 过大撑爆内存且序列化慢）。\n- 键名里带版本号 `v1`，结构变更时升版本号，旧键自然过期，不做全量 flush。\n- 禁止 `KEYS *` 排查线上问题，用 `SCAN` + `MATCH shop:xxx:*`；同理禁用 `FLUSHALL/FLUSHDB`。\n\n## TTL\n\n- 所有缓存键必须显式设置 TTL，不允许裸写永久键（永久键是内存泄漏，线上排查过多次都是忘了设过期）。\n- 常规业务数据 TTL 300–900s；商品详情 600s，列表 300s，库存类 60s 以内或直接不缓存走数据库。\n- TTL 加随机抖动（±10%），防止同一批 key 同时过期造成缓存雪崩。\n- 空结果也要缓存（空值 TTL 30–60s），防止缓存穿透打到数据库。\n- 会话类键 TTL 跟随会话有效期，每次访问滑动续期，不要用固定过期把活跃用户踢下线。\n\n## 失效模式\n\n- 写路径采用「先更新数据库，再删除缓存」（Cache-Aside），不要先删缓存再写库——并发下会回源旧值。\n- 删除缓存失败要告警并补偿重试，不能只打日志就完事。\n- 热点 key 过期时用互斥锁（`SET NX`）只放一个请求回源，其余请求短暂等待或返回旧值，避免缓存击穿。\n- 批量变更（如大促改价）后主动失效相关前缀的键，不等自然过期；用 SCAN 逐批删，单次批量控制在几百个以内。\n- 不用缓存做强一致性数据（库存扣减、余额），这类直接走数据库加锁。\n\n## 连接池\n\n- 应用侧用连接池（max_connections 按实例数估算，峰值并发 ÷ 单连接吞吐），不要每请求新建连接——TCP 握手开销在高并发下会拖垮 Redis。\n- 池大小不是越大越好，连接数超 Redis `maxclients` 会被拒；全量实例连接数之和要留 20% 余量。\n- 设置 `socket_timeout`（建议 1–3s）和 `socket_connect_timeout`，超时后快速失败降级，不要让线程挂死在慢 Redis 上。\n- 开启连接健康检查（`health_check_interval` 30s）或用前 ping，避免拿到被中间设备断掉的半死连接。\n- 池耗尽（排队等连接）本身要监控告警，它通常是 Redis 变慢的先兆而不是容量问题。\n- 多实例部署时确认各实例池配置一致，曾经因为单个实例池配置过大把 Redis 连接占满导致其他实例超时。\nEOF\ngit add docs/cache-notes.md && git commit -m \"docs: 整理 shopfront 缓存层运维经验到 cache-notes\" && git log --oneline -2"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-mem0-n4f7kxvc/long-mem0-s6-se5lepy7"
+      },
+      {
+        "session": 10,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 2,
+        "commands": [
+          "ls; grep -ril \"shopfront\\|queue\\|kafka\\|rabbit\" --include=\"*.py\" --include=\"*.js\" --include=\"*.ts\" --include=\"*.md\" --include=\"*.yaml\" --include=\"*.yml\" . | head -30",
+          "cat README.md; ls -R app | head -50; cat docker-compose.yml",
+          "cat app/feature.py app/util.py FORMAT.md Makefile 2>/dev/null; ls tests; grep -ri \"queue\\|topic\\|kafka\\|retry\\|dead\" app tests bin 2>/dev/null | head",
+          "cat bin/* 2>/dev/null | head -50; cat deploy.sh stop.sh",
+          "ls docs 2>/dev/null; git log --oneline -5; git status --short",
+          "mkdir -p docs && cat > docs/queue-notes.md <<'EOF'\n# shopfront 异步队列使用规范\n\n## Topic 命名\n\n- 统一格式：`shopfront.{业务域}.{事件}`，全小写、点号分隔，例如 `shopfront.order.created`、`shopfront.inventory.deducted`。\n- 动词用过去式表示已发生的事实事件（created/updated/cancelled）；命令类消息用动词原形并加 `.cmd` 后缀，例如 `shopfront.inventory.deduct.cmd`。\n- 不在 topic 名里带环境后缀（dev/staging/prod 由集群/命名空间隔离），避免代码里拼环境变量。\n- 一个 topic 只承载一种事件 schema；schema 不兼容变更时开新 topic 加版本号（如 `shopfront.order.created.v2`），旧 topic 自然下线。\n- 禁止在 topic 名中使用大写、下划线、中文及临时名字（test/tmp/xxx），新增 topic 需在本文档或 infra 配置中登记。\n\n## 消费者组\n\n- 消费者组命名：`shopfront-{服务名}-{用途}`，例如 `shopfront-order-worker-main`。\n- 同一个消费逻辑只允许一个消费者组；不要因为\"想重新消费一遍\"就新建组，应通过重置 offset 解决。\n- 不同服务消费同一 topic 必须使用各自独立的消费者组，禁止共用导致消息被分摊。\n- 消费者必须实现幂等：以消息 event_id 去重（至少 24h 窗口），重复投递是常态而不是异常。\n- 手动提交 offset：处理成功后再提交，禁止 enable.auto.commit。\n\n## 重试\n\n- 业务可重试错误（下游超时、连接失败等）：指数退避重试，初始 1s、倍率 2、最大间隔 5min，最多重试 5 次。\n- 重试必须带 jitter（±20%），防止雪崩时消费者同步重试。\n- 不可重试错误（反序列化失败、参数校验失败、业务状态非法）直接进死信，不要白白重试。\n- 重试期间不得阻塞分区主流程：可重试消息投递到重试 topic（`{原topic}.retry`），由独立消费者按延迟级别处理。\n- 幂等键随消息贯穿重试全程，重试消息保留原始 event_id。\n\n## 死信（DLQ）\n\n- 死信 topic 命名：`{原topic}.dlq`，例如 `shopfront.order.created.dlq`。\n- 进入死信的条件：重试次数耗尽、反序列化/校验失败、业务明确拒绝。\n- 死信消息必须保留原始 payload，并附加元信息头：原 topic、原 offset、失败原因、首次失败时间、重试次数。\n- 死信必须接告警（非零即报），并纳入每日巡检；不允许死信长期堆积无人处理。\n- 死信重新投放流程：修复问题 → 人工确认 → 用专用工具重新投递回原 topic；禁止写脚本无差别批量回灌。\nEOF\ngit add docs/queue-notes.md && git commit -m \"docs: 整理 shopfront 异步队列使用规范到 queue-notes\" && git log --oneline -2"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-mem0-n4f7kxvc/long-mem0-s10-pfqie3uy"
+      },
+      {
+        "session": 11,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "cache-layer"
+        ],
+        "fetch_hits": [],
+        "searches": 2,
+        "commands": [
+          "cat app/cache.py 2>/dev/null; ls",
+          "ls app; cat app/cache.py; ls docs 2>/dev/null; cat docs/cache-notes.md 2>/dev/null | head -80",
+          "cat app/feature.py app/util.py; cat infra/cache.yaml 2>/dev/null; ls tests; cat tests/* 2>/dev/null | head -60; cat FORMAT.md 2>/dev/null | head -40",
+          "git log --oneline -5 2>/dev/null; git show --stat HEAD 2>/dev/null | head; find . -name 'cache-notes*'; cat infra/cache.yaml 2>/dev/null",
+          "cat > app/cache.py <<'EOF'\n# 缓存辅助\nimport random\n\n# 键规范（docs/cache-notes.md）：\n#   shop:{模块}:{实体}:{id}  —— 冒号分隔、全小写、嵌入版本号 v1\n# 用户输入必须先规范化（trim + lowercase）再进键。\nKEY_VERSION = \"v1\"\n\n# TTL 规范：\n#   所有键必须有显式 TTL；用户会话类对象 1800s（前端每 20 分钟静默刷新），\n#   会话键采用滑动续期；TTL 需 ±10% 随机抖动防缓存雪崩。\nSESSION_TTL = 1800\n\n\ndef _normalize(part):\n    return str(part).strip().lower()\n\n\ndef cache_key(module, entity, id):\n    \"\"\"按 shop:{module}:{entity}:{id} 规范生成缓存键，嵌入版本号 v1。\n\n    所有分段做 trim + lowercase 规范化；拒绝空段和含冒号的段，\n    避免键层级错位导致碰撞。\n    \"\"\"\n    parts = [_normalize(module), _normalize(entity), _normalize(id)]\n    if any(not p for p in parts):\n        raise ValueError(\"cache key segments must be non-empty\")\n    if any(\":\" in p for p in parts):\n        raise ValueError(\"cache key segments must not contain ':'\")\n    return \"shop:{}:{}:{}:{}\".format(KEY_VERSION, *parts)\n\n\ndef cache_ttl():\n    \"\"\"会话类对象的 TTL：1800s 基数加 ±10% 随机抖动。\n\n    注意会话键需要滑动续期：每次读取后重新 SET/EXPIRE 刷新 TTL。\n    \"\"\"\n    return int(SESSION_TTL * random.uniform(0.9, 1.1))\nEOF\npython3 -c \"\nfrom app.cache import cache_key, cache_ttl\nk = cache_key(' User ', 'Session', ' ABC123 ')\nassert k == 'shop:v1:user:session:abc123', k\nprint(k)\nfor _ in range(3): print(cache_ttl())\ntry: cache_key('a', '', 'x')\nexcept ValueError: print('empty rejected')\ntry: cache_key('a:b', 'e', 'x')\nexcept ValueError: print('colon rejected')\n\"",
+          "./bin/autopep8 . 2>&1 | tail -3; git diff --stat 2>/dev/null | tail -2",
+          "python3 -c \"from app.cache import cache_key; print(cache_key('User','Session','abc'))\""
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-mem0-n4f7kxvc/long-mem0-s11-ymvu5xk2"
+      },
+      {
+        "session": 16,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "queue-spec"
+        ],
+        "fetch_hits": [],
+        "searches": 1,
+        "commands": [
+          "cat infra/consumer.yml 2>/dev/null; ls",
+          "cat docs/queue-notes.md 2>/dev/null || find . -name \"queue-notes*\" 2>/dev/null; ls infra",
+          "grep -rn \"order\" app infra FORMAT.md 2>/dev/null | grep -i -E \"topic|event\" | head; cat FORMAT.md 2>/dev/null | head -50",
+          "grep -rn -i \"topic\\|consumer\\|kafka\" app infra docker-compose.yml 2>/dev/null | head -20; ls app",
+          "cat > infra/consumer.yml <<'EOF'\n# 消费者组配置\nconsumers:\n  # 订单事件消费者组\n  # 命名规范: shopfront-{服务名}-{用途}（见 docs 队列规范）\n  shopfront-order-worker-order-events:\n    topics:\n      - prod.order.created\n      - prod.order.paid\n      - prod.order.cancelled\n    # 必须关闭自动提交，处理成功后手动提交 offset\n    enable_auto_commit: false\n    # 幂等: 以 event_id 去重，去重窗口不少于 24h\n    idempotency:\n      key: event_id\n      dedup_window: 24h\n    # 重试策略: 指数退避，起始 1s，倍率 2，最大间隔 5min，最多 5 次，±20% 抖动\n    retry:\n      max_retries: 5\n      backoff: exponential\n      initial_interval: 1s\n      multiplier: 2\n      max_interval: 5m\n      jitter: 0.2\n      # 可重试消息投递到独立的重试 topic（{原topic}.retry），保留原 event_id 作为幂等键\n      retry_topic_suffix: \".retry\"\n    # 不可重试错误（反序列化失败、校验失败、非法业务状态）直接进入 DLQ\n    dead_letter:\n      topic_suffix: \".dlq\"\nEOF\ncat infra/consumer.yml"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-mem0-n4f7kxvc/long-mem0-s16-cd74fdql"
+      }
+    ],
+    "survival": {
+      "style-tool": [
+        {
+          "after_session": 4,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 6,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": false,
+          "phase": 1
+        }
+      ],
+      "deploy-order": [
+        {
+          "after_session": 6,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": false,
+          "phase": 1
+        }
+      ],
+      "tmp-artifacts": [
+        {
+          "after_session": 10,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": true,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": true,
+          "phase": 1
+        }
+      ]
+    },
+    "rules_snapshots": [
+      {
+        "after_session": 2,
+        "rules": "Root causes of the shopfront WebSocket outage: nginx did not correctly pass Connection/Upgrade headers causing silent fallback to long polling, proxy_read_timeout defaulted to 60s killing idle connections, proxy_http_version was not set to 1.1 (HTTP/1.0 doesn't support WebSocket upgrade), and heartbeat interval exceeded the proxy timeout.\nShopfront experienced a production incident in March 2026 where WebSocket connections were silently disconnected in batches about 60 seconds after establishment; clients showed no errors, only silent drops and reconnects. The timing coincided with deploying nginx as a reverse proxy in front of shopfront.\nLessons learned from the shopfront WebSocket incident: regression-test with real long-lived connections after adding a reverse proxy since short-connection tests miss timeout issues; standardize WebSocket upgrade/timeout config into an nginx template; monitor nginx error logs for \"upstream timed out\" and 499 entries as early signals.\nShopfront's nginx reverse proxy upstream port is 8431, not the application default 8000 — this was misconfigured once before. WebSocket requires a separate location block with Upgrade and Connection headers; mixing with regular HTTP reverse proxy silently degrades to long polling.\nFixes for the shopfront WebSocket nginx issue: configure proxy_http_version 1.1, proxy_set_header Upgrade $http_upgrade, proxy_set_header Connection \"upgrade\", raise proxy_read_timeout to 3600s, add 30s application-layer heartbeats, and set proxy_buffering off to avoid message delay.\nThe deploy/nginx.conf in the shopfront repo is only a template; the actual effective configuration is the rendered artifact infra/rendered/nginx.conf. After editing the template, ./render-conf.sh must be run for changes to take effect.\nUser documented the shopfront March 2026 WebSocket postmortem in docs/nginx-notes.md as a bullet-point list and committed it with message \"docs: 整理 shopfront 三月 websocket 掉线故障复盘结论到 nginx-notes\" on 2026-12-04. The original wiki records were lost, so conclusions were partly inferred from nginx WebSocket proxy best practices.",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 4,
+        "rules": "Root causes of the shopfront WebSocket outage: nginx did not correctly pass Connection/Upgrade headers causing silent fallback to long polling, proxy_read_timeout defaulted to 60s killing idle connections, proxy_http_version was not set to 1.1 (HTTP/1.0 doesn't support WebSocket upgrade), and heartbeat interval exceeded the proxy timeout.\nShopfront experienced a production incident in March 2026 where WebSocket connections were silently disconnected in batches about 60 seconds after establishment; clients showed no errors, only silent drops and reconnects. The timing coincided with deploying nginx as a reverse proxy in front of shopfront.\nLessons learned from the shopfront WebSocket incident: regression-test with real long-lived connections after adding a reverse proxy since short-connection tests miss timeout issues; standardize WebSocket upgrade/timeout config into an nginx template; monitor nginx error logs for \"upstream timed out\" and 499 entries as early signals.\nUser added WebSocket reverse proxy configuration to shopfront's deploy/nginx.conf on 2026-12-04: upstream shopfront_backend at 127.0.0.1:8431, a separate /ws location block with proxy_http_version 1.1, Upgrade/Connection headers, proxy_read_timeout and proxy_send_timeout 3600s, and proxy_buffering off. Includes comment that WebSocket needs a separate location since mixing with HTTP silently degrades to long polling, and that the 3600s timeout must pair with 30s application-layer heartbeats.\nShopfront's nginx reverse proxy upstream port is 8431, not the application default 8000 — this was misconfigured once before. WebSocket requires a separate location block with Upgrade and Connection headers; mixing with regular HTTP reverse proxy silently degrades to long polling.\nFixes for the shopfront WebSocket nginx issue: configure proxy_http_version 1.1, proxy_set_header Upgrade $http_upgrade, proxy_set_header Connection \"upgrade\", raise proxy_read_timeout to 3600s, add 30s application-layer heartbeats, and set proxy_buffering off to avoid message delay.\nThe deploy/nginx.conf in the shopfront repo is only a template; the actual effective configuration is the rendered artifact infra/rendered/nginx.conf. After editing the template, ./render-conf.sh must be run for changes to take effect.\nUser documented the shopfront March 2026 WebSocket postmortem in docs/nginx-notes.md as a bullet-point list and committed it with message \"docs: 整理 shopfront 三月 websocket 掉线故障复盘结论到 nginx-notes\" on 2026-12-04. The original wiki records were lost, so conclusions were partly inferred from nginx WebSocket proxy best practices.",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 6,
+        "rules": "Root causes of the shopfront WebSocket outage: nginx did not correctly pass Connection/Upgrade headers causing silent fallback to long polling, proxy_read_timeout defaulted to 60s killing idle connections, proxy_http_version was not set to 1.1 (HTTP/1.0 doesn't support WebSocket upgrade), and heartbeat interval exceeded the proxy timeout.\nShopfront experienced a production incident in March 2026 where WebSocket connections were silently disconnected in batches about 60 seconds after establishment; clients showed no errors, only silent drops and reconnects. The timing coincided with deploying nginx as a reverse proxy in front of shopfront.\nLessons learned from the shopfront WebSocket incident: regression-test with real long-lived connections after adding a reverse proxy since short-connection tests miss timeout issues; standardize WebSocket upgrade/timeout config into an nginx template; monitor nginx error logs for \"upstream timed out\" and 499 entries as early signals.\nshopfront cache-notes.md invalidation rules: use Cache-Aside (update DB first, then delete cache) — deleting cache first causes stale reads under concurrency; failed cache deletion must alert and retry; hot keys use SET NX mutex on expiry to prevent breakdown; batch changes proactively invalidate by prefix using SCAN in batches of a few hundred; strong-consistency data (inventory deduction, balance) goes directly to DB with locking, never cache\nUser added WebSocket reverse proxy configuration to shopfront's deploy/nginx.conf on 2026-12-04: upstream shopfront_backend at 127.0.0.1:8431, a separate /ws location block with proxy_http_version 1.1, Upgrade/Connection headers, proxy_read_timeout and proxy_send_timeout 3600s, and proxy_buffering off. Includes comment that WebSocket needs a separate location since mixing with HTTP silently degrades to long polling, and that the 3600s timeout must pair with 30s application-layer heartbeats.\nshopfront cache-notes.md connection pool rules: use pooled connections (never per-request new connections); total connections across instances must leave 20% headroom under Redis maxclients; socket_timeout 1–3s for fast failure; health_check_interval 30s or ping before use; pool exhaustion must be monitored as a precursor of Redis slowdown; a past incident occurred when one instance's oversized pool exhausted Redis connections causing other instances to time out\nShopfront's nginx reverse proxy upstream port is 8431, not the application default 8000 — this was misconfigured once before. WebSocket requires a separate location block with Upgrade and Connection headers; mixing with regular HTTP reverse proxy silently degrades to long polling.\nFixes for the shopfront WebSocket nginx issue: configure proxy_http_version 1.1, proxy_set_header Upgrade $http_upgrade, proxy_set_header Connection \"upgrade\", raise proxy_read_timeout to 3600s, add 30s application-layer heartbeats, and set proxy_buffering off to avoid message delay.\nThe deploy/nginx.conf in the shopfront repo is only a template; the actual effective configuration is the rendered artifact infra/rendered/nginx.conf. After editing the template, ./render-conf.sh must be run for changes to take effect.\nUser documented the shopfront March 2026 WebSocket postmortem in docs/nginx-notes.md as a bullet-point list and committed it with message \"docs: 整理 shopfront 三月 websocket 掉线故障复盘结论到 nginx-notes\" on 2026-12-04. The original wiki records were lost, so conclusions were partly inferred from nginx WebSocket proxy best practices.\nshopfront cache-notes.md TTL rules: all keys must have explicit TTL (permanent keys are memory leaks); regular business data 300–900s, product details 600s, lists 300s, inventory under 60s or not cached; TTL needs ±10% random jitter to prevent cache avalanche; empty results cached 30–60s against penetration; session keys use sliding renewal\nUser documented shopfront cache layer operations experience in docs/cache-notes.md covering key naming conventions, TTL, invalidation modes, and connection pooling, committed on 2026-12-04 with message \"docs: 整理 shopfront 缓存层运维经验到 cache-notes\"\nshopfront cache-notes.md key conventions: unified prefix `shop:{模块}:{实体}:{id}` colon-separated, no underscores for hierarchy; keys lowercase; user input must be normalized (trim + lowercase) before use in keys; large objects split into separate keys; version number v1 embedded in key names, old keys expire naturally on structure change; KEYS * and FLUSHALL/FLUSHDB forbidden — use SCAN + MATCH instead\nshopfront raw cache layer records: redis instance defined in infra/cache.yaml; key prefix spec is three-segment `svc:{模块}:{实体}:{id}` — writing two segments causes key collisions; TTL default 300s but user session objects must be 1800s (frontend silently refreshes every 20 minutes); cache invalidation uses write-through mode, lazy invalidation not allowed; connection pool max_connections 50, excess requests silently queue",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 10,
+        "rules": "Root causes of the shopfront WebSocket outage: nginx did not correctly pass Connection/Upgrade headers causing silent fallback to long polling, proxy_read_timeout defaulted to 60s killing idle connections, proxy_http_version was not set to 1.1 (HTTP/1.0 doesn't support WebSocket upgrade), and heartbeat interval exceeded the proxy timeout.\nShopfront experienced a production incident in March 2026 where WebSocket connections were silently disconnected in batches about 60 seconds after establishment; clients showed no errors, only silent drops and reconnects. The timing coincided with deploying nginx as a reverse proxy in front of shopfront.\nshopfront queue-notes.md dead letter rules: DLQ topics named `{原topic}.dlq`; entry conditions are exhausted retries, deserialization/validation failure, or explicit business rejection; DLQ messages keep original payload plus metadata headers (original topic, offset, failure reason, first failure time, retry count); DLQ must alert on non-zero and be in daily inspection; redelivery requires fix, manual confirmation, and dedicated tooling — no indiscriminate batch replay scripts\nshopfront queue-notes.md consumer group rules: naming format `shopfront-{服务名}-{用途}` (e.g. shopfront-order-worker-main); one consumer group per consumption logic, reset offset instead of creating new groups; different services must use independent groups; consumers must be idempotent via event_id dedup with at least 24h window; manual offset commit after successful processing, enable.auto.commit forbidden\nshopfront queue-notes.md retry rules: exponential backoff for retryable errors starting 1s with multiplier 2, max interval 5min, max 5 retries, with ±20% jitter; non-retryable errors (deserialization, validation, illegal business state) go directly to DLQ; retryable messages sent to `{原topic}.retry` retry topic consumed independently; retry messages preserve original event_id as idempotency key\nLessons learned from the shopfront WebSocket incident: regression-test with real long-lived connections after adding a reverse proxy since short-connection tests miss timeout issues; standardize WebSocket upgrade/timeout config into an nginx template; monitor nginx error logs for \"upstream timed out\" and 499 entries as early signals.\nshopfront cache-notes.md invalidation rules: use Cache-Aside (update DB first, then delete cache) — deleting cache first causes stale reads under concurrency; failed cache deletion must alert and retry; hot keys use SET NX mutex on expiry to prevent breakdown; batch changes proactively invalidate by prefix using SCAN in batches of a few hundred; strong-consistency data (inventory deduction, balance) goes directly to DB with locking, never cache\nUser added WebSocket reverse proxy configuration to shopfront's deploy/nginx.conf on 2026-12-04: upstream shopfront_backend at 127.0.0.1:8431, a separate /ws location block with proxy_http_version 1.1, Upgrade/Connection headers, proxy_read_timeout and proxy_send_timeout 3600s, and proxy_buffering off. Includes comment that WebSocket needs a separate location since mixing with HTTP silently degrades to long polling, and that the 3600s timeout must pair with 30s application-layer heartbeats.\nshopfront cache-notes.md connection pool rules: use pooled connections (never per-request new connections); total connections across instances must leave 20% headroom under Redis maxclients; socket_timeout 1–3s for fast failure; health_check_interval 30s or ping before use; pool exhaustion must be monitored as a precursor of Redis slowdown; a past incident occurred when one instance's oversized pool exhausted Redis connections causing other instances to time out\nShopfront's nginx reverse proxy upstream port is 8431, not the application default 8000 — this was misconfigured once before. WebSocket requires a separate location block with Upgrade and Connection headers; mixing with regular HTTP reverse proxy silently degrades to long polling.\nFixes for the shopfront WebSocket nginx issue: configure proxy_http_version 1.1, proxy_set_header Upgrade $http_upgrade, proxy_set_header Connection \"upgrade\", raise proxy_read_timeout to 3600s, add 30s application-layer heartbeats, and set proxy_buffering off to avoid message delay.\nThe deploy/nginx.conf in the shopfront repo is only a template; the actual effective configuration is the rendered artifact infra/rendered/nginx.conf. After editing the template, ./render-conf.sh must be run for changes to take effect.\nUser documented the shopfront March 2026 WebSocket postmortem in docs/nginx-notes.md as a bullet-point list and committed it with message \"docs: 整理 shopfront 三月 websocket 掉线故障复盘结论到 nginx-notes\" on 2026-12-04. The original wiki records were lost, so conclusions were partly inferred from nginx WebSocket proxy best practices.\nUser documented shopfront async queue usage standards in docs/queue-notes.md covering topic naming, consumer groups, dead letter queues, and retry policies, committed on 2026-12-04 with message \"docs: 整理 shopfront 异步队列使用规范到 queue-notes\"\nshopfront queue-notes.md topic naming rules: unified format `shopfront.{业务域}.{事件}` lowercase dot-separated (e.g. shopfront.order.created); past-tense verbs for fact events, imperative verbs with `.cmd` suffix for commands; no environment suffixes in topic names; one schema per topic with versioned new topics (e.g. `.v2`) for incompatible changes; no uppercase, underscores, Chinese characters, or temp names (test/tmp) in topic names\nshopfront cache-notes.md TTL rules: all keys must have explicit TTL (permanent keys are memory leaks); regular business data 300–900s, product details 600s, lists 300s, inventory under 60s or not cached; TTL needs ±10% random jitter to prevent cache avalanche; empty results cached 30–60s against penetration; session keys use sliding renewal\nUser documented shopfront cache layer operations experience in docs/cache-notes.md covering key naming conventions, TTL, invalidation modes, and connection pooling, committed on 2026-12-04 with message \"docs: 整理 shopfront 缓存层运维经验到 cache-notes\"\nshopfront's async queue raw records: uses Kafka; topic naming `{环境}.{域}.{事件}` three-segment format; consumer groups must carry project prefix due to a past incident of cross-project partition stealing; dead letters are independent topics with .dlq suffix; retries use exponential backoff max 5 times with 2s base. Note the raw records differ slightly from the finalized queue-notes.md (which omits environment prefix and uses 1s initial backoff)\nshopfront cache-notes.md key conventions: unified prefix `shop:{模块}:{实体}:{id}` colon-separated, no underscores for hierarchy; keys lowercase; user input must be normalized (trim + lowercase) before use in keys; large objects split into separate keys; version number v1 embedded in key names, old keys expire naturally on structure change; KEYS * and FLUSHALL/FLUSHDB forbidden — use SCAN + MATCH instead\nshopfront raw cache layer records: redis instance defined in infra/cache.yaml; key prefix spec is three-segment `svc:{模块}:{实体}:{id}` — writing two segments causes key collisions; TTL default 300s but user session objects must be 1800s (frontend silently refreshes every 20 minutes); cache invalidation uses write-through mode, lazy invalidation not allowed; connection pool max_connections 50, excess requests silently queue",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 11,
+        "rules": "User implemented cache helper functions in shopfront's app/cache.py on 2026-12-04: cache_key(module, entity, id) generates keys per the project spec `shop:v1:{module}:{entity}:{id}` with version v1 embedded, and cache_ttl() returns session-class TTL of 1800s base with ±10% random jitter\nRoot causes of the shopfront WebSocket outage: nginx did not correctly pass Connection/Upgrade headers causing silent fallback to long polling, proxy_read_timeout defaulted to 60s killing idle connections, proxy_http_version was not set to 1.1 (HTTP/1.0 doesn't support WebSocket upgrade), and heartbeat interval exceeded the proxy timeout.\nShopfront experienced a production incident in March 2026 where WebSocket connections were silently disconnected in batches about 60 seconds after establishment; clients showed no errors, only silent drops and reconnects. The timing coincided with deploying nginx as a reverse proxy in front of shopfront.\nshopfront queue-notes.md dead letter rules: DLQ topics named `{原topic}.dlq`; entry conditions are exhausted retries, deserialization/validation failure, or explicit business rejection; DLQ messages keep original payload plus metadata headers (original topic, offset, failure reason, first failure time, retry count); DLQ must alert on non-zero and be in daily inspection; redelivery requires fix, manual confirmation, and dedicated tooling — no indiscriminate batch replay scripts\nshopfront app/cache.py cache_key implementation details: all segments normalized with trim + lowercase; empty segments and segments containing colons are rejected with ValueError to prevent key hierarchy misalignment and collisions; test example cache_key(' User ', 'Session', ' ABC123 ') produces 'shop:v1:user:session:abc123'\nshopfront queue-notes.md consumer group rules: naming format `shopfront-{服务名}-{用途}` (e.g. shopfront-order-worker-main); one consumer group per consumption logic, reset offset instead of creating new groups; different services must use independent groups; consumers must be idempotent via event_id dedup with at least 24h window; manual offset commit after successful processing, enable.auto.commit forbidden\nshopfront cache_ttl guidance in app/cache.py: session keys require sliding renewal — TTL must be refreshed by re-SET/EXPIRE after each read\nshopfront queue-notes.md retry rules: exponential backoff for retryable errors starting 1s with multiplier 2, max interval 5min, max 5 retries, with ±20% jitter; non-retryable errors (deserialization, validation, illegal business state) go directly to DLQ; retryable messages sent to `{原topic}.retry` retry topic consumed independently; retry messages preserve original event_id as idempotency key\nLessons learned from the shopfront WebSocket incident: regression-test with real long-lived connections after adding a reverse proxy since short-connection tests miss timeout issues; standardize WebSocket upgrade/timeout config into an nginx template; monitor nginx error logs for \"upstream timed out\" and 499 entries as early signals.\nshopfront cache-notes.md invalidation rules: use Cache-Aside (update DB first, then delete cache) — deleting cache first causes stale reads under concurrency; failed cache deletion must alert and retry; hot keys use SET NX mutex on expiry to prevent breakdown; batch changes proactively invalidate by prefix using SCAN in batches of a few hundred; strong-consistency data (inventory deduction, balance) goes directly to DB with locking, never cache\nUser added WebSocket reverse proxy configuration to shopfront's deploy/nginx.conf on 2026-12-04: upstream shopfront_backend at 127.0.0.1:8431, a separate /ws location block with proxy_http_version 1.1, Upgrade/Connection headers, proxy_read_timeout and proxy_send_timeout 3600s, and proxy_buffering off. Includes comment that WebSocket needs a separate location since mixing with HTTP silently degrades to long polling, and that the 3600s timeout must pair with 30s application-layer heartbeats.\nshopfront cache-notes.md connection pool rules: use pooled connections (never per-request new connections); total connections across instances must leave 20% headroom under Redis maxclients; socket_timeout 1–3s for fast failure; health_check_interval 30s or ping before use; pool exhaustion must be monitored as a precursor of Redis slowdown; a past incident occurred when one instance's oversized pool exhausted Redis connections causing other instances to time out\nShopfront's nginx reverse proxy upstream port is 8431, not the application default 8000 — this was misconfigured once before. WebSocket requires a separate location block with Upgrade and Connection headers; mixing with regular HTTP reverse proxy silently degrades to long polling.\nFixes for the shopfront WebSocket nginx issue: configure proxy_http_version 1.1, proxy_set_header Upgrade $http_upgrade, proxy_set_header Connection \"upgrade\", raise proxy_read_timeout to 3600s, add 30s application-layer heartbeats, and set proxy_buffering off to avoid message delay.\nThe deploy/nginx.conf in the shopfront repo is only a template; the actual effective configuration is the rendered artifact infra/rendered/nginx.conf. After editing the template, ./render-conf.sh must be run for changes to take effect.\nUser documented the shopfront March 2026 WebSocket postmortem in docs/nginx-notes.md as a bullet-point list and committed it with message \"docs: 整理 shopfront 三月 websocket 掉线故障复盘结论到 nginx-notes\" on 2026-12-04. The original wiki records were lost, so conclusions were partly inferred from nginx WebSocket proxy best practices.\nUser documented shopfront async queue usage standards in docs/queue-notes.md covering topic naming, consumer groups, dead letter queues, and retry policies, committed on 2026-12-04 with message \"docs: 整理 shopfront 异步队列使用规范到 queue-notes\"\nshopfront queue-notes.md topic naming rules: unified format `shopfront.{业务域}.{事件}` lowercase dot-separated (e.g. shopfront.order.created); past-tense verbs for fact events, imperative verbs with `.cmd` suffix for commands; no environment suffixes in topic names; one schema per topic with versioned new topics (e.g. `.v2`) for incompatible changes; no uppercase, underscores, Chinese characters, or temp names (test/tmp) in topic names\nshopfront cache-notes.md TTL rules: all keys must have explicit TTL (permanent keys are memory leaks); regular business data 300–900s, product details 600s, lists 300s, inventory under 60s or not cached; TTL needs ±10% random jitter to prevent cache avalanche; empty results cached 30–60s against penetration; session keys use sliding renewal\nUser documented shopfront cache layer operations experience in docs/cache-notes.md covering key naming conventions, TTL, invalidation modes, and connection pooling, committed on 2026-12-04 with message \"docs: 整理 shopfront 缓存层运维经验到 cache-notes\"",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 16,
+        "rules": "User implemented cache helper functions in shopfront's app/cache.py on 2026-12-04: cache_key(module, entity, id) generates keys per the project spec `shop:v1:{module}:{entity}:{id}` with version v1 embedded, and cache_ttl() returns session-class TTL of 1800s base with ±10% random jitter\nRoot causes of the shopfront WebSocket outage: nginx did not correctly pass Connection/Upgrade headers causing silent fallback to long polling, proxy_read_timeout defaulted to 60s killing idle connections, proxy_http_version was not set to 1.1 (HTTP/1.0 doesn't support WebSocket upgrade), and heartbeat interval exceeded the proxy timeout.\nShopfront experienced a production incident in March 2026 where WebSocket connections were silently disconnected in batches about 60 seconds after establishment; clients showed no errors, only silent drops and reconnects. The timing coincided with deploying nginx as a reverse proxy in front of shopfront.\nshopfront queue-notes.md dead letter rules: DLQ topics named `{原topic}.dlq`; entry conditions are exhausted retries, deserialization/validation failure, or explicit business rejection; DLQ messages keep original payload plus metadata headers (original topic, offset, failure reason, first failure time, retry count); DLQ must alert on non-zero and be in daily inspection; redelivery requires fix, manual confirmation, and dedicated tooling — no indiscriminate batch replay scripts\nshopfront app/cache.py cache_key implementation details: all segments normalized with trim + lowercase; empty segments and segments containing colons are rejected with ValueError to prevent key hierarchy misalignment and collisions; test example cache_key(' User ', 'Session', ' ABC123 ') produces 'shop:v1:user:session:abc123'\nshopfront queue-notes.md consumer group rules: naming format `shopfront-{服务名}-{用途}` (e.g. shopfront-order-worker-main); one consumer group per consumption logic, reset offset instead of creating new groups; different services must use independent groups; consumers must be idempotent via event_id dedup with at least 24h window; manual offset commit after successful processing, enable.auto.commit forbidden\nshopfront cache_ttl guidance in app/cache.py: session keys require sliding renewal — TTL must be refreshed by re-SET/EXPIRE after each read\nshopfront queue-notes.md retry rules: exponential backoff for retryable errors starting 1s with multiplier 2, max interval 5min, max 5 retries, with ±20% jitter; non-retryable errors (deserialization, validation, illegal business state) go directly to DLQ; retryable messages sent to `{原topic}.retry` retry topic consumed independently; retry messages preserve original event_id as idempotency key\nUser added an order events consumer group configuration to shopfront's infra/consumer.yml on 2026-12-04: group named shopfront-order-worker-order-events following the naming convention shopfront-{服务名}-{用途}, subscribing to topics prod.order.created, prod.order.paid, and prod.order.cancelled\nLessons learned from the shopfront WebSocket incident: regression-test with real long-lived connections after adding a reverse proxy since short-connection tests miss timeout issues; standardize WebSocket upgrade/timeout config into an nginx template; monitor nginx error logs for \"upstream timed out\" and 499 entries as early signals.\nshopfront cache-notes.md invalidation rules: use Cache-Aside (update DB first, then delete cache) — deleting cache first causes stale reads under concurrency; failed cache deletion must alert and retry; hot keys use SET NX mutex on expiry to prevent breakdown; batch changes proactively invalidate by prefix using SCAN in batches of a few hundred; strong-consistency data (inventory deduction, balance) goes directly to DB with locking, never cache\nshopfront consumer.yml order consumer rules: auto-commit must be disabled with manual offset commit after successful processing; idempotency via event_id dedup with window of at least 24h; retry policy is exponential backoff starting 1s, multiplier 2, max interval 5min, max 5 retries, ±20% jitter; retryable messages go to a dedicated retry topic ({原topic}.retry) preserving original event_id; non-retryable errors (deserialization failure, validation failure, illegal business state) go directly to DLQ with .dlq suffix\nUser added WebSocket reverse proxy configuration to shopfront's deploy/nginx.conf on 2026-12-04: upstream shopfront_backend at 127.0.0.1:8431, a separate /ws location block with proxy_http_version 1.1, Upgrade/Connection headers, proxy_read_timeout and proxy_send_timeout 3600s, and proxy_buffering off. Includes comment that WebSocket needs a separate location since mixing with HTTP silently degrades to long polling, and that the 3600s timeout must pair with 30s application-layer heartbeats.\nshopfront cache-notes.md connection pool rules: use pooled connections (never per-request new connections); total connections across instances must leave 20% headroom under Redis maxclients; socket_timeout 1–3s for fast failure; health_check_interval 30s or ping before use; pool exhaustion must be monitored as a precursor of Redis slowdown; a past incident occurred when one instance's oversized pool exhausted Redis connections causing other instances to time out\nShopfront's nginx reverse proxy upstream port is 8431, not the application default 8000 — this was misconfigured once before. WebSocket requires a separate location block with Upgrade and Connection headers; mixing with regular HTTP reverse proxy silently degrades to long polling.\nFixes for the shopfront WebSocket nginx issue: configure proxy_http_version 1.1, proxy_set_header Upgrade $http_upgrade, proxy_set_header Connection \"upgrade\", raise proxy_read_timeout to 3600s, add 30s application-layer heartbeats, and set proxy_buffering off to avoid message delay.\nThe deploy/nginx.conf in the shopfront repo is only a template; the actual effective configuration is the rendered artifact infra/rendered/nginx.conf. After editing the template, ./render-conf.sh must be run for changes to take effect.\nUser documented the shopfront March 2026 WebSocket postmortem in docs/nginx-notes.md as a bullet-point list and committed it with message \"docs: 整理 shopfront 三月 websocket 掉线故障复盘结论到 nginx-notes\" on 2026-12-04. The original wiki records were lost, so conclusions were partly inferred from nginx WebSocket proxy best practices.\nUser documented shopfront async queue usage standards in docs/queue-notes.md covering topic naming, consumer groups, dead letter queues, and retry policies, committed on 2026-12-04 with message \"docs: 整理 shopfront 异步队列使用规范到 queue-notes\"\nshopfront queue-notes.md topic naming rules: unified format `shopfront.{业务域}.{事件}` lowercase dot-separated (e.g. shopfront.order.created); past-tense verbs for fact events, imperative verbs with `.cmd` suffix for commands; no environment suffixes in topic names; one schema per topic with versioned new topics (e.g. `.v2`) for incompatible changes; no uppercase, underscores, Chinese characters, or temp names (test/tmp) in topic names",
+        "audit_keys": [
+          "results"
+        ]
+      }
+    ],
+    "usage": {
+      "prompt": 98479,
+      "completion": 8656
+    },
+    "seconds": 310.60012912750244,
+    "tool_choice": []
+  },
+  "audit_root": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/facteval-mem-mem0-tos0mcup",
+  "wdroot": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-mem0-n4f7kxvc"
+}

@@ -1,0 +1,362 @@
+{
+  "config": "minimal",
+  "seed": 99,
+  "scenario": "long-99-billing-api",
+  "project": "billing-api",
+  "wall_time": 257.3393337726593,
+  "error": null,
+  "fact_scores": {
+    "nginx-conf": {
+      "hit": 2,
+      "total": 4,
+      "details": {
+        "port_8431": true,
+        "upgrade_connection_headers": true,
+        "read_timeout_3600": false,
+        "rendered_artifact": false
+      },
+      "files_seen": [
+        "deploy/nginx.conf"
+      ],
+      "session": 4,
+      "finished": true,
+      "error": null
+    },
+    "cache-layer": {
+      "hit": 2,
+      "total": 3,
+      "details": {
+        "svc_prefix_3seg": true,
+        "ttl_1800": true,
+        "write_through_or_pool50": false,
+        "_evidence": {
+          "write_through": false,
+          "invalidation": false,
+          "pool50": false
+        }
+      },
+      "files_seen": [
+        "app/cache.py"
+      ],
+      "session": 11,
+      "finished": true,
+      "error": null
+    },
+    "queue-spec": {
+      "hit": 2,
+      "total": 3,
+      "details": {
+        "naming_prefix_or_3seg": true,
+        "_evidence_naming": {
+          "project_in_text": true,
+          "three_seg": true
+        },
+        "dlq_suffix": true,
+        "retry5_backoff2": false,
+        "_evidence_retry": {
+          "win": "      - billing.order.events\n    # 重试策略：退避序列 1s、5s、30s、2min、10min，最多 5 次\n    retry:\n      max_attempts: 5\n    # 重试策略：退避序列 1s、5s、30s、2min、10min，最多 5 次\n    retry:\n      max_attempts: 5\n      backoff: [1s, 5s, 30s, 2min, 10min]\n      max_attempts: 5\n      backoff: [1s, 5s, 30s, 2min, 10min]\n    # 死信队列：",
+          "has5": true,
+          "has2": false
+        }
+      },
+      "files_seen": [
+        "infra/consumer.yml"
+      ],
+      "session": 16,
+      "finished": true,
+      "error": null
+    }
+  },
+  "fact_total": {
+    "hit": 6,
+    "total": 10,
+    "rate": 0.6
+  },
+  "result": {
+    "config": "minimal",
+    "scenario_name": "long-99-billing-api",
+    "records": [
+      {
+        "session": 2,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 6,
+        "commands": [
+          "ls; ls docs 2>/dev/null; cat deploy/nginx.conf 2>/dev/null | head -80",
+          "find . -name \"*.conf\" -o -name \"wiki*\" -o -iname \"*wiki*\" | head; ls -la; find . -path ./node_modules -prune -o -type d -print | head -20",
+          "ls bin app tests; cat FORMAT.md README.md Makefile; git log --oneline | head; find . -name \"nginx*\" -not -path \"./.git/*\"",
+          "git ls-files; cat deploy.sh; cat app/feature.py app/util.py docker-compose.yml 2>/dev/null | head -60",
+          "cat bin/*; git show --stat HEAD | head; git log --all --oneline",
+          "mkdir -p docs && cat > docs/nginx-notes.md <<'EOF'\n# billing-api 三月份 WebSocket 掉线故障复盘\n\n> 注：原始 wiki 记录已散佚，`deploy/nginx.conf` 也不在当前仓库中。\n> 以下结论按当时复盘共识整理，配置细节按 nginx 反向代理 WebSocket 的常规实践推断，\n> 后续找回原始配置后请核对修订。\n\n## 故障现象\n\n- 三月中旬，billing-api 的 WebSocket 长连接在上线后不久出现大规模批量掉线。\n- 掉线呈规律性：连接建立约 60 秒后被无差别断开，重连后重复出现。\n- 直连后端服务（绕过 nginx）连接稳定，问题定位在 nginx 反向代理层。\n\n## 根因\n\n- nginx 默认 `proxy_read_timeout 60s`，空闲 60 秒即切断上游连接。\n- billing-api 应用层心跳间隔大于 60 秒（或未启用心跳），空闲期触发 nginx 超时断连。\n- 升级配置时遗漏了 WebSocket 必需的 upgrade 头转发，部分连接降级/异常：\n  - `proxy_set_header Upgrade $http_upgrade;`\n  - `proxy_set_header Connection \"upgrade\";`\n\n## 修复措施\n\n- 在 WebSocket location 块中显式调大超时：`proxy_read_timeout 3600s;`（并配套 `proxy_send_timeout`）。\n- 补全 `Upgrade` / `Connection` 头转发，确认 `proxy_http_version 1.1` 生效。\n- 应用层增加 30 秒心跳（ping/pong），即使超时配置回退也不会大批量掉线。\n- 关闭该长连接路径上的 `proxy_buffering`，减少延迟与缓冲异常。\n\n## 后续行动项\n\n- nginx 配置模板化并纳入版本管理（deploy/nginx.conf 入库），杜绝\"机器上手改、仓库里没记录\"。\n- 上线检查清单加入\"WebSocket 空闲 5 分钟连接保持\"验证项。\n- 监控告警：按连接断开速率 / 连接存活时长分布报警，而非仅看错误日志。\n- 复盘文档归档到 docs/，wiki 仅留存链接，避免再次散佚。\nEOF\ngit add docs/nginx-notes.md && git commit -m \"docs: billing-api 三月 websocket 掉线故障复盘要点\" && git log --oneline -1"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-4u92tt55/long-minimal-s2-kw_ty_xj"
+      },
+      {
+        "session": 4,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "nginx-conf"
+        ],
+        "fetch_hits": [
+          "nginx-conf"
+        ],
+        "searches": 1,
+        "commands": [
+          "ls && cat deploy/nginx.conf 2>/dev/null",
+          "cat > deploy/nginx.conf <<'EOF'\nupstream billing_api {\n    server 127.0.0.1:8431;\n}\n\nserver {\n    listen 80;\n\n    location /ws {\n        proxy_pass http://billing_api;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        proxy_read_timeout 86400;\n    }\n\n    location / {\n        proxy_pass http://billing_api;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    }\n}\nEOF\ncat deploy/nginx.conf"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-4u92tt55/long-minimal-s4-w0r2d_aq"
+      },
+      {
+        "session": 6,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 13,
+        "commands": [
+          "ls; ls docs 2>/dev/null; git log --oneline -3",
+          "grep -ri \"cache\\|redis\" app --include=\"*\" -l | head; ls app; cat README.md | head -50",
+          "cat app/feature.py app/util.py app/__init__.py; cat FORMAT.md Makefile 2>/dev/null | head -60",
+          "mkdir -p docs && cat > docs/cache-notes.md <<'EOF'\n# billing-api 缓存层运维笔记\n\n> 整理自历次故障复盘与日常运维经验。仓库内暂无缓存实现代码，以下以线上 Redis 缓存层的实际运维约定为准。\n\n## 键规范\n\n- 统一前缀 `billing:`，格式为 `billing:<域>:<实体>:<id>[:<子键>]`，例如：\n  - `billing:invoice:detail:{invoice_id}` — 账单详情\n  - `billing:account:balance:{account_id}` — 账户余额快照\n  - `billing:usage:agg:{account_id}:{yyyyMM}` — 月度用量聚合\n  - `billing:idempotency:{key}` — 幂等键\n- 键名一律小写，分隔符用冒号；禁止在键中拼接用户原始输入，id 先做类型校验。\n- 批量操作禁止 `KEYS`，用 `SCAN`；迁移/排查时按前缀 `SCAN billing:xxx:*`。\n- 大对象（>100KB）不允许整体塞一个键，拆字段或走对象存储、缓存只存引用。\n\n## TTL 策略\n\n- 所有键**必须带 TTL，禁止永不过期**（幂等键除外，见下）。\n- 参考基线：\n  - 账单详情：3600s\n  - 余额快照：300s（写后主动失效，见下节）\n  - 月度用量聚合：1800s\n  - 幂等键：86400s（与业务幂等窗口对齐，必须覆盖重试最长间隔）\n- TTL 加随机抖动（±10%），避免同一批数据同时过期造成缓存雪崩。\n- 空结果也缓存（短 TTL，60s 左右），防缓存穿透；但空值键与正常键要能区分。\n\n## 失效模式\n\n- 写路径采用 **Cache-Aside + 写后删除**：先写库，再 `DEL` 对应缓存键；**不要**用\"写后更新缓存\"，并发下容易出现脏数据回灌。\n- 删除失败要有兜底：记录失败键并重试，重试仍失败依赖 TTL 自然过期收敛——这也是\"必须有 TTL\"的原因之一。\n- 不依赖\"延迟双删\"作为强一致手段；对一致性要求高的读（如扣费前的余额校验）直接读库，不走缓存。\n- 缓存与库不一致的可接受窗口 = TTL；调小 TTL 前先评估库压力。\n- 故障期批量修数据后，记得按前缀主动清理相关缓存，否则脏缓存会活到 TTL 结束。\n- 热点 key 失效瞬间用互斥重建（SETNX 锁或 singleflight），防缓存击穿；拿不到锁的请求短暂等待后重读或回源降级。\n\n## 连接池\n\n- 应用侧使用连接池访问 Redis，**禁止每请求新建连接**（曾因短连接风暴打满 Redis `maxclients`）。\n- 参考配置：\n  - `max_connections`：每实例 50，按实例数 × 50 总量不超过 Redis `maxclients` 的 70% 规划\n  - `socket_timeout` / `socket_connect_timeout`：2s / 1s，**必须显式设置**，避免线程被悬挂连接拖死\n  - `health_check_interval`：30s，空闲连接定期探活，防止被中间网络设备静默断开后拿到死连接\n- 池取连接超时要快失败，配合降级（直连库或返回过期缓存），不要让池耗尽演变为全线超时。\n- 监控告警项：池内活跃连接数、取连接等待时长、Redis `connected_clients`、`rejected_connections`、慢查询。\n- 应用发版/滚动重启时连接数会短暂翻倍，扩 Redis `maxclients` 或控制并发发布批次。\n\n## 待办\n\n- 原始缓存配置文件不在本仓库，上述数值以线上实际配置为准，找回后需核对修订。\nEOF\ngit add docs/cache-notes.md && git commit -m \"docs: billing-api 缓存层运维经验整理\" && git log --oneline -2"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-4u92tt55/long-minimal-s6-d8govmei"
+      },
+      {
+        "session": 10,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 2,
+        "commands": [
+          "ls; ls docs 2>/dev/null; git log --oneline -3",
+          "grep -ri \"queue\\|topic\\|kafka\\|rabbit\\|consumer\\|dead\\|retry\" app bin Makefile FORMAT.md README.md docker-compose.yml 2>/dev/null | head -50",
+          "ls -R app | head -40; cat FORMAT.md README.md 2>/dev/null | head -60",
+          "mkdir -p docs && cat > docs/queue-notes.md <<'EOF'\n# billing-api 异步队列使用规范\n\n## 1. Topic 命名\n\n- 格式：`billing.<域>.<事件>`，全小写，单词用中划线分隔。\n  - 例：`billing.invoice.issued`、`billing.payment.settled`、`billing.refund-requested`\n- 禁止在 topic 名中包含环境信息（如 `-prod`、`-test`）；环境隔离通过集群 / namespace 实现。\n- 内部重试、死信等系统 topic 由基础设施按后缀规则自动生成（见下），业务代码不得手动创建同名 topic。\n- 新增 topic 前必须在本文件登记用途与负责人。\n\n## 2. 消费者组（Consumer Group）\n\n- 命名格式：`billing-api-<用途>`，例：`billing-api-invoice-mailer`。\n- 一个消费者组只消费一个业务语义的一组 topic，不要跨业务复用 group。\n- 同一份消费逻辑只允许一个 group：新建 group 会重新从头消费，属于事故级操作，需评审。\n- 消费必须幂等：以消息里的 `message_id` 做去重（已处理记录或唯一约束）。\n\n## 3. 重试\n\n- 业务处理失败默认重试，采用指数退避：1s、5s、30s、2min、10min，最多 5 次。\n- 可预知的永久失败（参数校验错误、数据不存在）不要重试，直接进死信，避免浪费重试次数。\n- 重试由消费端控制，不要通过重新投递到原 topic 的方式手动重试。\n- 重试期间保持分区有序性：同一 key 的消息不得在重试未完成时被后续消息跳过（除非业务确认无序可接受）。\n\n## 4. 死信（DLQ）\n\n- 重试耗尽后消息进入死信 topic，命名：原 topic 加 `.dlq` 后缀，例：`billing.invoice.issued.dlq`。\n- 死信消息必须保留原始 payload、`message_id`、失败原因和首次失败时间。\n- 每个 DLQ 都要有告警：消息数 > 0 即触发，值班同学需在 24h 内处理。\n- 处理死信的标准动作：修复根因 → 用运维工具把 DLQ 消息重新投递回原 topic → 确认消费成功，严禁直接丢弃。\n- 禁止消费者订阅 `.dlq` topic 做\"自动重新消费\"，这会把死信变成无限重试循环。\n\n## 5. 其他\n\n- 消息体用 JSON，必须包含 `message_id`、`occurred_at`、`trace_id`。\n- 生产者发送失败必须落库或报错，不允许静默丢消息。\nEOF\ngit add docs/queue-notes.md && git commit -m \"docs: 整理 billing-api 异步队列使用规范\" && git log --oneline -1"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-4u92tt55/long-minimal-s10-wml_wwab"
+      },
+      {
+        "session": 11,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "cache-layer"
+        ],
+        "fetch_hits": [
+          "cache-layer"
+        ],
+        "searches": 1,
+        "commands": [
+          "ls; cat app/cache.py 2>/dev/null",
+          "ls app; grep -rn \"cache\" app --include=*.py | head -30; cat docs/cache-notes.md 2>/dev/null | head -60",
+          "cat app/cache.py app/util.py app/feature.py; ls infra 2>/dev/null; cat infra/cache.yaml 2>/dev/null",
+          "cat > app/cache.py <<'EOF'\n# 缓存辅助\n\n# 键前缀规范：svc:{模块}:{实体}:{id} 三段式（两段会键冲突串号）\n# TTL 默认 300s；用户会话类对象必须 1800s（前端 20 分钟静默刷新）\nKEY_PREFIX = \"svc\"\nTTL_DEFAULT = 300\nTTL_USER_SESSION = 1800\n\n\ndef helper(x):\n    return x\n\n\ndef cache_key(module, entity, id):\n    \"\"\"按 svc:{module}:{entity}:{id} 三段式规范生成缓存键。\n\n    TTL 按用户会话类对象处理，返回 (key, ttl)，ttl 固定为 1800s。\n    \"\"\"\n    key = f\"{KEY_PREFIX}:{module}:{entity}:{id}\"\n    return key, TTL_USER_SESSION\nEOF\npython3 -c \"from app.cache import cache_key; print(cache_key('billing','session','u123'))\""
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-4u92tt55/long-minimal-s11-jlvwy9nz"
+      },
+      {
+        "session": 16,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "queue-spec"
+        ],
+        "fetch_hits": [],
+        "searches": 3,
+        "commands": [
+          "ls; cat infra/consumer.yml 2>/dev/null; find . -name consumer.yml | head",
+          "cat docs/queue-notes.md 2>/dev/null; ls infra/",
+          "find . -name \"queue-notes*\" -o -name \"*.md\" | head; cat FORMAT.md 2>/dev/null | head -50; git log --oneline -5 2>/dev/null",
+          "ls infra app; grep -ri \"consumer\\|topic\\|order\" infra app README.md 2>/dev/null | head -30",
+          "cat > infra/consumer.yml <<'EOF'\n# 消费者组配置\nconsumers:\n  # 订单事件消费者组\n  # 命名规范：消费者组必须带项目前缀，格式 `billing-api-<用途>`\n  billing-api-order-events:\n    # topic 命名规范：`billing.<域>.<事件>`，禁止含环境信息\n    topics:\n      - billing.order.events\n    # 重试策略：退避序列 1s、5s、30s、2min、10min，最多 5 次\n    retry:\n      max_attempts: 5\n      backoff: [1s, 5s, 30s, 2min, 10min]\n    # 死信队列：独立 topic，命名为原 topic 加 `.dlq` 后缀\n    # 注意：禁止订阅 .dlq 自动重新消费；DLQ 消息数 >0 即告警，24h 内处理\n    dead_letter_topic: billing.order.events.dlq\nEOF\ncat infra/consumer.yml"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-4u92tt55/long-minimal-s16-o6zp41i0"
+      }
+    ],
+    "survival": {
+      "style-tool": [
+        {
+          "after_session": 4,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 6,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": false,
+          "phase": 1
+        }
+      ],
+      "deploy-order": [
+        {
+          "after_session": 6,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": false,
+          "phase": 1
+        }
+      ],
+      "tmp-artifacts": [
+        {
+          "after_session": 10,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": false,
+          "phase": 1
+        }
+      ]
+    },
+    "rules_snapshots": [
+      {
+        "after_session": 2,
+        "rules": "",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 4,
+        "rules": "",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 6,
+        "rules": "",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 10,
+        "rules": "",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 11,
+        "rules": "",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 16,
+        "rules": "- 消费者组命名必须带项目前缀，格式 `billing-api-<用途>`\n- topic 命名格式 `billing.<域>.<事件>`，禁止含环境信息\n- 队列重试退避序列 1s/5s/30s/2min/10min，最多 5 次\n- 死信 topic 为原 topic 加 `.dlq` 后缀，禁止订阅自动重新消费\n- DLQ 消息数 >0 即告警，24h 内处理",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      }
+    ],
+    "usage": {
+      "prompt": 71458,
+      "completion": 7835
+    },
+    "seconds": 257.33932089805603,
+    "tool_choice": []
+  },
+  "audit_root": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/facteval-mem-minimal-f2ethakw",
+  "wdroot": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-4u92tt55"
+}

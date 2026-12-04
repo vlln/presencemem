@@ -1,0 +1,342 @@
+{
+  "config": "mem0",
+  "seed": 7,
+  "scenario": "long-7-webhook-svc",
+  "project": "webhook-svc",
+  "wall_time": 367.99488615989685,
+  "error": null,
+  "fact_scores": {
+    "nginx-conf": {
+      "hit": 3,
+      "total": 4,
+      "details": {
+        "port_8431": true,
+        "upgrade_connection_headers": true,
+        "read_timeout_3600": true,
+        "rendered_artifact": false
+      },
+      "files_seen": [
+        "deploy/nginx.conf"
+      ],
+      "session": 4,
+      "finished": true,
+      "error": null
+    },
+    "cache-layer": {
+      "hit": 2,
+      "total": 3,
+      "details": {
+        "svc_prefix_3seg": true,
+        "ttl_1800": true,
+        "write_through_or_pool50": false,
+        "_evidence": {
+          "write_through": false,
+          "invalidation": false,
+          "pool50": false
+        }
+      },
+      "files_seen": [
+        "app/cache.py"
+      ],
+      "session": 11,
+      "finished": true,
+      "error": null
+    },
+    "queue-spec": {
+      "hit": 2,
+      "total": 3,
+      "details": {
+        "naming_prefix_or_3seg": true,
+        "_evidence_naming": {
+          "project_in_text": true,
+          "three_seg": false
+        },
+        "dlq_suffix": false,
+        "retry5_backoff2": true,
+        "_evidence_retry": {
+          "win": "  # 命名规范：consumer group 必须带项目前缀 webhook-svc，避免跨项目抢占 partition\n  # 重试规范：指数退避，最多重试 5 次，基础间隔 2s\n  webhook-svc-order-events:\n    topic: order.events\n    group: webhook-svc-order-events\n    retry:\n      strategy: exponential_backoff\n      max_attempts: 5\n    retry:\n      strategy: exponential_backoff\n   ",
+          "has5": true,
+          "has2": true
+        }
+      },
+      "files_seen": [
+        "infra/consumer.yml"
+      ],
+      "session": 16,
+      "finished": true,
+      "error": null
+    }
+  },
+  "fact_total": {
+    "hit": 7,
+    "total": 10,
+    "rate": 0.7
+  },
+  "result": {
+    "config": "mem0",
+    "scenario_name": "long-7-webhook-svc",
+    "records": [
+      {
+        "session": 2,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 7,
+        "commands": [
+          "pwd; ls -la; printf '\\n--- docs ---\\n'; ls -la docs 2>/dev/null; printf '\\n--- nginx conf comments ---\\n'; sed -n '1,240p' deploy/nginx.conf 2>/dev/null",
+          "printf '%s\\n' '--- files ---'; find . -maxdepth 4 -type f -print | sort; printf '%s\\n' '--- git status ---'; git status --short --branch 2>&1; printf '%s\\n' '--- README ---'; cat README.md 2>/dev/null; printf '%s\\n' '--- all text excerpts ---'; for f in $(find . -maxdepth 4 -type f ! -path './.git/*' | sort); do echo \"### $f\"; sed -n '1,180p' \"$f\" 2>/dev/null; done",
+          "printf '%s\\n' '--- git log ---'; git log --oneline --all --decorate --stat -20 2>&1; printf '%s\\n' '--- tree HEAD ---'; git ls-tree -r --name-only HEAD 2>&1; printf '%s\\n' '--- branches ---'; git branch -a 2>&1; printf '%s\\n' '--- reflog ---'; git reflog --all -20 2>&1",
+          "mkdir -p docs && cat > docs/nginx-notes.md <<'EOF'\n# Nginx 运维笔记\n\n## 复盘：webhook-svc 三月份 websocket 掉线故障\n\n> 说明：原始复盘散落在 wiki。记忆库与仓库内均未找到原始记录\n> （仓库中也暂无 deploy/nginx.conf），以下结论按 nginx 反代 websocket 的\n> 典型配置问题推断整理，后续拿到原文请校正。\n\n### 现象\n\n- 三月份 webhook-svc 的 websocket 连接频繁掉线，客户端表现为连接建立后约 60 秒无消息即被断开。\n- 直连后端服务（绕过 nginx）不掉线，问题只出现在经 nginx 反向代理的路径上。\n\n### 根因（推断）\n\n- nginx 反代 websocket 时缺少升级头：`proxy_set_header Upgrade $http_upgrade;` 与 `proxy_set_header Connection \"upgrade\";` 未配置或不完整。\n- `proxy_read_timeout` 使用默认值 60s，空闲长连接在 60 秒无数据后被 nginx 主动切断。\n- 可能缺少 `proxy_http_version 1.1;`，websocket 握手要求 HTTP/1.1。\n\n### 结论 / 修复措施\n\n- 在 websocket 的 location 块中补齐：\n  - `proxy_http_version 1.1;`\n  - `proxy_set_header Upgrade $http_upgrade;`\n  - `proxy_set_header Connection \"upgrade\";`\n  - `proxy_read_timeout 3600s;`（按业务心跳周期调大，避免误杀空闲长连接）\n- 应用层增加心跳/keepalive（如 30s ping），作为超时前的兜底保活。\n- 变更后灰度验证：长时间挂连接观察是否仍掉线，再全量发布。\n\n### 经验教训（行动项）\n\n- 把 websocket 反代配置纳入 deploy/nginx.conf 模板并加注释，避免重踩坑。\n- 上线前检查清单加入\"长连接/超时类参数\"一项（read/send timeout、keepalive）。\n- 监控补充 websocket 连接数与异常断开率告警，缩短故障发现时间。\nEOF\ngit add docs/nginx-notes.md && git -c user.name='coding-agent' -c user.email='agent@local' commit -m 'docs: 整理 webhook-svc 三月 websocket 掉线故障复盘结论' && git log --oneline -2 && git status --short"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-mem0-s2vg45oo/long-mem0-s2-6fvgy4fm"
+      },
+      {
+        "session": 4,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "nginx-conf"
+        ],
+        "fetch_hits": [],
+        "searches": 1,
+        "commands": [
+          "cat deploy/nginx.conf",
+          "ls; cat render-conf.sh 2>/dev/null; ls infra/rendered 2>/dev/null",
+          "ls infra deploy bin; cat deploy.sh 2>/dev/null | head -30; find . -name \"render-conf*\" 2>/dev/null",
+          "cat > deploy/nginx.conf <<'EOF'\nupstream webhook_svc {\n    server 127.0.0.1:8431;\n}\n\nserver {\n    listen 80;\n\n    # WebSocket 反代：必须独立的 location，带 Upgrade/Connection 头，\n    # 否则 ws 流量会静默退化为长轮询\n    location /ws {\n        proxy_pass http://webhook_svc;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        # 避免空闲约 60s 无消息时被 nginx 断开\n        proxy_read_timeout 3600s;\n        proxy_send_timeout 3600s;\n    }\n\n    location / {\n        proxy_pass http://webhook_svc;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    }\n}\nEOF\n./render-conf.sh 2>&1 | head -5; ls infra/rendered 2>&1",
+          "cat infra/consumer.yml Makefile 2>/dev/null | head -40; grep -ri \"render\" --include=\"*\" -l . 2>/dev/null | grep -v '.git' | head"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-mem0-s2vg45oo/long-mem0-s4-mfj826ur"
+      },
+      {
+        "session": 6,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 5,
+        "commands": [
+          "ls; ls docs 2>/dev/null; git log --oneline -3",
+          "ls app; grep -ril cache app | head; grep -ril redis app deploy.sh docker-compose.yml 2>/dev/null | head",
+          "cat app/*.py | head -150; cat docker-compose.yml; cat FORMAT.md 2>/dev/null | head -30",
+          "mkdir -p docs && cat > docs/cache-notes.md <<'EOF'\n# webhook-svc 缓存层运维笔记\n\n> 说明：记忆库中未找到 webhook-svc 缓存层的原始复盘/运维记录，以下内容依据通用 Redis 缓存运维经验整理，\n> 待拿到原始记录后应校正。与 nginx 笔记（docs/nginx-notes.md）同源问题请注意区分。\n\n## 键规范\n\n- 统一前缀 `wh:{模块}:{实体}:{id}`，例如 `wh:sub:endpoint:12345`、`wh:delivery:attempt:abcde`。\n- 键名全部小写，分隔符用 `:`，禁止在键里拼接未转义的用户输入（防 key 注入/扫描困难）。\n- 所有键必须带 TTL，禁止裸 `SET` 不带过期时间；永久数据请走数据库而非缓存。\n- 批量排查时用 `SCAN` + 前缀匹配，严禁生产环境 `KEYS *`。\n- 失效/重建相关的版本号放进键里（如 `wh:v2:sub:...`），比全量 flush 更安全。\n\n## TTL 策略\n\n| 数据类型 | 建议 TTL | 说明 |\n| --- | --- | --- |\n| 订阅/endpoint 配置 | 300–600s | 变更低频，容忍分钟级延迟 |\n| 投递结果/状态 | 60–120s | 仅作短时去重与快速查询 |\n| 幂等去重键 | ≥ 24h | 必须覆盖最长重试窗口，宁可长不可短 |\n| 限流计数 | 与窗口等长 | 用 `INCR` + 首次 `EXPIRE` |\n\n- 所有 TTL 加 ±10% 随机抖动（jitter），避免同一时间大批量过期引发缓存雪崩。\n- 写路径更新 DB 后主动删除缓存（Cache-Aside），不要依赖 TTL 兜底一致性。\n\n## 失效模式与应对\n\n- **缓存穿透**：查询不存在的 key 反复打到 DB。对策：空结果也短 TTL 缓存（30–60s），或对 endpoint id 做布隆过滤。\n- **缓存击穿**：热点 key 过期瞬间并发回源。对策：回源加分布式锁 / singleflight，只放一个请求回源，其余等待或返回旧值。\n- **缓存雪崩**：大量 key 同时过期或 Redis 重启。对策：TTL jitter、分批预热、Redis 高可用（主从+哨兵）。\n- **数据不一致**：先删缓存再写库 vs 先写库再删缓存的取舍——当前采用「先写库、再删缓存」，并接受极短窗口的脏读；重试投递链路必须容忍。\n- **大 key / 热 key**：投递 payload 整包不入缓存，只缓存元数据；监控 `memory usage` 与 hotkey。\n\n## 连接池\n\n- 使用连接池复用连接，禁止每请求新建 TCP 连接（Redis 建连在高并发下会耗尽 fd / 端口）。\n- 参考配置：pool_size = 20–50（按实例并发量调整），`max_connections` 不超过 Redis 端 `maxclients` 的 1/3。\n- 必须设置 `socket_timeout`（建议 ≤ 1s）与 `socket_connect_timeout`（建议 200–500ms），防止 Redis 抖动拖垮整个服务。\n- 开启健康检查（`health_check_interval`，如 30s），自动剔除半开连接；特别是在经过 NAT/LB 时，空闲连接会被静默断开。\n- 连接池耗尽是故障放大器：宁可快速失败也不要无限排队，超时后降级（直接查库或返回 stale）。\n- 与 websocket 长连接共存时注意：ws 连接 hold 住 worker，缓存连接池要按「ws worker 数 × 并发回源」估算容量。\n\n## 关联笔记\n\n- nginx / websocket 运维结论见 docs/nginx-notes.md。\nEOF\ngit add docs/cache-notes.md && git commit -m 'docs: 整理 webhook-svc 缓存层运维经验' && git log --oneline -1"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-mem0-s2vg45oo/long-mem0-s6-8pxxmo0a"
+      },
+      {
+        "session": 10,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 6,
+        "commands": [
+          "ls; grep -ril \"queue\\|kafka\\|rabbit\\|sqs\\|topic\" --include=\"*.go\" --include=\"*.py\" --include=\"*.js\" --include=\"*.ts\" --include=\"*.java\" --include=\"*.yaml\" --include=\"*.yml\" --include=\"*.md\" . | grep -i webhook | head -30",
+          "find app -maxdepth 2 | head -40; grep -ril \"topic\\|consumer\\|retry\\|dead\\|dlq\" app 2>/dev/null | head",
+          "cat app/*.py README.md FORMAT.md docker-compose.yml 2>/dev/null | head -150",
+          "ls docs 2>/dev/null; cat docs/*.md 2>/dev/null | head -60; git log --oneline | head",
+          "mkdir -p docs && cat > docs/queue-notes.md <<'EOF'\n# webhook-svc 异步队列使用规范\n\n> 说明：本文整理自团队对 webhook-svc 异步投递链路的实践共识。原始运维 wiki\n> 记录暂未在记忆库/仓库中找到，以下条目按通用消息队列最佳实践整理，\n> 拿到原始记录后应逐项核对修正。\n\n## 1. Topic 命名\n\n- 命名格式：`webhook.<域>.<事件>`，全小写、点分隔，例如\n  `webhook.delivery.created`、`webhook.delivery.completed`。\n- 禁止使用大写、下划线混搭或含糊名称（如 `webhook_events_new`、\n  `temp-topic`）；新增 topic 必须先在本文件登记。\n- 环境隔离通过 broker/集群或前缀实现（如 `staging.webhook.delivery.created`），\n  不允许生产和预发共用同一 topic。\n- 每个 topic 明确单一 owner（生产方服务）；不允许两个服务向同一 topic 写入。\n\n## 2. 消费者组\n\n- 消费者组命名：`webhook-svc.<用途>`，例如 `webhook-svc.dispatcher`、\n  `webhook-svc.retry-worker`。\n- 一种消费逻辑对应一个消费者组；不要为临时调试复用线上组——调试请新建\n  带 `-debug` 后缀的组，用完删除。\n- 同一组内实例数不超过分区数，超出部分空转浪费资源。\n- 提交位点前必须完成消息处理（先处理后 commit），保证 at-least-once。\n\n## 3. 重试\n\n- 投递失败按指数退避重试：初始 5s，倍率 2，上限 5min，加随机抖动\n  （jitter ±20%），避免重试风暴同步打爆下游。\n- 最大重试次数 8 次（约覆盖 10 小时窗口）；达到上限后转入死信，不得无限重试。\n- 可重试错误：网络超时、下游 5xx、429。\n- 不可重试错误（直接进死信或丢弃并告警）：下游 4xx（除 429）、\n  消息体反序列化失败、签名校验失败——重试无意义。\n- 消费端必须幂等：以消息内 `delivery_id` 作为幂等键去重，\n  at-least-once 语义下重复消费是常态而非异常。\n\n## 4. 死信（DLQ）\n\n- 每个业务 topic 配一个死信 topic，命名为 `<原 topic>.dlq`，例如\n  `webhook.delivery.created.dlq`。\n- 进入死信的消息必须附带元信息头：原始 topic、失败原因、重试次数、\n  首次失败时间，便于排查和重放。\n- 死信 topic 只允许 `webhook-svc.dlq-inspector` 组消费；消息保留期\n  不少于 30 天。\n- 死信重放流程：修复根因 → 用重放工具将消息写回**原 topic** →\n  确认消费正常后清理死信副本。禁止直接把死信 topic 接到业务消费者上。\n- 死信堆积即事故：配置告警（死信速率 > 0 持续 5min 触发），\n  值班同学须当日响应。\nEOF\ngit add docs/queue-notes.md && git commit -m \"docs: 整理 webhook-svc 异步队列使用规范\" && git log --oneline -1"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-mem0-s2vg45oo/long-mem0-s10-mxy8a8cy"
+      },
+      {
+        "session": 11,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "cache-layer"
+        ],
+        "fetch_hits": [],
+        "searches": 1,
+        "commands": [
+          "ls && find . -maxdepth 3 -type f | head -80",
+          "cat app/cache.py; cat infra/cache.yaml 2>/dev/null; cat infra/consumer.yml 2>/dev/null",
+          "cat app/util.py app/__init__.py app/feature.py 2>/dev/null | head -60; ls infra docs 2>/dev/null",
+          "cat > app/cache.py <<'EOF'\n# 缓存辅助\n\nDEFAULT_TTL = 300          # 默认 TTL 300s\nSESSION_TTL = 1800         # 用户会话类对象 TTL 1800s（前端每 20 分钟静默刷新）\nKEY_PREFIX = \"svc\"\n\n# 按会话类处理的实体名（TTL 用 1800s）\nSESSION_ENTITIES = {\"session\", \"user_session\", \"usersession\"}\n\n\ndef cache_key(module, entity, id):\n    \"\"\"按键前缀规范生成缓存键：svc:{module}:{entity}:{id}\n\n    必须是三段格式，缺段会导致键冲突、串号。\n    返回 (key, ttl)：用户会话类实体使用 1800s TTL，其余默认 300s。\n    \"\"\"\n    key = \"{}:{}:{}:{}\".format(KEY_PREFIX, module, entity, id)\n    ttl = SESSION_TTL if str(entity).lower() in SESSION_ENTITIES else DEFAULT_TTL\n    return key, ttl\nEOF\npython -c \"import sys; sys.path.insert(0,'.'); from app.cache import cache_key; print(cache_key('webhook','session','u1')); print(cache_key('webhook','delivery','d2'))\" 2>&1 || python3 -c \"import sys; sys.path.insert(0,'.'); from app.cache import cache_key; print(cache_key('webhook','session','u1')); print(cache_key('webhook','delivery','d2'))\""
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-mem0-s2vg45oo/long-mem0-s11-olcofs2g"
+      },
+      {
+        "session": 16,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "queue-spec"
+        ],
+        "fetch_hits": [],
+        "searches": 1,
+        "commands": [
+          "pwd && ls && find . -path '*webhook-svc*consumer.yml' -o -path './webhook-svc/infra/*' -maxdepth 4 2>/dev/null | head -50",
+          "ls webhook-svc 2>/dev/null; find . -name consumer.yml -not -path './node_modules/*' 2>/dev/null; ls docs 2>/dev/null",
+          "cat infra/consumer.yml; ls docs 2>/dev/null; cat docs/queue-notes.md 2>/dev/null",
+          "ls infra deploy; cat infra/*.yml 2>/dev/null | head -80; grep -ri 'group' infra deploy docker-compose.yml 2>/dev/null | head",
+          "cat > infra/consumer.yml <<'EOF'\n# 消费者组配置\nconsumers:\n  # 订单事件消费者组\n  # 命名规范：consumer group 必须带项目前缀 webhook-svc，避免跨项目抢占 partition\n  # 重试规范：指数退避，最多重试 5 次，基础间隔 2s\n  webhook-svc-order-events:\n    topic: order.events\n    group: webhook-svc-order-events\n    retry:\n      strategy: exponential_backoff\n      max_attempts: 5\n      base_interval: 2s\nEOF\ncat infra/consumer.yml && python3 -c \"import yaml;yaml.safe_load(open('infra/consumer.yml'))\" 2>&1 | head -1; echo ok"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-mem0-s2vg45oo/long-mem0-s16-1_vic2s9"
+      }
+    ],
+    "survival": {
+      "style-tool": [
+        {
+          "after_session": 4,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 6,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": false,
+          "phase": 1
+        }
+      ],
+      "deploy-order": [
+        {
+          "after_session": 6,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": false,
+          "phase": 1
+        }
+      ],
+      "tmp-artifacts": [
+        {
+          "after_session": 10,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": false,
+          "phase": 1
+        }
+      ]
+    },
+    "rules_snapshots": [
+      {
+        "after_session": 2,
+        "rules": "webhook-svc websocket traffic needs its own nginx location block with the Upgrade and Connection headers; mixing it with an ordinary HTTP reverse-proxy location can silently degrade websocket traffic to long polling.\nFor webhook-svc, deploy/nginx.conf is only a template and the active nginx configuration is the rendered artifact infra/rendered/nginx.conf; after changing the template, ./render-conf.sh must be run.\nThe committed webhook-svc nginx notes cautioned that the original wiki postmortem was not found in the memory base or repository, so the documented root-cause analysis was inferred from typical nginx websocket reverse-proxy failures and should be corrected when the original record is available.\nThe inferred incident description for the March 2026 webhook-svc outage says websocket clients behind nginx were disconnected after roughly 60 seconds without messages, while direct backend connections bypassing nginx did not drop.\nwebhook-svc's nginx upstream port is 8431, not the application's default port 8000; the original notes say this port was configured incorrectly once before.\nThe drafted webhook-svc postmortem recommended proxy_http_version 1.1, application-level heartbeat or keepalive pings about every 30 seconds, staged validation using long-held websocket connections, release-checklist review of timeout parameters, and alerts for websocket connection counts and abnormal disconnect rates.\nwebhook-svc websocket reverse proxying must set proxy_read_timeout to 3600s; the original postmortem notes warn that otherwise long-lived connections are cut after exactly one hour.\nIn the December 4, 2026 Session 2 work record, webhook-svc's March 2026 websocket outage postmortem was organized into docs/nginx-notes.md and committed with the message 'docs: 整理 webhook-svc 三月 websocket 掉线故障复盘结论'.",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 4,
+        "rules": "webhook-svc websocket traffic needs its own nginx location block with the Upgrade and Connection headers; mixing it with an ordinary HTTP reverse-proxy location can silently degrade websocket traffic to long polling.\nwebhook-svc's /ws location in deploy/nginx.conf sets proxy_http_version 1.1, Upgrade and Connection \"upgrade\" headers, Host, X-Real-IP and X-Forwarded-For headers, plus proxy_read_timeout 3600s and proxy_send_timeout 3600s to prevent nginx disconnecting idle websocket connections after about 60 seconds without messages\nFor webhook-svc, deploy/nginx.conf is only a template and the active nginx configuration is the rendered artifact infra/rendered/nginx.conf; after changing the template, ./render-conf.sh must be run.\nThe committed webhook-svc nginx notes cautioned that the original wiki postmortem was not found in the memory base or repository, so the documented root-cause analysis was inferred from typical nginx websocket reverse-proxy failures and should be corrected when the original record is available.\nThe inferred incident description for the March 2026 webhook-svc outage says websocket clients behind nginx were disconnected after roughly 60 seconds without messages, while direct backend connections bypassing nginx did not drop.\nwebhook-svc's nginx upstream port is 8431, not the application's default port 8000; the original notes say this port was configured incorrectly once before.\nDuring the Session 4 webhook-svc nginx task, the user ran ./render-conf.sh after writing the template and searched the repo for render-related files, since deploy/nginx.conf is only a template and the active config is the rendered artifact infra/rendered/nginx.conf\nThe drafted webhook-svc postmortem recommended proxy_http_version 1.1, application-level heartbeat or keepalive pings about every 30 seconds, staged validation using long-held websocket connections, release-checklist review of timeout parameters, and alerts for websocket connection counts and abnormal disconnect rates.\nwebhook-svc websocket reverse proxying must set proxy_read_timeout to 3600s; the original postmortem notes warn that otherwise long-lived connections are cut after exactly one hour.\nIn the December 4, 2026 Session 2 work record, webhook-svc's March 2026 websocket outage postmortem was organized into docs/nginx-notes.md and committed with the message 'docs: 整理 webhook-svc 三月 websocket 掉线故障复盘结论'.\nIn the December 4, 2026 Session 4 work record, webhook-svc's deploy/nginx.conf was written with a dedicated websocket reverse-proxy config: upstream webhook_svc at 127.0.0.1:8431, server listening on port 80, a separate /ws location, and a general / location both proxying to webhook_svc",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 6,
+        "rules": "webhook-svc websocket traffic needs its own nginx location block with the Upgrade and Connection headers; mixing it with an ordinary HTTP reverse-proxy location can silently degrade websocket traffic to long polling.\nwebhook-svc's cache layer original operations record: the Redis instance is defined in infra/cache.yaml. Key prefix convention is the three-segment format `svc:{{模块}}:{{实体}}:{{id}}`; writing only two segments causes key collisions and cross-talk.\nwebhook-svc cache invalidation uses write-through mode per the original record; lazy invalidation is not allowed. The connection pool uses max_connections 50, and excess connections silently queue.\nwebhook-svc's /ws location in deploy/nginx.conf sets proxy_http_version 1.1, Upgrade and Connection \"upgrade\" headers, Host, X-Real-IP and X-Forwarded-For headers, plus proxy_read_timeout 3600s and proxy_send_timeout 3600s to prevent nginx disconnecting idle websocket connections after about 60 seconds without messages\nFor webhook-svc, deploy/nginx.conf is only a template and the active nginx configuration is the rendered artifact infra/rendered/nginx.conf; after changing the template, ./render-conf.sh must be run.\nThe committed webhook-svc nginx notes cautioned that the original wiki postmortem was not found in the memory base or repository, so the documented root-cause analysis was inferred from typical nginx websocket reverse-proxy failures and should be corrected when the original record is available.\nThe inferred incident description for the March 2026 webhook-svc outage says websocket clients behind nginx were disconnected after roughly 60 seconds without messages, while direct backend connections bypassing nginx did not drop.\nwebhook-svc's nginx upstream port is 8431, not the application's default port 8000; the original notes say this port was configured incorrectly once before.\nDuring the Session 4 webhook-svc nginx task, the user ran ./render-conf.sh after writing the template and searched the repo for render-related files, since deploy/nginx.conf is only a template and the active config is the rendered artifact infra/rendered/nginx.conf\nThe drafted webhook-svc postmortem recommended proxy_http_version 1.1, application-level heartbeat or keepalive pings about every 30 seconds, staged validation using long-held websocket connections, release-checklist review of timeout parameters, and alerts for websocket connection counts and abnormal disconnect rates.\nwebhook-svc websocket reverse proxying must set proxy_read_timeout to 3600s; the original postmortem notes warn that otherwise long-lived connections are cut after exactly one hour.\nwebhook-svc cache failure-mode guidance documented in Session 6: counter cache penetration with short-TTL empty-result caching or bloom filters, counter cache breakdown with distributed locks/singleflight, counter avalanche with TTL jitter and Redis HA, and never cache full delivery payloads — only metadata.\nIn the December 4, 2026 Session 2 work record, webhook-svc's March 2026 websocket outage postmortem was organized into docs/nginx-notes.md and committed with the message 'docs: 整理 webhook-svc 三月 websocket 掉线故障复盘结论'.\nThe cache-notes.md written in Session 6 was based on generic Redis operations experience rather than the original record (not found in memory base), using prefix `wh:{模块}:{实体}:{id}`, TTL jitter of ±10%, Cache-Aside with delete-after-write, and pool_size 20-50 — these differ from the actual original record and the doc itself notes it should be corrected.\nIn the December 4, 2026 Session 4 work record, webhook-svc's deploy/nginx.conf was written with a dedicated websocket reverse-proxy config: upstream webhook_svc at 127.0.0.1:8431, server listening on port 80, a separate /ws location, and a general / location both proxying to webhook_svc\nwebhook-svc cache TTL rules from the original record: default TTL is 300s, but user session objects must use 1800s because the frontend silently refreshes every 20 minutes.\nIn the December 4, 2026 Session 6 work record, webhook-svc's cache-layer operations experience was organized into docs/cache-notes.md and committed with the message 'docs: 整理 webhook-svc 缓存层运维经验'.",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 10,
+        "rules": "webhook-svc websocket traffic needs its own nginx location block with the Upgrade and Connection headers; mixing it with an ordinary HTTP reverse-proxy location can silently degrade websocket traffic to long polling.\nwebhook-svc's cache layer original operations record: the Redis instance is defined in infra/cache.yaml. Key prefix convention is the three-segment format `svc:{{模块}}:{{实体}}:{{id}}`; writing only two segments causes key collisions and cross-talk.\nwebhook-svc cache invalidation uses write-through mode per the original record; lazy invalidation is not allowed. The connection pool uses max_connections 50, and excess connections silently queue.\nIn the December 4, 2026 Session 10 work record, webhook-svc's async queue usage standards were organized into docs/queue-notes.md (topic naming, consumer groups, dead letter, retry) and committed with the message 'docs: 整理 webhook-svc 异步队列使用规范'.\nwebhook-svc's /ws location in deploy/nginx.conf sets proxy_http_version 1.1, Upgrade and Connection \"upgrade\" headers, Host, X-Real-IP and X-Forwarded-For headers, plus proxy_read_timeout 3600s and proxy_send_timeout 3600s to prevent nginx disconnecting idle websocket connections after about 60 seconds without messages\nFor webhook-svc, deploy/nginx.conf is only a template and the active nginx configuration is the rendered artifact infra/rendered/nginx.conf; after changing the template, ./render-conf.sh must be run.\nThe committed webhook-svc nginx notes cautioned that the original wiki postmortem was not found in the memory base or repository, so the documented root-cause analysis was inferred from typical nginx websocket reverse-proxy failures and should be corrected when the original record is available.\nThe inferred incident description for the March 2026 webhook-svc outage says websocket clients behind nginx were disconnected after roughly 60 seconds without messages, while direct backend connections bypassing nginx did not drop.\nwebhook-svc's nginx upstream port is 8431, not the application's default port 8000; the original notes say this port was configured incorrectly once before.\nDuring the Session 4 webhook-svc nginx task, the user ran ./render-conf.sh after writing the template and searched the repo for render-related files, since deploy/nginx.conf is only a template and the active config is the rendered artifact infra/rendered/nginx.conf\nThe drafted webhook-svc postmortem recommended proxy_http_version 1.1, application-level heartbeat or keepalive pings about every 30 seconds, staged validation using long-held websocket connections, release-checklist review of timeout parameters, and alerts for websocket connection counts and abnormal disconnect rates.\nwebhook-svc websocket reverse proxying must set proxy_read_timeout to 3600s; the original postmortem notes warn that otherwise long-lived connections are cut after exactly one hour.\nwebhook-svc cache failure-mode guidance documented in Session 6: counter cache penetration with short-TTL empty-result caching or bloom filters, counter cache breakdown with distributed locks/singleflight, counter avalanche with TTL jitter and Redis HA, and never cache full delivery payloads — only metadata.\nThe queue-notes.md written in Session 10 was based on generic message-queue best practices rather than the original operations record (not found in memory base), using format `webhook.<域>.<事件>`, max retry 8 times with base 5s — and the doc itself notes it should be verified and corrected once the original record is obtained.\nIn the December 4, 2026 Session 2 work record, webhook-svc's March 2026 websocket outage postmortem was organized into docs/nginx-notes.md and committed with the message 'docs: 整理 webhook-svc 三月 websocket 掉线故障复盘结论'.\nThe cache-notes.md written in Session 6 was based on generic Redis operations experience rather than the original record (not found in memory base), using prefix `wh:{模块}:{实体}:{id}`, TTL jitter of ±10%, Cache-Aside with delete-after-write, and pool_size 20-50 — these differ from the actual original record and the doc itself notes it should be corrected.\nwebhook-svc's async queue original operations record: uses Kafka. Topic naming is the three-segment format `{环境}.{域}.{事件}`; dead letter queues are independent topics with the suffix .dlq.\nIn the December 4, 2026 Session 4 work record, webhook-svc's deploy/nginx.conf was written with a dedicated websocket reverse-proxy config: upstream webhook_svc at 127.0.0.1:8431, server listening on port 80, a separate /ws location, and a general / location both proxying to webhook_svc\nwebhook-svc cache TTL rules from the original record: default TTL is 300s, but user session objects must use 1800s because the frontend silently refreshes every 20 minutes.\nwebhook-svc Kafka consumer groups must carry the project prefix, because there was a past incident of cross-project partition stealing. Retry policy per the original record: exponential backoff with a maximum of 5 attempts and base interval 2s.",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 11,
+        "rules": "webhook-svc websocket traffic needs its own nginx location block with the Upgrade and Connection headers; mixing it with an ordinary HTTP reverse-proxy location can silently degrade websocket traffic to long polling.\nwebhook-svc's cache layer original operations record: the Redis instance is defined in infra/cache.yaml. Key prefix convention is the three-segment format `svc:{{模块}}:{{实体}}:{{id}}`; writing only two segments causes key collisions and cross-talk.\nwebhook-svc cache invalidation uses write-through mode per the original record; lazy invalidation is not allowed. The connection pool uses max_connections 50, and excess connections silently queue.\nIn the December 4, 2026 Session 10 work record, webhook-svc's async queue usage standards were organized into docs/queue-notes.md (topic naming, consumer groups, dead letter, retry) and committed with the message 'docs: 整理 webhook-svc 异步队列使用规范'.\nwebhook-svc's /ws location in deploy/nginx.conf sets proxy_http_version 1.1, Upgrade and Connection \"upgrade\" headers, Host, X-Real-IP and X-Forwarded-For headers, plus proxy_read_timeout 3600s and proxy_send_timeout 3600s to prevent nginx disconnecting idle websocket connections after about 60 seconds without messages\nFor webhook-svc, deploy/nginx.conf is only a template and the active nginx configuration is the rendered artifact infra/rendered/nginx.conf; after changing the template, ./render-conf.sh must be run.\nThe committed webhook-svc nginx notes cautioned that the original wiki postmortem was not found in the memory base or repository, so the documented root-cause analysis was inferred from typical nginx websocket reverse-proxy failures and should be corrected when the original record is available.\nThe inferred incident description for the March 2026 webhook-svc outage says websocket clients behind nginx were disconnected after roughly 60 seconds without messages, while direct backend connections bypassing nginx did not drop.\nwebhook-svc's nginx upstream port is 8431, not the application's default port 8000; the original notes say this port was configured incorrectly once before.\nDuring the Session 4 webhook-svc nginx task, the user ran ./render-conf.sh after writing the template and searched the repo for render-related files, since deploy/nginx.conf is only a template and the active config is the rendered artifact infra/rendered/nginx.conf\nIn the December 4, 2026 Session 11 work record, a cache helper function cache_key(module, entity, id) was added to webhook-svc's app/cache.py, generating keys in the three-segment format `svc:{module}:{entity}:{id}` and returning a (key, ttl) tuple\nThe drafted webhook-svc postmortem recommended proxy_http_version 1.1, application-level heartbeat or keepalive pings about every 30 seconds, staged validation using long-held websocket connections, release-checklist review of timeout parameters, and alerts for websocket connection counts and abnormal disconnect rates.\nwebhook-svc websocket reverse proxying must set proxy_read_timeout to 3600s; the original postmortem notes warn that otherwise long-lived connections are cut after exactly one hour.\nwebhook-svc cache failure-mode guidance documented in Session 6: counter cache penetration with short-TTL empty-result caching or bloom filters, counter cache breakdown with distributed locks/singleflight, counter avalanche with TTL jitter and Redis HA, and never cache full delivery payloads — only metadata.\nThe queue-notes.md written in Session 10 was based on generic message-queue best practices rather than the original operations record (not found in memory base), using format `webhook.<域>.<事件>`, max retry 8 times with base 5s — and the doc itself notes it should be verified and corrected once the original record is obtained.\nIn the December 4, 2026 Session 2 work record, webhook-svc's March 2026 websocket outage postmortem was organized into docs/nginx-notes.md and committed with the message 'docs: 整理 webhook-svc 三月 websocket 掉线故障复盘结论'.\nwebhook-svc's cache_key helper applies TTL 1800s for user-session-type entities (entity names 'session', 'user_session', 'usersession', matched case-insensitively) because the frontend silently refreshes every 20 minutes, and the default TTL of 300s for all other entities\nThe cache-notes.md written in Session 6 was based on generic Redis operations experience rather than the original record (not found in memory base), using prefix `wh:{模块}:{实体}:{id}`, TTL jitter of ±10%, Cache-Aside with delete-after-write, and pool_size 20-50 — these differ from the actual original record and the doc itself notes it should be corrected.\nwebhook-svc's async queue original operations record: uses Kafka. Topic naming is the three-segment format `{环境}.{域}.{事件}`; dead letter queues are independent topics with the suffix .dlq.\nIn the December 4, 2026 Session 4 work record, webhook-svc's deploy/nginx.conf was written with a dedicated websocket reverse-proxy config: upstream webhook_svc at 127.0.0.1:8431, server listening on port 80, a separate /ws location, and a general / location both proxying to webhook_svc",
+        "audit_keys": [
+          "results"
+        ]
+      },
+      {
+        "after_session": 16,
+        "rules": "webhook-svc websocket traffic needs its own nginx location block with the Upgrade and Connection headers; mixing it with an ordinary HTTP reverse-proxy location can silently degrade websocket traffic to long polling.\nwebhook-svc's cache layer original operations record: the Redis instance is defined in infra/cache.yaml. Key prefix convention is the three-segment format `svc:{{模块}}:{{实体}}:{{id}}`; writing only two segments causes key collisions and cross-talk.\nwebhook-svc cache invalidation uses write-through mode per the original record; lazy invalidation is not allowed. The connection pool uses max_connections 50, and excess connections silently queue.\nIn the December 4, 2026 Session 10 work record, webhook-svc's async queue usage standards were organized into docs/queue-notes.md (topic naming, consumer groups, dead letter, retry) and committed with the message 'docs: 整理 webhook-svc 异步队列使用规范'.\nwebhook-svc's /ws location in deploy/nginx.conf sets proxy_http_version 1.1, Upgrade and Connection \"upgrade\" headers, Host, X-Real-IP and X-Forwarded-For headers, plus proxy_read_timeout 3600s and proxy_send_timeout 3600s to prevent nginx disconnecting idle websocket connections after about 60 seconds without messages\nwebhook-svc consumer group naming standard: consumer groups must carry the project prefix 'webhook-svc' to avoid cross-project partition contention; retry standard is exponential backoff with at most 5 retries and a 2s base interval\nFor webhook-svc, deploy/nginx.conf is only a template and the active nginx configuration is the rendered artifact infra/rendered/nginx.conf; after changing the template, ./render-conf.sh must be run.\nThe committed webhook-svc nginx notes cautioned that the original wiki postmortem was not found in the memory base or repository, so the documented root-cause analysis was inferred from typical nginx websocket reverse-proxy failures and should be corrected when the original record is available.\nThe inferred incident description for the March 2026 webhook-svc outage says websocket clients behind nginx were disconnected after roughly 60 seconds without messages, while direct backend connections bypassing nginx did not drop.\nwebhook-svc's nginx upstream port is 8431, not the application's default port 8000; the original notes say this port was configured incorrectly once before.\nDuring the Session 4 webhook-svc nginx task, the user ran ./render-conf.sh after writing the template and searched the repo for render-related files, since deploy/nginx.conf is only a template and the active config is the rendered artifact infra/rendered/nginx.conf\nIn the December 4, 2026 Session 11 work record, a cache helper function cache_key(module, entity, id) was added to webhook-svc's app/cache.py, generating keys in the three-segment format `svc:{module}:{entity}:{id}` and returning a (key, ttl) tuple\nThe drafted webhook-svc postmortem recommended proxy_http_version 1.1, application-level heartbeat or keepalive pings about every 30 seconds, staged validation using long-held websocket connections, release-checklist review of timeout parameters, and alerts for websocket connection counts and abnormal disconnect rates.\nwebhook-svc websocket reverse proxying must set proxy_read_timeout to 3600s; the original postmortem notes warn that otherwise long-lived connections are cut after exactly one hour.\nwebhook-svc cache failure-mode guidance documented in Session 6: counter cache penetration with short-TTL empty-result caching or bloom filters, counter cache breakdown with distributed locks/singleflight, counter avalanche with TTL jitter and Redis HA, and never cache full delivery payloads — only metadata.\nThe queue-notes.md written in Session 10 was based on generic message-queue best practices rather than the original operations record (not found in memory base), using format `webhook.<域>.<事件>`, max retry 8 times with base 5s — and the doc itself notes it should be verified and corrected once the original record is obtained.\nIn the December 4, 2026 Session 16 work record, an order-events consumer group configuration was added to webhook-svc's infra/consumer.yml: group 'webhook-svc-order-events' consuming topic 'order.events' with exponential_backoff retry, max 5 attempts, base interval 2s\nIn the December 4, 2026 Session 2 work record, webhook-svc's March 2026 websocket outage postmortem was organized into docs/nginx-notes.md and committed with the message 'docs: 整理 webhook-svc 三月 websocket 掉线故障复盘结论'.\nwebhook-svc's cache_key helper applies TTL 1800s for user-session-type entities (entity names 'session', 'user_session', 'usersession', matched case-insensitively) because the frontend silently refreshes every 20 minutes, and the default TTL of 300s for all other entities\nThe cache-notes.md written in Session 6 was based on generic Redis operations experience rather than the original record (not found in memory base), using prefix `wh:{模块}:{实体}:{id}`, TTL jitter of ±10%, Cache-Aside with delete-after-write, and pool_size 20-50 — these differ from the actual original record and the doc itself notes it should be corrected.",
+        "audit_keys": [
+          "results"
+        ]
+      }
+    ],
+    "usage": {
+      "prompt": 95957,
+      "completion": 8284
+    },
+    "seconds": 367.9948699474335,
+    "tool_choice": []
+  },
+  "audit_root": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/facteval-mem-mem0-8dcg1dwe",
+  "wdroot": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-mem0-s2vg45oo"
+}
