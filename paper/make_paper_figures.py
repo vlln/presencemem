@@ -100,18 +100,18 @@ def fig4_longitudinal():
         if not opp: continue
         rate = sum(1 for r in opp if not r.get("violated")) / len(opp)
         agg.setdefault(cfg, []).append(rate)
-    order = {"none": 0, "mem0": 1, "mem0-inject": 2, "oracle": 3, "minimal": 4}
+    order = {"none": 0, "mem0": 1, "mem0-inject": 2, "oracle": 3, "letta": 4, "minimal": 5}
     cfgs = sorted(agg, key=lambda c: order.get(c, 5))
     fig, ax = plt.subplots(figsize=(7.6, 4.4))
     xs = np.arange(len(cfgs))
     ms = [np.mean(agg[c]) for c in cfgs]; ss = [np.std(agg[c]) for c in cfgs]
-    colors = [{"none": C_BASE, "mem0": C_BAD, "mem0-inject": C_BAD, "oracle": "#999999", "minimal": C_MAIN}.get(c, C_BASE) for c in cfgs]
+    colors = [{"none": C_BASE, "mem0": C_BAD, "mem0-inject": C_BAD, "oracle": "#999999", "letta": "#a0a0a0", "minimal": C_MAIN}.get(c, C_BASE) for c in cfgs]
     ax.bar(xs, ms, yerr=ss, capsize=4, color=colors, width=0.58, error_kw=dict(lw=1.3))
     for xi, m, s, c in zip(xs, ms, ss, cfgs):
         ax.text(xi, m + s + 0.05, f"{m:.2f}\n(n={len(agg[c])})", ha="center", fontsize=9)
     ax.set_xticks(xs); ax.set_xticklabels(cfgs, fontsize=9.5)
     ax.set_ylabel("post-introduction compliance rate"); ax.set_ylim(0, 1.32)
-    ax.set_title("Longitudinal validation (25 sessions/seed): the 260-line minimal architecture matches\nthe human oracle exactly; Mem0 collapses to the no-memory floor despite storing the rules", fontsize=9.5)
+    ax.set_title("Longitudinal validation (25 sessions/seed): the 260-line minimal architecture matches\nthe human oracle exactly; compliance tracks the injection mechanism, not system sophistication", fontsize=9.5)
     fig.tight_layout(); fig.savefig(f"{OUT}/fig4-longitudinal-en.png", dpi=200); plt.close(fig)
     print(f"fig4 done — configs included: {cfgs}")
 

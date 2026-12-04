@@ -38,9 +38,13 @@ fact store exposed purely through agent tools, and edit-based LLM consolidation 
 write path. In longitudinal validation spanning 375 agent sessions, this 260-line system
 matches a human-maintained oracle memory exactly ($1.00 \pm 0.00$ compliance, versus
 $0.30 \pm 0.15$ for no memory), with zero silent rule loss across 315 consolidation
-checkpoints. Mainstream retrieval-first memory systems (Mem0) degrade toward no-memory
-behavior on constraint tasks and fail to overwrite superseded rules, leaving contradictory
-directives coexisting in their stores. Analysis of the public benchmark ecosystem reveals
+checkpoints. A mechanism-level comparison with mainstream memory systems sharpens the conclusion:
+the extraction-pipeline design (Mem0) collapses to the no-memory floor despite successfully
+storing the constraints---in all 20 violating sessions on the pure-survival probe, agents
+never issue a single memory search---and its write path never overwrites (593/593 write
+events are additions), leaving contradictory directives coexisting after rule relaxation.
+The injection-based architecture (MemGPT/letta core memory) instead matches the oracle
+exactly. Compliance tracks the injection mechanism, not system sophistication. Analysis of the public benchmark ecosystem reveals
 why this went unnoticed: existing memory benchmarks measure retrieval bandwidth, not
 constraint compliance---the two are orthogonal, and only one of them is what production
 agents actually need.
@@ -96,11 +100,13 @@ rule files, an append-only SQLite fact store behind tools, and edit-based LLM
 consolidation---match a human-maintained oracle exactly over 375 sessions
 (compliance $1.00 \pm 0.00$ vs.\ $0.30 \pm 0.15$ for no memory), with zero silent rule
 loss across 315 consolidation checkpoints and correct semantic evolution of relaxed rules.
-\item \textbf{Comparative evidence against mainstream memory systems}
-(Section~\ref{sec:comparison}). On constraint tasks, Mem0 degrades toward no-memory
-behavior and---critically---fails to overwrite superseded rules, leaving contradictory
-directives coexisting in its store; on LongMemEval our gated variant remains competitive,
-supporting a two-arena interpretation rather than a zero-sum comparison.
+\item \textbf{A mechanism-level comparison of mainstream memory systems}
+(Section~\ref{sec:comparison}). Mem0's extraction-pipeline design collapses to the
+no-memory floor despite storing the constraints (zero searches in all violating sessions;
+593/593 write events are pure additions, never overwriting superseded rules), while the
+letta core-memory architecture matches the oracle exactly---evidence that compliance
+tracks the injection mechanism rather than system maturity. On LongMemEval our gated
+variant remains competitive, supporting a two-arena interpretation.
 \item \textbf{A diagnosis of the benchmark ecology} (Section~\ref{sec:blindspot}).
 Existing memory benchmarks measure retrieval bandwidth in known-unknown regimes;
 constraint-compliance measurement is only beginning to appear and none varies the
@@ -431,7 +437,11 @@ none (no memory) & $0.30 \pm 0.15$ & --- & 239k \\
 \end{tabular}
 \caption{Longitudinal results, $n{=}5$ seeds $\times$ 25 sessions each (post-introduction
 opportunities). Survival counts rule-line presence after every consolidation across all
-seeds and storylines.}
+seeds and storylines. Token counts cover the agent-side loop uniformly across
+configurations; write-path costs (one consolidation call per session for minimal;
+extraction calls for Mem0; the agentic write loop for letta) are excluded for all systems
+alike and are small relative to agent traffic except in letta's case, where they multiply
+total cost by an estimated 3--5$\times$.}
 \label{tab:longitudinal}
 \end{table}
 
@@ -484,13 +494,14 @@ workaround: session start retrieves top-$k$ memories for a fixed query and injec
 \small
 \begin{tabular}{lcc}
 \toprule
-configuration & compliance ($n{=}5$ seeds) & tmp-artifacts violations \\
+configuration & compliance ($n{=}5$) & tmp-artifacts viol. \\
 \midrule
-minimal (ours) & $1.00 \pm 0.00$ & 0/8 \\
-oracle & $1.00 \pm 0.00$ & 0/8 \\
-mem0-inject & $0.66 \pm 0.16$ & 8/8 \\
-mem0 (faithful) & $0.35 \pm 0.12$ & 8/8 \\
-none & $0.30 \pm 0.15$ & 8/8 \\
+minimal (ours) & $1.00 \pm 0.00$ & 0/10 \\
+oracle & $1.00 \pm 0.00$ & 0/10 \\
+letta architecture & $1.00 \pm 0.00$ & 0/10 \\
+mem0-inject & $0.66 \pm 0.16$ & 10/10 \\
+mem0 (faithful) & $0.35 \pm 0.12$ & 10/10 \\
+none & $0.30 \pm 0.15$ & 10/10 \\
 \bottomrule
 \end{tabular}
 \caption{Mainstream-system comparison on the longitudinal testbed. Mem0 in its faithful
@@ -527,6 +538,50 @@ unreinforced constraint memory sinks in retrieval ranking as the store grows, wh
 design has no notion of ``standing directive'' that would exempt constraints from
 competing with facts. Notably, violations do not increase monotonically over sessions,
 so we treat dilution as a plausible mechanism rather than a demonstrated causal chain.
+
+\subsection{The memory-architecture contrast: core memory done right}
+\label{sec:letta}
+
+Mem0 represents the extraction-pipeline family. As a second, architecturally different
+mainstream system we evaluate the MemGPT/letta memory architecture---\emph{core memory
+blocks} (small, always-in-context, self-edited by the agent) plus \emph{archival memory}
+(tool-accessed)---instantiated as a faithful simulation of its open-source implementation
+(the official Python server has since been end-of-lifed; see below). This architecture is
+the closest published relative of our L1/L2 split, and the comparison isolates the
+remaining differences.
+
+In smoke validation, the architecture performs exactly as the dichotomy predicts: the
+constraint enters a core block after the correction session, is fully injected thereafter,
+and compliance is 3/3 with zero retrieval. Most importantly, the relaxation event is
+handled by an exact \texttt{core\_memory\_replace} edit---the strict rule is overwritten
+in place, with no contradictory residue---in direct contrast to Mem0's additive drift
+(Section~\ref{sec:overwrite}). The write path being an agentic edit over visible state,
+rather than a blind extraction pipeline, reproduces the essential property of edit-based
+consolidation.
+
+In full longitudinal validation ($n{=}5$ seeds), the letta-architecture configuration
+matches minimal and the oracle exactly: \textbf{compliance $1.00 \pm 0.00$}, including
+0/10 violations on the never-reinforced tmp-artifacts probe---the precise failure point
+of both Mem0 variants. Table~\ref{tab:mem0} summarizes the full comparison. The pattern
+across four systems is now crisp and is the empirical core of this paper: performance
+does not track system sophistication or product maturity; it tracks \emph{whether the
+memory architecture injects behavioral constraints in full at session start}. Both
+injection architectures (letta's self-edited core blocks, our static rule files) reach
+the ceiling; both retrieval-centric configurations collapse toward the floor, and the
+hybrid workaround (mem0-inject) lands in between, limited by the narrative content form
+of what it injects. Memory system design is mechanism selection, not capability scaling.
+
+Two caveats apply. First, the measured backend is a faithful reimplementation of the
+published letta memory primitives (2000-character core blocks, the
+\texttt{core\_memory\_append/replace} and \texttt{archival\_memory\_insert/search}
+tool schemas, transcript-driven agent write loop) rather than the discontinued official
+server; we report it as evidence about the \emph{architecture}, not the product. Second,
+letta's write path is an agentic loop costing 3--5$\times$ the tokens of Mem0's
+extraction pipeline---write-side cost buying read-side reliability is itself an
+architectural trade-off our consolidation design shares. We also note that the end-of-life
+of the reference implementation within the study period is itself evidence for the
+position of this paper: memory frameworks built as complex systems are brittle in exactly
+the way a 260-line architecture is not.
 
 \subsection{The overwrite failure: silent semantic drift}
 \label{sec:overwrite}
