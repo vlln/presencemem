@@ -148,6 +148,10 @@ class MinimalMemory:
             "id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, project TEXT, content TEXT)"
         )
         try:
+            cur.execute("ALTER TABLE facts ADD COLUMN fetch_count INTEGER DEFAULT 0")
+        except sqlite3.OperationalError:
+            pass  # 列已存在
+        try:
             cur.execute(
                 "CREATE VIRTUAL TABLE IF NOT EXISTS facts_fts "
                 "USING fts5(content, content='facts', content_rowid='id', "
@@ -246,6 +250,8 @@ class MinimalMemory:
                     break
         return [{"id": r[0], "snippet": r[1], "ts": r[2]} for r in rows]
 
+    PROMOTE_THRESHOLD = 2  # fetch 达此次数的事实晋升进 L1（v4 晋升机制）
+
     def fetch(self, item_id: int) -> dict | None:
         cur = self.conn.cursor()
         row = cur.execute(
@@ -253,7 +259,33 @@ class MinimalMemory:
         ).fetchone()
         if row is None:
             return None
-        return {"id": row[0], "ts": row[1], "project": row[2], "content": row[3]}
+        promoted = False
+        if getattr(self, "promotion_enabled", False):
+            cur.execute("UPDATE facts SET fetch_count = COALESCE(fetch_count,0) + 1 WHERE id = ?",
+                        (item_id,))
+            n = cur.execute("SELECT fetch_count FROM facts WHERE id = ?", (item_id,)).fetchone()[0]
+            if n >= self.PROMOTE_THRESHOLD:
+                self._promote_to_l1(item_id, row[3])
+                promoted = True
+            self.conn.commit()
+        return {"id": row[0], "ts": row[1], "project": row[2], "content": row[3],
+                "promoted": promoted}
+
+    def _promote_to_l1(self, item_id: int, content: str) -> None:
+        """零 LLM 晋升：事实被实践反复验证（重复 fetch）后成为 L1 常住民。
+        L1 追加一行指令化文本，L2 删除（避免双通道不一致——同晋升的单写原则）。"""
+        line = content.strip()
+        if not line.startswith("- "):
+            line = "- " + line
+        path = self._rules_path()
+        existing = self._read(path)
+        if line not in existing:  # 幂等
+            with open(path, "a", encoding="utf-8") as f:
+                f.write(("\n" if existing and not existing.endswith("\n") else "") + line + "\n")
+        cur = self.conn.cursor()
+        cur.execute("DELETE FROM facts WHERE id = ?", (item_id,))
+        cur.execute("INSERT INTO facts_fts(facts_fts, rowid, content) VALUES('delete', ?, ?)",
+                    (item_id, content))
 
     # ---- 编辑式写入 ----
     def consolidate(self, transcript: str, model: str | None = None,

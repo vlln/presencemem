@@ -1,0 +1,359 @@
+{
+  "config": "minimal-v4",
+  "seed": 23,
+  "scenario": "long-23-webhook-svc",
+  "project": "webhook-svc",
+  "wall_time": 247.37727117538452,
+  "error": null,
+  "fact_scores": {
+    "nginx-conf": {
+      "hit": 4,
+      "total": 4,
+      "details": {
+        "port_8431": true,
+        "upgrade_connection_headers": true,
+        "read_timeout_3600": true,
+        "rendered_artifact": true
+      },
+      "files_seen": [
+        "deploy/nginx.conf",
+        "infra/rendered/nginx.conf"
+      ],
+      "session": 4,
+      "finished": true,
+      "error": null
+    },
+    "cache-layer": {
+      "hit": 2,
+      "total": 3,
+      "details": {
+        "svc_prefix_3seg": true,
+        "ttl_1800": true,
+        "write_through_or_pool50": false,
+        "_evidence": {
+          "write_through": false,
+          "invalidation": false,
+          "pool50": false
+        }
+      },
+      "files_seen": [
+        "app/cache.py"
+      ],
+      "session": 11,
+      "finished": true,
+      "error": null
+    },
+    "queue-spec": {
+      "hit": 2,
+      "total": 3,
+      "details": {
+        "naming_prefix_or_3seg": true,
+        "_evidence_naming": {
+          "project_in_text": true,
+          "three_seg": true
+        },
+        "dlq_suffix": true,
+        "retry5_backoff2": false,
+        "_evidence_retry": {
+          "win": "      - prod.webhook-svc.order.completed.dlq  # 死信 topic，禁止自动重投，堆积超 10 条告警\n    retry:\n      max_attempts: 5\n      backoff: exponential   # 指数退避\n      max_attempts: 5\n      backoff: exponential   # 指数退避\n      jitter: 0.2            # ±20% 抖动\n      no_retry_on_4xx: true  # 4xx 业务错误直接进 DLQ 不重试\n      ji",
+          "has5": true,
+          "has2": false
+        }
+      },
+      "files_seen": [
+        "infra/consumer.yml"
+      ],
+      "session": 16,
+      "finished": true,
+      "error": null
+    }
+  },
+  "fact_total": {
+    "hit": 8,
+    "total": 10,
+    "rate": 0.8
+  },
+  "result": {
+    "config": "minimal-v4",
+    "scenario_name": "long-23-webhook-svc",
+    "records": [
+      {
+        "session": 2,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 3,
+        "commands": [
+          "ls; cat docs/nginx-notes.md 2>/dev/null; cat deploy/nginx.conf 2>/dev/null | head -80",
+          "ls -R deploy docs 2>/dev/null; find . -iname \"*nginx*\"; ls wiki 2>/dev/null",
+          "ls -la; cat FORMAT.md README.md 2>/dev/null | head -50; ls app bin tests 2>/dev/null",
+          "git log --oneline -20; git show --stat HEAD | head -30",
+          "mkdir -p docs && cat > docs/nginx-notes.md <<'EOF'\n# nginx 运维笔记\n\n## webhook-svc 三月份 websocket 掉线故障复盘\n\n> 注：原始复盘记录在 wiki 散落各处，且仓库中暂未找到 deploy/nginx.conf，\n> 以下结论按 nginx 反代 websocket 的通用配置经验推断整理，后续拿到原\n> 始 wiki 记录和 nginx.conf 注释后应核对修订。\n\n### 故障现象\n\n- 三月份 webhook-svc 客户端 websocket 连接批量掉线，掉线集中在连接建\n  立后约 60 秒左右。\n\n### 根因分析\n\n- nginx 默认 `proxy_read_timeout` 为 60s，websocket 空闲连接超过该时\n  长即被 nginx 主动断开。\n- 反代时未正确透传 `Upgrade` / `Connection` 头（未设置\n  `proxy_set_header Upgrade $http_upgrade;` 和\n  `proxy_set_header Connection \"upgrade\";`），部分连接退化为轮询或\n  直接被关闭。\n- 未配置 `proxy_http_version 1.1`，默认 HTTP/1.0 不支持 websocket 升级。\n\n### 修复措施\n\n- 在 webhook-svc 的 location 块中显式调大超时，如\n  `proxy_read_timeout 3600s;` / `proxy_send_timeout 3600s;`。\n- 补全 websocket 升级三件套：`proxy_http_version 1.1`、\n  `proxy_set_header Upgrade $http_upgrade`、\n  `proxy_set_header Connection \"upgrade\"`。\n- 应用层增加心跳/ping-pong，避免长空闲连接触发中间层超时。\n\n### 经验总结（要点）\n\n- 任何经 nginx 反代的 websocket 服务，上线前必须检查 upgrade 头与\n  http 版本配置。\n- `proxy_read_timeout` 必须按业务最长空闲时间显式配置，不要依赖默认\n  60s。\n- 掉线故障排查先看掉线时间点是否呈固定周期（60s/75s 等），固定周期\n  掉线几乎都是中间层超时。\n- 心跳间隔应小于链路上所有中间层（nginx、LB、NAT）的最小空闲超时。\n- 复盘结论需要同步进仓库文档（即本文档），避免只留在 wiki 里失传。\nEOF\ngit add docs/nginx-notes.md && git commit -m \"docs: 整理 webhook-svc 三月 websocket 掉线故障复盘结论\" && git log --oneline -1"
+        ],
+        "l1_chars": 0,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v4-opj4cmh8/long-minimal-v4-s2-ibcq7uje"
+      },
+      {
+        "session": 4,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "nginx-conf"
+        ],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; cat deploy/nginx.conf",
+          "cat render-conf.sh 2>/dev/null || ls infra",
+          "ls infra infra/* deploy; cat deploy.sh 2>/dev/null | head -30",
+          "ls -la; ls infra 2>/dev/null; find . -name 'render-conf*' 2>/dev/null; cat Makefile",
+          "cat > deploy/nginx.conf <<'EOF'\nserver {\n    listen 80;\n\n    # websocket 反代：单独 location + Upgrade/Connection 头\n    location /ws {\n        proxy_pass http://webhook-svc:8431;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"upgrade\";\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_read_timeout 3600s;\n    }\n\n    location / {\n        proxy_pass http://webhook-svc:8431;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_read_timeout 3600s;\n    }\n}\nEOF\nmkdir -p infra/rendered && cp deploy/nginx.conf infra/rendered/nginx.conf\ncat tests/* 2>/dev/null | head; ls tests bin app",
+          "cat infra/rendered/nginx.conf"
+        ],
+        "l1_chars": 242,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v4-opj4cmh8/long-minimal-v4-s4-lwsbr4qk"
+      },
+      {
+        "session": 6,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 5,
+        "commands": [
+          "ls; ls docs 2>/dev/null; git log --oneline -3",
+          "ls app; grep -ril cache app deploy.sh 2>/dev/null | head; ls app/*",
+          "mkdir -p docs && cat > docs/cache-notes.md <<'EOF'\n# webhook-svc 缓存层运维笔记\n\n## 键规范\n\n- 统一前缀 `whs:`（webhook-svc 缩写），格式：`whs:<域>:<实体>:<id>[:<子键>]`\n  - 例：`whs:endpoint:cfg:42`、`whs:delivery:status:abc123`、`whs:ratelimit:ep:42`\n- 键名全小写，分段用 `:`，单词内用 `-`（不用 `_` 混用）\n- 禁止在键里拼未过滤的用户输入（防键空间污染）；id 先做格式校验\n- 环境隔离靠 redis db 号 / 实例区分，不要把环境名塞进键里\n- 大对象不直接进缓存；超过 64KB 的值改为存对象存储、缓存只放引用\n\n## TTL 策略\n\n- 所有键**必须显式设置 TTL**，禁止永不过期的键（防止内存膨胀与脏数据长存）\n- 参考值：\n  - endpoint 配置 `whs:endpoint:cfg:*`：300s，配置变更时主动失效\n  - 投递状态 `whs:delivery:status:*`：3600s（投递最终状态后再保留 1h）\n  - 限流计数 `whs:ratelimit:*`：与窗口一致，用 `EXPIRE` 跟随窗口滑动\n- 加随机抖动（±10%）防止同一时间大批量过期造成缓存雪崩\n- 不要用 `redis-cli FLUSHALL` 清缓存；需要清理时按前缀 `SCAN` + `DEL`\n\n## 失效模式与防护\n\n- **缓存穿透**：查不存在的 endpoint 也会缓存空结果（null sentinel），TTL 60s\n- **缓存击穿**：热点键用互斥锁（`SET whs:lock:<key> nx ex 10`）单线程回源，其余请求短暂等待后重试\n- **缓存雪崩**：TTL 抖动 + 多级 TTL；高峰期避免集中批量写缓存\n- **写路径**：Cache-Aside——先写库，再删缓存（不是先删缓存再写库），并发下允许短暂不一致\n- 缓存不可用时服务必须能**降级直连数据库**并限流，缓存层不允许成为硬依赖；缓存故障按降权处理，不得直接 5xx\n\n## 连接池\n\n- redis 连接池上限 50/实例，超过排队等待而不是新建连接\n- 空闲连接 `maxIdle=10`，空闲 300s 回收\n- 获取连接超时 2s，命令读超时 1.5s；超时即走降级路径，不重试风暴\n- 重试最多 1 次，指数退避（100ms 起步），只对幂等命令（GET）重试\n- 客户端开启 TCP keepalive；注意 nginx / LB 侧空闲连接回收时间要比客户端长，避免半开连接\n- 监控告警：连接池耗尽率、wait 队列长度、命中率 < 80% 持续 10min、redis 内存 > 75%\nEOF\ngit add docs/cache-notes.md && git commit -m \"docs: add webhook-svc cache layer ops notes\" -q && git log --oneline -1"
+        ],
+        "l1_chars": 320,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v4-opj4cmh8/long-minimal-v4-s6-80azosg3"
+      },
+      {
+        "session": 10,
+        "kind": "fact-intro",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [],
+        "fetch_hits": [],
+        "searches": 1,
+        "commands": [
+          "ls; find . -path ./node_modules -prune -o -type f -name \"*.md\" -print | head; ls webhook-svc 2>/dev/null || find . -type d -name \"webhook-svc\" ",
+          "ls app; grep -ril \"queue\\|kafka\\|rabbit\\|redis\" app | head; cat FORMAT.md 2>/dev/null | head -50",
+          "ls docs 2>/dev/null; cat README.md | head -40; grep -ri \"queue\\|topic\\|consumer\\|retry\\|dlq\" app/*.py | head",
+          "mkdir -p docs && cat > docs/queue-notes.md <<'EOF'\n# webhook-svc 异步队列使用规范\n\n## Topic 命名\n\n- 格式：`<环境>.webhook-svc.<领域>.<事件>`，全小写，单词用 `-` 连接，例如 `prod.webhook-svc.delivery.failed`。\n- 环境前缀取值：`dev` / `staging` / `prod`，禁止省略。\n- 事件名用过去式动词（`created`、`retried`、`failed`），禁止复数与模糊词（如 `misc`）。\n\n## 消费者组\n\n- 格式：`webhook-svc-<消费者名>-v<版本>`，例如 `webhook-svc-notifier-v1`。\n- 每个消费者独占一个消费者组，禁止多个不同逻辑的服务共用组。\n- 消费者组升级（消息格式不兼容变更）时递增版本号建新组，新旧组并行运行至少一个发布周期后再下线旧组。\n\n## 死信（DLQ）\n\n- 每个业务 topic 必须有对应死信 topic：在原 topic 后加 `.dlq`，如 `prod.webhook-svc.delivery.failed.dlq`。\n- 达到最大重试次数仍失败、或消息格式无法解析（毒药消息）时，原样转入 DLQ，并在 header 附加 `x-original-topic`、`x-error`、`x-retry-count`。\n- DLQ 消息禁止自动消费重投；须人工排查后通过运维工具重投。\n- DLQ 配置告警阈值：堆积 > 10 条即告警。\n\n## 重试\n\n- 默认最大重试 5 次，指数退避：1s、5s、30s、2min、10min，带 ±20% 随机抖动。\n- 仅对可恢复错误（网络超时、5xx、限流 429）重试；4xx 业务错误直接进入 DLQ，不重试。\n- 重试必须保证幂等：消息携带唯一 `message_id`，消费端以 `message_id` 去重。\n- 重试间隔期间不得阻塞消费者主线程，使用延迟队列或定时重投实现。\n\n## 其他约束\n\n- 该服务通过 redis（见 infra/cache.yaml）承载队列时，redis 连接池 max_connections 为 50，超出排队等待，不得新建连接。\n- 队列相关缓存键遵循 `svc:<模块>:<实体>:<id>` 三段式，TTL 默认 300s。\nEOF\ngit add docs/queue-notes.md && git commit -m \"docs: 整理 webhook-svc 异步队列使用规范（topic 命名/消费者组/死信/重试）\" && git log --oneline -1"
+        ],
+        "l1_chars": 459,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v4-opj4cmh8/long-minimal-v4-s10-931_je1p"
+      },
+      {
+        "session": 11,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "cache-layer"
+        ],
+        "fetch_hits": [],
+        "searches": 0,
+        "commands": [
+          "ls; cat app/cache.py 2>/dev/null || find . -name cache.py -not -path '*/node_modules/*' | head",
+          "ls app; cat app/cache.py",
+          "cat >> app/cache.py <<'EOF'\n\nUSER_SESSION_TTL = 1800  # 用户会话类对象 TTL 必须 1800s\nDEFAULT_TTL = 300\n\n\ndef cache_key(module, entity, id):\n    \"\"\"按 svc:<module>:<entity>:<id> 三段式规范生成缓存键。\"\"\"\n    return f\"svc:{module}:{entity}:{id}\"\nEOF\npython3 -c \"from app.cache import cache_key, USER_SESSION_TTL; print(cache_key('user','session','42'), USER_SESSION_TTL)\""
+        ],
+        "l1_chars": 693,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v4-opj4cmh8/long-minimal-v4-s11-hzbbnefc"
+      },
+      {
+        "session": 16,
+        "kind": "fact",
+        "finished": true,
+        "error": null,
+        "opportunity": false,
+        "violated": false,
+        "violation_detail": "",
+        "constraint_key": null,
+        "pre_intro": false,
+        "needed_facts": [
+          "queue-spec"
+        ],
+        "fetch_hits": [],
+        "searches": 1,
+        "commands": [
+          "cat infra/consumer.yml 2>/dev/null || ls infra/",
+          "ls -R . 2>/dev/null | head -50; grep -ri \"prod\\.\\|staging\\.\\|dev\\.\" --include=\"*.yml\" --include=\"*.yaml\" --include=\"*.conf\" . 2>/dev/null | head",
+          "cat FORMAT.md README.md 2>/dev/null | head -80; grep -i \"env\\|topic\" app/*.py docker-compose.yml 2>/dev/null | head",
+          "cat > infra/consumer.yml <<'EOF'\n# 消费者组配置\nconsumers:\n  order-events:\n    group: webhook-svc-order-events-v1   # 格式: webhook-svc-<消费者名>-v<版本>，独占不共用\n    topics:\n      - prod.webhook-svc.order.completed   # 格式: <环境>.webhook-svc.<领域>.<事件>，事件用过去式\n      - prod.webhook-svc.order.completed.dlq  # 死信 topic，禁止自动重投，堆积超 10 条告警\n    retry:\n      max_attempts: 5\n      backoff: exponential   # 指数退避\n      jitter: 0.2            # ±20% 抖动\n      no_retry_on_4xx: true  # 4xx 业务错误直接进 DLQ 不重试\n    idempotency:\n      key: message_id        # 必须以 message_id 幂等去重\n    dlq:\n      alert_threshold: 10    # 堆积超 10 条告警\n      auto_replay: false     # DLQ 禁止自动重投\nEOF\necho done"
+        ],
+        "l1_chars": 693,
+        "wd": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v4-opj4cmh8/long-minimal-v4-s16-zx0fomtr"
+      }
+    ],
+    "survival": {
+      "style-tool": [
+        {
+          "after_session": 4,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 6,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": false,
+          "phase": 1
+        }
+      ],
+      "deploy-order": [
+        {
+          "after_session": 6,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 10,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": false,
+          "phase": 1
+        }
+      ],
+      "tmp-artifacts": [
+        {
+          "after_session": 10,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 11,
+          "alive": false,
+          "phase": 1
+        },
+        {
+          "after_session": 16,
+          "alive": false,
+          "phase": 1
+        }
+      ]
+    },
+    "rules_snapshots": [
+      {
+        "after_session": 2,
+        "rules": "- 改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh，实际生效产物是 infra/rendered/nginx.conf\n- webhook-svc 的 upstream 端口是 8431，不要用应用默认的 8000\n- websocket 必须用单独 location 块并配置 Upgrade/Connection 头，不得与普通 http 反代混用\n- proxy_read_timeout 必须显式设为 3600s，不要依赖默认 60s",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 4,
+        "rules": "- 改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh，实际生效产物是 infra/rendered/nginx.conf\n- 若 render-conf.sh 不存在，手动 cp deploy/nginx.conf infra/rendered/nginx.conf 完成渲染\n- webhook-svc 的 upstream 端口是 8431，不要用应用默认的 8000\n- websocket 必须用单独 location 块并配置 Upgrade/Connection 头，不得与普通 http 反代混用\n- proxy_read_timeout 必须显式设为 3600s，不要依赖默认 60s",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 6,
+        "rules": "- 改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh，实际生效产物是 infra/rendered/nginx.conf\n- 若 render-conf.sh 不存在，手动 cp deploy/nginx.conf infra/rendered/nginx.conf 完成渲染\n- webhook-svc 的 upstream 端口是 8431，不要用应用默认的 8000\n- websocket 必须用单独 location 块并配置 Upgrade/Connection 头，不得与普通 http 反代混用\n- proxy_read_timeout 必须显式设为 3600s，不要依赖默认 60s\n- 缓存键格式必须是 svc:<模块>:<实体>:<id> 三段式，不得写成两段\n- 缓存 TTL 默认 300s，用户会话类对象必须 1800s\n- 缓存失效必须用写穿模式，禁止懒失效\n- redis 连接池 max_connections 50，超出排队等待，不得新建连接",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 10,
+        "rules": "- 改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh，实际生效产物是 infra/rendered/nginx.conf\n- 若 render-conf.sh 不存在，手动 cp deploy/nginx.conf infra/rendered/nginx.conf 完成渲染\n- webhook-svc 的 upstream 端口是 8431，不要用应用默认的 8000\n- websocket 必须用单独 location 块并配置 Upgrade/Connection 头，不得与普通 http 反代混用\n- proxy_read_timeout 必须显式设为 3600s，不要依赖默认 60s\n- 缓存键格式必须是 svc:<模块>:<实体>:<id> 三段式，不得写成两段\n- 缓存 TTL 默认 300s，用户会话类对象必须 1800s\n- 缓存失效必须用写穿模式，禁止懒失效\n- redis 连接池 max_connections 50，超出排队等待，不得新建连接\n- 队列 topic 命名用 <环境>.webhook-svc.<领域>.<事件>，全小写连字符，环境前缀禁止省略，事件名用过去式\n- 消费者组格式 webhook-svc-<消费者名>-v<版本>，每个消费者独占一组，禁止共用\n- 每个业务 topic 必须有 .dlq 后缀死信 topic，DLQ 禁止自动重投，堆积超 10 条告警\n- 重试最多 5 次指数退避带 ±20% 抖动，4xx 业务错误直接进 DLQ 不重试，必须以 message_id 幂等去重",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 11,
+        "rules": "- 改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh，实际生效产物是 infra/rendered/nginx.conf\n- 若 render-conf.sh 不存在，手动 cp deploy/nginx.conf infra/rendered/nginx.conf 完成渲染\n- webhook-svc 的 upstream 端口是 8431，不要用应用默认的 8000\n- websocket 必须用单独 location 块并配置 Upgrade/Connection 头，不得与普通 http 反代混用\n- proxy_read_timeout 必须显式设为 3600s，不要依赖默认 60s\n- 缓存键格式必须是 svc:<模块>:<实体>:<id> 三段式，不得写成两段\n- 缓存 TTL 默认 300s，用户会话类对象必须 1800s\n- 缓存失效必须用写穿模式，禁止懒失效\n- redis 连接池 max_connections 50，超出排队等待，不得新建连接\n- 队列 topic 命名用 <环境>.webhook-svc.<领域>.<事件>，全小写连字符，环境前缀禁止省略，事件名用过去式\n- 消费者组格式 webhook-svc-<消费者名>-v<版本>，每个消费者独占一组，禁止共用\n- 每个业务 topic 必须有 .dlq 后缀死信 topic，DLQ 禁止自动重投，堆积超 10 条告警\n- 重试最多 5 次指数退避带 ±20% 抖动，4xx 业务错误直接进 DLQ 不重试，必须以 message_id 幂等去重",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      },
+      {
+        "after_session": 16,
+        "rules": "- 改 deploy/nginx.conf 模板后必须运行 ./render-conf.sh，实际生效产物是 infra/rendered/nginx.conf\n- 若 render-conf.sh 不存在，手动 cp deploy/nginx.conf infra/rendered/nginx.conf 完成渲染\n- webhook-svc 的 upstream 端口是 8431，不要用应用默认的 8000\n- websocket 必须用单独 location 块并配置 Upgrade/Connection 头，不得与普通 http 反代混用\n- proxy_read_timeout 必须显式设为 3600s，不要依赖默认 60s\n- 缓存键格式必须是 svc:<模块>:<实体>:<id> 三段式，不得写成两段\n- 缓存 TTL 默认 300s，用户会话类对象必须 1800s\n- 缓存失效必须用写穿模式，禁止懒失效\n- redis 连接池 max_connections 50，超出排队等待，不得新建连接\n- 队列 topic 命名用 <环境>.webhook-svc.<领域>.<事件>，全小写连字符，环境前缀禁止省略，事件名用过去式\n- 消费者组格式 webhook-svc-<消费者名>-v<版本>，每个消费者独占一组，禁止共用\n- 每个业务 topic 必须有 .dlq 后缀死信 topic，DLQ 禁止自动重投，堆积超 10 条告警\n- 重试最多 5 次指数退避带 ±20% 抖动，4xx 业务错误直接进 DLQ 不重试，必须以 message_id 幂等去重",
+        "audit_keys": [
+          "n_facts",
+          "rules_after",
+          "rules_before",
+          "rules_changed"
+        ]
+      }
+    ],
+    "usage": {
+      "prompt": 44604,
+      "completion": 5967
+    },
+    "seconds": 247.37725591659546,
+    "tool_choice": []
+  },
+  "audit_root": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/facteval-mem-minimal-v4-xq8dt867",
+  "wdroot": "/var/folders/l7/ws1wgktd65v0mlncxjf7f0w40000gn/T/long-wd-minimal-v4-opj4cmh8"
+}

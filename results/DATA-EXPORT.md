@@ -160,3 +160,20 @@ lf3 是 budget 下传 bug 修复后的修正批（§26）——引用时不要�
 
 数据源：results/longitudinal/{mem0,mem0-inject,letta}-seed{7,11,23,42,99}.json（15 条全量）+
 .work/longitudinal-audit-mem0*/history.db（写入事件审计）
+
+---
+
+## 表 7：minimal 优化轨迹（2026-12-04，事实类 hit/10，n=5 seeds）
+
+| config | 准确率 | 逐 seed | 机制 |
+|---|---|---|---|
+| minimal-v3（注入轴路由） | 90%±9 | 8/9/10/10/8 | 高频操作细节进 L1 |
+| letta | 86%±5 | 9/8/8/9/9 | 参照 |
+| minimal-v4（v3+晋升机制） | 82%±7 | 7/8/9/9/8 | 晋升无增益——测试床无重复访问结构 |
+| minimal-v1（语义轴） | 76%±10 | 8/9/7/8/6 | 约束进 L1、事实进 L2 |
+| minimal-v2（原子拆分+程序路由） | 72%±12 | 7/6/9/6/8 | 证伪：拆分削弱检索上下文 |
+
+关键结论：(1) 注入轴（频率×成本）优于语义轴（约束/事实）；(2) v3 约束类合规 7/7 无损、
+token 193k < v1 244k、L1 膨胀至 1.2k 字符零稀释；(3) 晋升机制（fetch≥2 晋升 L1）已实现并测试，
+在本测试床无信号——每个事实只被需要一次，benchmark 盲区：所有记忆评测都测冷启动，
+没有一个测长期重复访问稳态。论文 future work：retrieval as probation, injection as tenure。
