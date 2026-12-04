@@ -29,6 +29,12 @@ def main():
         strategy = "none" if config == "mem0" else "query"
         mem = Mem0MemorySystem(root, sc.project, inject_strategy=strategy)
         audit_root = root
+    elif config == "letta":
+        from memory_packer.evaluate.letta_adapter import LettaMemorySystem
+        root = tempfile.mkdtemp(prefix=f"long-mem-{config}-")
+        backend = os.environ.get("MP_LETTA_BACKEND", "library")
+        mem = LettaMemorySystem(root, sc.project, backend=backend)
+        audit_root = root
 
     wdroot = tempfile.mkdtemp(prefix=f"long-wd-{config}-")
     t0 = time.time()
