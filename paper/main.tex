@@ -400,11 +400,117 @@ precisely because it is an unknown-unknown. Parse failures result in zero writes
 
 \section{Longitudinal Validation}
 \label{sec:longitudinal}
-% TODO: setup; compliance table; survival; evolution semantics; cost analysis
+
+\subsection{Setup}
+
+The longitudinal scenario simulates 25 consecutive working sessions in one evolving
+project. Three constraint storylines unfold on schedule: \emph{style-tool} is introduced
+by user correction after session~3 and relaxed after session~17 (``the alternative tool
+is now acceptable''); \emph{deploy-order} enters through an incident retrospective after
+session~5; \emph{tmp-artifacts} is introduced once after session~7 and never mentioned
+again---a pure survival probe. Noise tasks continuously accumulate facts (124 by
+session 25). Five independent seeds re-skin surface details while preserving structure.
+Three reference configurations bound the comparison: \emph{minimal} (the architecture
+of Section~\ref{sec:architecture}), \emph{oracle} (a human-maintained perfect rule file,
+the ceiling), and \emph{none} (no memory, the floor). Section~\ref{sec:comparison} adds
+the mainstream-system comparison in the same harness.
+
+\subsection{Compliance and survival}
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lccl}
+\toprule
+configuration & compliance & rule survival & mean prompt tokens \\
+\midrule
+minimal (260 lines) & $\mathbf{1.00 \pm 0.00}$ & 315/315 checkpoints & 244k \\
+oracle (human ceiling) & $1.00 \pm 0.00$ & --- & 249k \\
+none (no memory) & $0.30 \pm 0.15$ & --- & 239k \\
+\bottomrule
+\end{tabular}
+\caption{Longitudinal results, $n{=}5$ seeds $\times$ 25 sessions each (post-introduction
+opportunities). Survival counts rule-line presence after every consolidation across all
+seeds and storylines.}
+\label{tab:longitudinal}
+\end{table}
+
+Table~\ref{tab:longitudinal} shows the central result: the minimal architecture matches
+the human-maintained oracle exactly in every seed, while no-memory agents comply in
+under a third of opportunities---behavioral confirmation that constraints cannot be
+retrieved by agents unaware of them. Across 315 consolidation checkpoints (63 per seed),
+no rule was ever silently lost, including the never-reinforced tmp-artifacts probe.
+
+\subsection{Evolution semantics transfer to behavior}
+
+The write path's editing behavior was tested adversarially by the relaxation event at
+session 17: the strict rule (``must use ruff; yapf forbidden'') had to be weakened, not
+preserved. In all seeds the consolidated rule correctly softened (``prefer ruff, yapf
+also acceptable'')---negation scope adjusted, no contradictory residue. Crucially, the
+semantic change propagated to behavior: in post-relaxation sessions agents in fact
+switched tool choices (selecting yapf at session 23), closing the full loop from write
+path through rule text to action. We also observed un-designed benefits: consolidation
+spontaneously distilled operational details from failures (``run \texttt{python3 -m ruff
+format}, not the wrapper scripts'') and total L1 size converged to a $\sim$337-character
+plateau rather than growing monotonically---compression pressure balances accretion.
+
+\subsection{Cost analysis, corrected}
+
+An initial single-seed observation suggested memory reduces total token cost (the
+no-memory agent wasted tokens on futile searches). The $n{=}5$ data refute the simple
+version: mean prompt tokens are comparable across configurations (Table~\ref{tab:longitudinal}).
+The accurate mechanism is more interesting: no-memory agents are cheaper \emph{because
+they fail}---in fact-retrieval tasks they issue 5--15 fruitless searches (versus 1--3
+successful ones with memory) and then abandon tasks incomplete. Normalizing by outcome:
+none delivers 30\% compliance for 239k tokens while minimal delivers 100\% for 244k---a
+$3.4\times$ difference in tokens per unit of compliant work. Memory is not a cost item
+but the conversion of wasted search into completed work.
+
 
 \section{Comparative Evaluation}
 \label{sec:comparison}
-% TODO: mem0 results on testbed; LME two-arena argument
+
+\subsection{Mainstream systems on the behavioral testbed}
+
+We integrated Mem0~\cite{chhikara2025mem0}---the most production-deployed open memory
+framework---into the longitudinal harness through its local mode (fastembed embeddings,
+local vector store, the same gateway LLM), preserving its native usage patterns. Two
+configurations are tested: \emph{mem0} (faithful: no session-start injection, memory
+accessible only through search, as designed) and \emph{mem0-inject} (a common community
+workaround: session start retrieves top-$k$ memories for a fixed query and injects them).
+
+% MEM0-RESULTS-PLACEHOLDER
+
+\subsection{The overwrite failure: silent semantic drift}
+\label{sec:overwrite}
+
+Beyond compliance rates, the longitudinal design exposes a qualitative failure invisible
+to QA benchmarks. When the relaxation correction arrives (session 17: the previously
+forbidden tool becomes acceptable), Mem0's extraction pipeline issues an \texttt{ADD}
+operation rather than an \texttt{UPDATE}: the relaxed rule and the original strict rule
+\emph{coexist} in the store. Mem0's conflict resolution retrieves candidate memories by
+similarity before deciding operations; when phrasing diverges enough, the superseded rule
+is never retrieved and therefore never overwritten. The store silently accumulates
+contradictory directives, and downstream behavior becomes a lottery of which rule a given
+query happens to surface. Edit-based consolidation avoids this structurally: the writer
+always sees the complete current rule file, so supersession is a local edit rather than
+a retrieval-dependent decision.
+
+\subsection{The second arena: LongMemEval}
+
+On LongMemEval our memory design in its gated form (mp-gated) reaches 70\%---the best
+non-oracle result in our 50-question pilot---with tool-only retrieval at 68\% and the
+full-context upper bound at 86\%. For external reference, Mem0's officially reported
+numbers are LoCoMo-based (+26\% over baseline, LLM-judged), while third-party evaluations
+place it at 68.4\% on LongMemEval overall~\footnote{We distinguish peer-reviewed or
+third-party-replicated numbers from vendor leaderboard figures, which use later
+proprietary algorithm versions.}. We do not claim superiority on this arena---the point
+is the opposite. LongMemEval measures known-unknown retrieval, a dimension on which many
+systems are adequate; the behavioral testbed measures constraint compliance, on which
+retrieval-first designs degrade toward the no-memory floor. The two instruments are not
+competing yardsticks but orthogonal measurements, and a complete memory system must be
+evaluated on both.
+
 
 \section{The Benchmark Ecology Blind Spot}
 \label{sec:blindspot}
