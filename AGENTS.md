@@ -71,3 +71,10 @@ storyline-v2.md、matrix.csv）。
   "MemGPT/letta 记忆架构"而非 letta 产品。
 - 论文审查流程：`paper-gates` skill 家族（`~/Projects/Skills/paper-gates`）已在本项目
   实战验证；修订时用 `audit/` 下的 artifact 契约（spec/matrix/storyline/reviews）。
+
+## 项目边界（2026-12-05 整理）
+
+- backpack-memory 项目已解散：灵感文档收编于 `archive/provenance/`（均已证伪，禁止复活），
+  跑偏的 auto-research 论文已删除（教训记录在同目录 auto-research-lesson.md）。
+- 论文叙事重构中：`audit/storyline-v3.md`（发现驱动，替代 v2 的减法弧骨架）——
+  由 paper-advisor 架构主持，实验数据不变、叙事所有权转移。

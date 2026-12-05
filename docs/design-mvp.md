@@ -1,6 +1,6 @@
 # Memory Packer — MVP 设计文档
 
-> 源想法：`~/Projects/backpack-memory/idea.md`（基于组合优化与反事实归因的 Agent 记忆架构设计）
+> 源想法：`archive/provenance/idea-knapsack.md`（已证伪，仅存档）
 > 本文档：Phase 1 MVP 的工程落地设计。不引入训练与复杂求解器，先把"L1/L2 拆分 + 多粒度装载"端到端跑通。
 > 状态：draft v1（2026-12-01）
 
