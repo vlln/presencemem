@@ -70,3 +70,30 @@ provenance/novelty kill-shots），这些攻击与叙事骨架无关——重构
 ## 执行记录
 
 （见 demolition report）
+
+## 执行记录（2026-12-05，commit 后补记）
+
+拆除 5 处，全部为 TRANSFORMED 类压缩或姿态性后缀删除，无整段删除：
+
+1. **§longitudinal 开头**（T5）：删 "One honesty constraint applies throughout"
+   （诚实自我表彰框架）+ "(saturation is a limitation..., not a virtue...)" 姿态插入语。
+   事实陈述保留：saturation 的完整统计处理在 §denominator 和 limitation (iv)。
+2. **§longitudinal setup**（T1）：v1/v3 批次时序自我历史压缩为功能陈述。
+3. **§evolution**（T4）：删 "and we state its absence as a gap rather than a validation"——
+   前两句已陈述同一事实（"does not establish that it reliably handles the class"），
+   后缀是零信息姿态。
+4. **cost 正文**（T2）：write-cost 披露三站点（testbed、caption、正文）压缩为
+   caption 单站点完整陈述；正文重复句整句删除。
+5. **discussion letta 段**（T4）：删重复的 n=5 降级声明（§factorization L1262 处的
+   完整版保留——sedimentation 学说："once, calibration; the fifth time, anxiety"）。
+
+反向 drift audit：14/14 ALIVE 锚点全部在位；关键数字（1.000±0.000、874、593、
+26-point、Wilson 区间、paired diffs、3.2×、31/31、36/36、315/315 等）全部无损；
+hedge 存活（absence-of-evidence、hypothesis-generating、confounded、we concede）。
+编译零错误，30 页不变。净删约 19 行 / ~90 词。
+
+**教训性发现**：v3 手稿的 defense sediment 比学说预期的薄——register pass 加
+re-storying 本身已经清掉了大部分元叙述层，残留的主要是重复修辞而非整段工事。
+这不是 demolition 失败而是学说第一案的真实数据：**防御需求重评估的结论可以是
+"大部分防御仍然存活"**，这正是 demolition pass 与 cleanup pass 的区别——
+cleanup 不管死活都扫，demolition 只拆死了的。
