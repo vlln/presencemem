@@ -285,6 +285,8 @@ def run_question(question: dict, config: str, budget: int = 1024,
         parts = [i.content for i in items]
         l1_text = "# Past conversations (full history)\n\n" + "\n\n".join(parts)
         rec["l1_cost"] = count_tokens(l1_text)
+    elif config.startswith("mp-"):
+        pass  # mp-{budget} 的 L1 装箱已在上方第一个分支完成（610d218 引入 mp-gated 时丢失此 elif，修复于 2026-12-05）
     else:
         raise ValueError(f"unknown config {config}")
 

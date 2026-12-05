@@ -16,12 +16,21 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-ROOT = Path(__file__).parent.parent
+ROOT = Path(__file__).parent.parent.parent  # scripts/paper/x.py → repo root
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "archive/experiments"))  # benchmark 模块在 cleanup 后归档于此
 
-from memory_packer.benchmark.longmemeval import load_questions, stratified_sample  # noqa: E402
-from memory_packer.benchmark.eval_loop import run_question  # noqa: E402
-from memory_packer.benchmark.judge import judge_answer  # noqa: E402
+from benchmark.longmemeval import load_questions, stratified_sample  # noqa: E402
+import sys as _sys
+# eval_loop 内部以 memory_packer.benchmark.* 相对导入（cleanup 前路径），注册别名桥接
+import benchmark.longmemeval as _bm_longmemeval  # noqa: E402
+import memory_packer as _mp  # noqa: E402
+_mp.benchmark = type(_mp)("memory_packer.benchmark")
+_mp.benchmark.longmemeval = _bm_longmemeval
+_sys.modules["memory_packer.benchmark"] = _mp.benchmark
+_sys.modules["memory_packer.benchmark.longmemeval"] = _bm_longmemeval
+from benchmark.eval_loop import run_question  # noqa: E402
+from benchmark.judge import judge_answer  # noqa: E402
 
 _write_lock = threading.Lock()
 

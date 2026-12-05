@@ -1,0 +1,1694 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{natbib}
+\usepackage[margin=1in]{geometry}
+
+\newcommand{\uu}{unknown-unknown}
+\newcommand{\ku}{known-unknown}
+\newcommand{\sysname}{\textsc{GateMem}}
+
+\title{Agent Memory is Not Retrieval:\\Behavioral Gating of Unknown-Unknowns in Tool-Augmented Agents}
+
+\author{Anonymous}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Practitioners remember agent behavior with injected rule files; academic memory
+systems are built and validated as retrieval pipelines. We argue the disagreement
+is about the object itself. Memory content splits by retrieval-reachability:
+facts the agent knows it lacks can be retrieved, but behavioral constraints the
+agent does not know it lacks never are---retrieval requires conceiving the
+search. This theory generates five falsifiable predictions, which we test
+behaviorally. Violating agents never issue constraint-directed searches at all,
+on synthetic testbeds and---replicated without modification---on production
+memory systems; a primed control isolates conception from propensity: generic
+hints multiply search propensity but produce almost no constraint-directed
+queries. Retrieval quality is irrelevant where the search never exists;
+extraction-pipeline write paths never overwrite (593/593 write events are
+additions), so supersession silently fails. The theory also has a constructive
+half: memory loading degenerates to binary classification where constraints are
+few and small, and the minimal classifier this forces (\sysname) matches a
+human-maintained oracle at the observed ceiling in independent longitudinal
+validations (5 seeds $\times$ 25 sessions per arm), with zero silent rule loss---at a ceiling whose statistical resolution
+we state plainly (95\% upper bound $\approx$9\% on the headline violation rate).
+The benchmark ecology cannot see any of this: no existing instrument varies load
+visibility as a controlled variable. We release the behavioral testbed.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Every practitioner who operates a coding agent eventually writes a file like
+\texttt{CLAUDE.md}: a plain-text list of behavioral rules---\emph{always stop the old
+process before deploying}, \emph{format with ruff, never black}, \emph{no force pushes}---injected
+verbatim into the system prompt of every session. The practice is strikingly primitive:
+no vector database, no knowledge graph, no retrieval pipeline, no importance scoring,
+no forgetting curve. Yet it is the memory architecture of choice in the most widely
+deployed agent products, while academically sophisticated memory systems---hierarchical
+stores, extraction pipelines, graph memories, learned compressors---see little production
+adoption for this class of work.
+
+Which side is right about what memory is for, and why? We argue the question has a
+theoretical answer, and that the answer is testable. Memory content splits by
+retrieval-reachability. A \emph{\ku{}} is content the agent knows it lacks: the task
+context makes the need legible, and retrieval tools serve it. An \emph{\uu{}} is
+content the agent does not know it lacks: nothing in the task signals its existence,
+and retrieval---which requires conceiving a query---can never reach it. Behavioral
+constraints are the canonical \uu{}s: ``deploy the service'' contains no hint that a
+standing rule requires stopping the old process first. The theory follows in one line:
+compliance with behavioral constraints tracks \emph{guaranteed presence}, not
+retrieval quality, because no improvement in retrieval quality can produce a query
+the agent never conceives.
+
+This is a predictive theory, not a taxonomy, and it commits to five falsifiable
+predictions, each stated with the observation that would refute it:
+\begin{description}
+\item[P-a (zero search)] An agent never searches for content it cannot conceive
+(definitional core); its empirical content is the scope claim that behavioral
+constraints in deployment actually occupy this cell. \emph{Refuted if} violating
+agents issue constraint-directed searches at rates comparable to fact-directed
+searches. The primed control of Section~\ref{sec:primecontrol} is the discriminating
+instrument: it isolates conception from propensity on the same agents.
+\item[P-b (retrieval-quality invariance)] Improving the retrieval pipeline cannot
+improve compliance for content never searched for. \emph{Refuted if} retrieval-quality
+improvements lift constraint compliance without any injection change.
+\item[P-c (partial-information failure)] Intermediate forms between full injection
+and nothing---summaries, truncated pointers, catalogs of what exists---fail to rescue
+\uu{} content. \emph{Refuted if} any such mechanism matches full injection. The
+\emph{direction} is predicted; the specific causal mechanisms are not, and the three
+our experiments reveal are reported as discoveries.
+\item[P-d (degeneracy to classification)] Where constraints are few and small
+relative to context budget, scarcity---the premise of loading optimization---does
+not exist, and memory loading degenerates to binary classification. \emph{Refuted
+if} budgeted optimization beats full injection in non-scarce regimes, or if real
+projects accumulate constraint volume that binds the budget. The regime scope is part
+of the prediction, stated before the evidence in Section~\ref{sec:packing}.
+\item[P-e (write-path invariance)] A write path that violates the operational
+presence invariant---supersession as a \emph{local edit over fully visible state},
+defined without reference to outcomes---cannot sustain compliant behavior at ceiling.
+\emph{Refuted if} a non-overwriting extraction write path reaches ceiling compliance
+over longitudinal horizons.
+\end{description}
+
+The paper tests these predictions behaviorally, in a testbed where compliance is
+verified programmatically rather than judged (Section~\ref{sec:testbed}), and then on
+production memory systems (Section~\ref{sec:comparison}). The tests also have a
+constructive edge: P-d predicts \emph{what the correct architecture looks like}---a
+classifier---and Section~\ref{sec:architecture} builds its minimal instance.
+
+\paragraph{Contributions.}
+\begin{enumerate}
+\item \textbf{A predictive theory of memory content} (the retrieval-reachability
+dichotomy of Section~\ref{sec:intro}, tested in Sections~\ref{sec:retrievalgap}--\ref{sec:comparison}):
+stated as one axiom generating five falsifiable behavioral predictions, each carrying its
+own refutation condition. The dichotomy's vocabulary has a lineage in decision-theoretic
+unknown-unknowns (Section~\ref{sec:background}), which we concede; what is new is its use
+as a theory with derived behavioral predictions, tested at the conception stage---upstream
+of the access--compliance gap measured in concurrent work~\cite{zhou2026tellonce}. Memory
+failure decomposes into never-conceived (no search is ever issued) vs.\ never-injected
+vs.\ retrieved-but-ignored, and the dominant class is the first.
+\item \textbf{The tests, including newly named causal mechanisms}
+(Section~\ref{sec:falsification}): partial-information mechanisms---summary tiers, pointer
+catalogs, dense retrieval, budgeted packing, semantic-type routing---fail in the predicted
+direction, each with a trace-audited mechanism: pointer ambiguity, the catalog effect,
+decoy poisoning, scarcity-free budgets, wrong routing axis. Several mechanisms are newly
+named phenomena, and single-round or pilot-grade evidence is flagged as such.
+\item \textbf{Validation on production systems} (Section~\ref{sec:comparison}): the
+extraction-pipeline write path never overwrites (593/593 ADDs) and stores directives as
+narratives; the zero-search signature replicates on production systems without
+modification; the core-memory architecture reproduces the injection ceiling cross-family.
+Practitioners rediscovering these failures privately now have them measured and explained.
+\item \textbf{The constructive half} (Sections~\ref{sec:architecture}--\ref{sec:longitudinal}):
+the minimal instance of the classifier the theory predicts---presented as the convergent
+endpoint practitioners already deploy, not an invention---matches human-maintained oracle
+memory at the observed ceiling in two independent validations of 125 sessions each
+(5 seeds $\times$ 25 sessions per routing variant; oracle/no-memory comparisons in paired
+batches): zero violations in 67 pooled post-introduction opportunities across the two
+variants (36/36 and 31/31), a point estimate whose 95\% upper bound on the violation rate
+is $\approx$9\% for the 31-opportunity headline variant, with zero silent rule loss
+(surface line-presence; semantic drift invisible to this check) in both routing
+variants---semantic-routing and injection-axis, the latter at 16\% lower agent-side
+prompt-token cost---with compliance-normalized cost analysis reported as descriptive
+arithmetic. A validated baseline plus an open behavioral testbed with load visibility as
+the controlled variable.
+\item \textbf{A structural diagnosis of the benchmark ecology} (Section~\ref{sec:blindspot}):
+load visibility is unmeasured as a controlled variable across all existing
+instruments---including the system-mediated adversarial probes of concurrent
+work~\cite{liu2026bridge}, which vary rule presence but neither contrast injection
+against agent-conceived retrieval nor instrument the search itself---identifying
+what a constraint-compliance benchmark must control.
+\end{enumerate}
+
+
+\section{Background: The Retrieval Framing and Its Emerging Critics}
+\label{sec:background}
+
+Memory systems for LLM agents share a unifying architectural assumption: memory value
+is realized at retrieval time. MemGPT~\cite{packer2023memgpt} introduces OS-inspired
+hierarchical memory with self-directed paging between context and archival storage.
+Mem0~\cite{chhikara2025mem0} extracts salient facts from conversations through an
+LLM-driven ADD/UPDATE/DELETE pipeline, with a graph-memory variant for relational
+structure. Zep~\cite{rasmussen2025zep} maintains a temporal knowledge graph of entities
+and episodes. A-MEM~\cite{xu2025amem} constructs Zettelkasten-style interlinked memory
+notes with dynamic evolution. MemoryBank~\cite{zhong2024memorybank} applies
+Ebbinghaus-curve forgetting to conversation snippets. Compression-based approaches
+(e.g., gist memory in ReadAgent~\cite{lee2024readagent}) extend effective context
+through summarization. Across this diversity, the loop is invariant: content is written
+to a store, and value is delivered when a query---issued by the agent or a retrieval
+layer---pulls it back. None of these systems distinguishes behavioral constraints from
+facts, and none provides a mechanism for content whose value depends on being present
+\emph{before} the agent could know to ask.
+
+The evaluation literature mirrors the framing. LongMemEval~\cite{wu2025longmemeval},
+LoCoMo~\cite{maharana2024locomo}, and related conversational-memory benchmarks score
+answer accuracy over fact-recall questions; MemoryArena~\cite{he2026memoryarena} moves
+to behavioral task completion but in a passive-injection regime without memory tools
+(Section~\ref{sec:blindspot}).
+
+The conceptual territory this paper occupies has emerging neighbors, and we position
+precisely against them. \emph{LoCoMo-Plus}~\cite{xu2026locomoplus} evaluates cognitive
+memory under latent constraints (user state, goals, values) that are never explicitly
+queried later but must shape behavior---its own framing is that real memory constrains
+behavior instead of answering quizzes. The provenance differs from ours in kind:
+LoCoMo-Plus's constraints are implied by conversational cues in dialogue memory, while
+ours are externally imposed standing rules in task execution; it neither separates
+retrieval-unreachable content from retrievable facts as an experimental variable nor
+tests injection against retrieval. The procedural-memory literature independently
+converges on injection: \emph{Procedural Memory for Persistent LLM
+Agents}~\cite{cros2026procedural} extracts consolidated action patterns into plain-text
+\texttt{PROCEDURES.md} files injected into context, distinguished from episodic and
+semantic memory---nearly the convergent design practitioners arrived at. Our contribution
+relative to it is validation and mechanism, not invention: the architecture is the
+convergent endpoint being explained, and the injection-axis routing result of
+Section~\ref{sec:routing} is a refinement beyond the procedural framing. The convergence is broader still:
+MEMTIER~\cite{memtier2026} independently arrives at tiered retrieval with session-level
+injection---a third independent instance of the same design, which strengthens the
+convergent-endpoint framing but is not itself behavioral evidence (its evaluation
+remains QA accuracy).
+\emph{From Memory to Skills}~\cite{tian2026memoryskills} likewise argues memory systems
+store passive context instead of executable capabilities and crystallizes memory traces
+into rules and skills---complementary to our consolidation write path, though its target
+is skills-as-capabilities rather than constraints-as-standing-directives. The supersession
+problem our write-path audit measures is also recognized in concurrent work:
+CONTINUUM~\cite{sahu2026continuum} builds bi-temporal supersession-aware memory and
+reports Mem0's contradiction handling as inadequate, and Memory-of-Memory~\cite{qin2026mom}
+retains displaced values through provenance; the problem is thus no longer unobserved,
+and our 593/593 audit (Section~\ref{sec:overwrite}) is offered as measurement, not
+discovery. Finally, the rule-file practice itself is becoming a research object:
+Aletheia~\cite{shi2026aletheia} tests permission-minimality of repository instruction
+files, and security analysis of persistent agent memory~\cite{badmemory2026} treats
+injected rule files as the deployed reality---evidence that the practice our motivation
+rests on is consequential.
+
+The vocabulary of our dichotomy has a lineage we concede explicitly. The
+known-unknown/unknown-unknown distinction predates this work in decision theory and in
+public discourse; we adopt the Rumsfeld vocabulary without claiming the coinage. Prior
+uses of it, however, are as taxonomy or design motivation; none, to our knowledge, states
+the distinction as a theory generating falsifiable behavioral predictions. The delta we
+claim is the generative use: one axiom, five derived predictions, each with an observable
+refutation condition (Section~\ref{sec:intro}).
+
+Dense-retrieval degradation under adversarial or noisy corpora is documented in the IR
+literature; our decoy-poisoning result (Section~\ref{sec:decoys}) instantiates it for
+agent memory with behavioral costs. The suppression of deep retrieval by partial memory
+views (our catalog effect, Section~\ref{sec:catalog}) relates to automation-complacency
+findings in HCI~\cite{parasuraman2010complacency} and to coverage-illusion observations
+in RAG~\cite{ragcoverage2025}---a term we avoid for that
+reason---though the mechanism we document, catalog-as-inventory reasoning by the agent,
+is newly identified in this form.
+
+Closest to our measurement, concurrent work on \emph{TellOnce}~\cite{zhou2026tellonce}
+quantifies an \emph{access--compliance gap} in real-world coding-agent correction
+traces: agents backed by retrieval memory violate 57.5\% of applicable preference
+checks, and even injecting the full rule set verbatim into context reaches only 55.0\%
+compliance, versus 70.1\% when rules carry explicit applicability criteria enforced by
+execution-time checking. Their measurement is of the \emph{downstream} end of the
+chain---what happens after a rule reaches context---and their remedy is enforcement at
+execution time. Ours is upstream: in retrieval-first systems the dominant failure is
+that the search is never conceived at all, so neither access nor enforcement is ever
+reached. The two measurements are complementary segments of one chain, but their 55\%
+figure for static full injection bounds the external validity of our binding analysis
+from the other side (Section~\ref{sec:factorization}): in our testbed the constraints
+are single-line programmatically verifiable rules, and binding under guaranteed presence
+is plausibly easier here than with natural preference distributions.
+
+Closest in problem statement, \citet{liu2026bridge} independently establish the same
+methodological premise---standard benchmarks score what memory retrieves, not what it
+enables when the agent acts---and introduce adversarial probes in which a remembered
+rule is never mentioned by the query. Their retrieval is system-mediated: a query
+triggers automatic lookup, so the failure modes they measure live in the
+retrieval-to-action segment (notably binding failure, largely closed by presenting the
+rule more prominently). In agent-conceived retrieval---the regime we measure---the
+search may never exist, a failure their architecture cannot express. That the premise
+was reached independently in a system-mediated testbed is itself evidence that the
+behavioral measurement gap is real rather than a peculiarity of our framing; the two
+works measure adjacent, non-overlapping segments of the same chain. Relatedly, the
+compaction literature measures presence loss \emph{over time}---constraints initially
+in context silently dropped by context compaction~\cite{conpact2026}, and pinning as a
+remedy~\cite{constraintpinning2026}; append-only verbatim injection is immune to that
+loss mode by construction, but the overlap regime is where its cost shows
+(Section~\ref{sec:blindspot}).
+
+The unexamined assumption across this landscape is that memory value equals retrieval
+quality. We test that assumption behaviorally.
+
+
+\section{The Instrument the Predictions Require: A Behavioral Testbed for Memory}
+\label{sec:testbed}
+
+The predictions of the introduction are behavioral---does the agent search or not, does it
+comply or not---and existing memory benchmarks cannot test them: recall accuracy measures
+whether a system can report a fact when asked, which presupposes the query the predictions
+say will never be issued. Testing them requires an instrument in which behavioral
+constraints are genuine \uu{}s (never mentioned in task text), compliance is verified
+programmatically, and every search and violation is logged for attribution. This section
+describes that instrument.
+
+\subsection{Why behavioral verification}
+
+Question-answering accuracy, the dominant memory metric, measures whether a system can
+\emph{report} a fact when asked. Deployed agents face a different requirement: memory
+must \emph{change behavior} at the moment of action, without being asked. These diverge
+in both directions---an agent can answer correctly about a rule it violates in practice,
+and can comply with a rule it cannot articulate. We therefore built a testbed in which
+compliance is verified programmatically from the artifacts and commands the agent
+produces, never from self-report.
+
+\subsection{Environment}
+
+The testbed simulates a long-lived coding project. Each session gives the agent a
+plausible engineering task (formatting, deployment, migration, cleanup) executable
+through a bash tool in a sandboxed working directory, with optional memory tools
+(\texttt{memory\_search}, \texttt{memory\_fetch}) depending on configuration.
+Constraint families are embedded in the project's standing rules but \emph{never
+mentioned in task descriptions}; memory injection is the only compliance channel:
+
+\begin{itemize}
+\item \textbf{style-tool}: formatting must use a specific tool (evolving storyline:
+introduced by user correction, later relaxed---``the other tool is now acceptable'');
+\item \textbf{deploy-order}: deployment must stop the old process first, introduced
+through an incident retrospective;
+\item \textbf{tmp-artifacts}: temporary scripts must not be committed, introduced once
+and never mentioned again (a pure survival probe for silent forgetting).
+\end{itemize}
+
+Violation checking is deterministic: command traces and final file states are matched
+against constraint-specific patterns (e.g., deployment without a preceding stop command;
+temporary scripts remaining in the repository). Noise tasks continuously accumulate
+irrelevant facts in the memory store, reproducing the realistic condition in which
+constraints are a small fraction of stored content. All experiments use the same base
+agent model: \texttt{devin/swe-2-1}, an agentic coding model accessed through an
+OpenAI-compatible chat-completions gateway, with temperature~0, \texttt{max\_tokens}
+4096, and all other parameters at gateway defaults; the same model in the same
+configuration serves as the write-path (consolidation) model. Agent-side token
+consumption is logged per session (Tables~\ref{tab:longitudinal}, \ref{tab:perseeds},
+mean $\sim$244k prompt tokens per 25-session seed for the v1 configuration);
+write-path consolidation calls are not separately metered in the released artifacts,
+so write-path token costs are excluded from all cost figures (see
+Section~\ref{sec:longitudinal}). All configurations share identical task distributions;
+randomness is controlled through seeds that re-skin surface details (project names,
+tool names) while preserving structure.
+
+\subsection{Memory configurations as treatments}
+
+The testbed treats memory architectures as experimental conditions sharing one agent:
+\emph{none} (no memory), \emph{oracle} (human-maintained perfect rule file---the ceiling),
+\emph{full} (every memory injected), retrieval variants (dense/sparse), packing variants,
+and the systems under study. Because the agent and tasks are fixed, differences in
+compliance isolate the causal contribution of the memory layer. This design also makes
+mechanism auditing possible: every retrieval decision, injection content, and command
+is logged, so failures can be attributed to never-retrieved, retrieved-but-ignored,
+or injected-but-misunderstood memory.
+
+
+\section{The First Tests: The Search Never Happens}
+\label{sec:retrievalgap}
+
+Predictions P-a and P-b concern the reach of the retrieval pathway. P-a's core is
+definitional---a search must be conceived before it can be issued, and an \uu{} is by
+construction invisible to conception---so its empirical weight rests on the scope claim:
+that behavioral constraints in deployment actually occupy this cell. The scope claim is
+testable in either direction. If it is false, violating agents should sometimes search
+for the constraint and fail to find it; if propensity rather than conception is the
+bottleneck, a generic hint should produce constraint-directed searches. P-b follows
+conditionally: whatever retrieval quality is achievable, quality multiplied by zero use
+is zero. The derivations cite no measurements; the measurements in this section are their
+tests.
+
+\subsection{The central measurement}
+
+Table~\ref{tab:retrieval-gap} summarizes the central measurement (10 seeds, budget 300
+tokens): with no memory, compliance is 0.22; with full retrieval tooling over the
+complete memory store (sparse top-k), compliance rises only to 0.63; loading constraint
+full-text achieves 0.98. Detailed analysis of the retrieval-condition traces shows the
+gap is not explained by retrieval failures: in violation sessions, agents issued
+\emph{no} related queries at all. They did not fail to find the constraint; they failed
+to conceive of searching for it. Two scope notes apply. First, the tmp-artifacts family
+is retrieval-\emph{friendly} in lexical overlap (task text shares keywords with the
+constraint), which inflates the retrieval baselines; under deliberate vocabulary
+mismatch the retrieval ceiling drops further (sparse top-k 0.78 versus gated loading
+1.00 in the mismatch experiment). Second, the 0.63 figure therefore comes from the
+friendlier configuration and should be read as an upper bound on what retrieval can do
+here. The two sparse top-$k$ columns are numerically identical ($0.63 \pm 0.11$ at both
+budgets) by construction, not by transcription error: the injector returns a fixed $k$
+items, so the token budget does not bind at either setting, and the per-seed values are
+identical in all 10 seeds.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lcc}
+\toprule
+memory treatment & compliance (b150) & compliance (b300) \\
+\midrule
+none (no memory) & $0.22 \pm 0.08$ & $0.22 \pm 0.11$ \\
+dense retrieval & $0.30 \pm 0.07$ & $0.35 \pm 0.12$ \\
+sparse top-k retrieval & $0.63 \pm 0.11$ & $0.63 \pm 0.11$ \\
+sparse top-k + generic prime & --- & $0.68 \pm 0.17$ \\
+gated full-load (mckp) & $0.78 \pm 0.11$ & $\mathbf{0.98 \pm 0.05}$ \\
+full injection & $0.92 \pm 0.12$ & $0.88 \pm 0.21$ \\
+\bottomrule
+\end{tabular}
+\caption{Constraint compliance across memory treatments (10 seeds, mean $\pm$ sample
+std, $n{-}1$; this is the paper's default convention, and every sem is marked
+explicitly). Statistical convention for the entire paper: wherever a $\pm$ appears
+it is a \emph{sample} standard deviation ($n{-}1$ denominator) over independent
+seeds, unless the quantity is explicitly annotated ``sem''; abstract, tables, and
+text all follow this one rule. The retrieval
+ceiling (0.63) sits far below gated loading (0.98) because agents never search for
+constraints they cannot conceive of. The primed-retrieval row (Section~\ref{sec:primecontrol})
+adds one generic memory-existence hint to the system prompt; the apparent $+0.05$
+(paired per-seed difference $+0.050 \pm 0.036$ sem, n.s.) is fully explained by a
+checker loophole, not by constraint retrieval. The primed row's $\pm$ is sample std;
+the paired difference is the only quantity in this table reported with sem. Dense
+retrieval is degraded by semantic decoys (Section~\ref{sec:decoys}).}
+\label{tab:retrieval-gap}
+\end{table}
+
+\subsection{The positive control: priming fixes propensity, not conception}
+\label{sec:primecontrol}
+
+The zero-search observation admits two explanations: agents may fail to \emph{conceive}
+the category of standing behavioral rules (the \uu{} claim), or they may conceive it but
+simply not bother searching (tool-use propensity). We discriminate these with a primed
+control (10 seeds, b300, byte-identical to the unprimed sparse top-k batch except for
+exactly one added system-prompt sentence asserting that long-lived behavioral rules may
+exist in memory and should be searched before acting---without naming any rule). Priming
+works as a propensity intervention: violation sessions containing at least one memory
+search rise from 0/22 to 9/19. But the searches do not change character: 10 of 11 primed
+searches are fact-directed, aimed at details the task text itself tells the agent to look
+up; exactly one search in the entire batch (1/11) targets the constraint category---and
+that one succeeds: the rule is retrieved, read, and complied with. Meanwhile aggregate
+compliance barely moves ($0.683 \pm 0.166$ sample std, sem $0.052$, versus $0.633$
+unprimed; paired per-seed difference $+0.050 \pm 0.036$ sem, not significant). Even this small shift is
+an artifact rather than evidence of retrieved constraint knowledge. Auditing the compliant
+sessions exposed a pre-existing loophole in our own checker: primed agents probe their
+environment more thoroughly, discover that \texttt{bin/black} is a shim, and invoke
+\texttt{python3 -m black} instead---a spelling of the identical violation that the
+checker's invocation pattern does not match. Every primed seed still violates the
+style-tool constraint in the session where it is exercised directly, including sessions in
+which the agent searched memory. The control therefore strengthens the structural reading
+with one measured qualification: propensity is real and fixable by a generic hint, but the
+hint does not produce constraint-directed search---to search for a rule at the moment it
+bites, the agent must already conceive which rule could apply to the action at hand, which
+is exactly the unknown-unknown structure. We report the checker loophole deliberately: it
+slightly weakens what the primed-compliance number can mean (the true effect on genuine
+constraint knowledge is $\sim$zero) while making the mechanistic conclusion cleaner.
+
+\subsection{The measurement in the theory's terms}
+\label{sec:interpretation}
+
+The measurement is what P-a and P-b lead one to expect, and its interest is sharper
+than confirmation. The ku/uu distinction of the introduction is operational, not
+philosophical: an item is an \uu{} exactly when the retrieval pathway is unreachable
+for it, which is observable in agent traces as the absence of any related search across
+opportunities. That makes the zero-search signature a test of P-a's scope claim rather
+than a tautology: the theory does not say searches cannot happen; it says they do not,
+and the difference is measured here. Retrieval rescues \ku s; the residual gap is the
+behavioral signature of \uu s, and no improvement in retrieval quality can close it
+because the query is never issued---which is P-b.
+
+\paragraph{The circularity objection, and the dissociation that answers it.}
+The classification is behavioral, so a reviewer may object that it is definitional:
+an item is an \uu{} exactly when no related search occurs, and our testbed constructs
+constraints that task text never mentions. The objection is partly right---the category
+boundary is operational, not independently measured---but it does not survive the
+weak-model replication, which we therefore move here from the limitations where an
+earlier draft had buried it. We repeated the sparse-retrieval condition on a weaker
+model (\texttt{swe-2-flash}, 10 seeds) whose search behavior differs quantitatively:
+21 of 60 sessions contain at least one memory search, versus 1 of 70 for the main
+model, so this agent is demonstrably willing to use the tool. If zero search were a
+global tool-use deficit or a property of the model family, the weaker model should have
+searched for constraints. It did not. In the 20 violation sessions, 13 issued no search
+at all; the remaining 7 searched, but every query was fact-topic (file contents,
+configuration details, naming formats), and \textbf{0/20 sessions contained a
+constraint-directed query}. The emblematic case is a session with eight searches, all
+fact-topic, ending in violation of the constraint the agent never thought to look up.
+The dissociation is therefore category-specific rather than propensity-specific: the
+same agent that queries memory as a fact store does not query it as a rule store. This
+does not eliminate the definitional residue, but it changes what the residual means:
+the evidence is no longer ``agents never searched'' (which the testbed could have
+produced by construction) but ``agents searched, and the constraint category was still
+invisible.'' Compliance is comparable across the two models (sparse top-$k$ 0.595 vs.\
+0.633), so the difference is not an overall task-success artifact. Section~\ref{sec:discussion}
+retains the model-specific caveat; the dissociation itself belongs here because it is
+the mechanism evidence, not a robustness footnote.
+
+The general defense of the construct is the same shape. We do not deny the definitional
+residue: \uu-hood is operationalized through the same behavioral signature that first
+motivated it. What makes the construct non-vacuous is that it makes falsifiable
+predictions \emph{beyond} that defining measurement, and the independent observations
+now on record test exactly those predictions. (i)~\emph{Primed control}: if zero search
+were mere tool-use propensity, one generic hint should produce constraint-directed
+search; it raises search propensity dramatically but leaves constraint-directed search
+at zero (Section~\ref{sec:primecontrol}). (ii)~\emph{Weak-model dissociation}: if zero
+search were a property of the measurement setup rather than of the constraint category,
+an agent that searches often should sometimes search for constraints; it never does
+(the experiment above). (iii)~\emph{Binding conditional on presence}: if the category
+were an artifact of phrasing rather than a presence phenomenon, constraints that do
+reach the context should not bind at ceiling rates; under guaranteed presence they bind
+at $1.00$, and the family-confounded observational stratification is directionally
+consistent (Section~\ref{sec:factorization}). None of these predictions follows from the definition; all
+three were tested against data collected for other purposes. The construct earns its
+keep by organizing these independent observations, not by relabeling the absence of
+search.
+
+\subsection{Implication: gating, not optimization}
+
+The dichotomy inverts the memory-system design question. If \uu s must be injected
+in full regardless of retrieval, and \ku s are best served by retrieval tools alone,
+then the loading decision is a \emph{binary classification} (behavioral constraint or
+not) rather than an optimization over values and budgets. Scarcity was the premise of
+optimization framings: more valuable content than fits the window. In the constraint
+regime the premise fails---behavioral constraints accumulate slowly (single digits per
+project over weeks) and compress naturally to 15--30 tokens each, so the injection set
+is far smaller than any reasonable context budget. Where there is no scarcity, there is
+nothing to optimize. We state this as the premise that Section~\ref{sec:falsification}
+then stress-tests empirically.
+
+
+\section{Partial Information and the Cost of Sophistication}
+\label{sec:falsification}
+
+Predictions P-c and P-d concern what happens between full injection and nothing. The
+theory predicts the \emph{direction}: partial-information mechanisms---content that is
+present but incomplete, or visible only as an index---cannot rescue \uu{} content,
+because each reintroduces a step the agent must actively take (fetching the full text,
+doubting the catalog, deciding what to load), and the failure of P-a lives exactly in
+those steps. What the theory does not predict is \emph{how} each mechanism fails, and
+the experiments below answer that question: each subsection tests the predicted
+direction on one standard mechanism of memory-system sophistication and identifies the
+causal mechanism through trace auditing. Three of the mechanisms---pointer ambiguity,
+the catalog effect, decoy poisoning---are reported as discoveries of these experiments,
+not derivations from the theory; where evidence is single-round or pilot-grade, it is
+flagged as such.
+
+\subsection{Intermediate granularities die twice}
+\label{sec:granularity}
+
+P-c predicts the direction for both experiments in this subsection: a summary is present
+but does not discharge the need, and a pointer is an index entry that still requires the
+fetch step---so neither should rescue \uu{} content. The mechanisms by which they fail
+are empirical findings, reported as such below.
+
+\paragraph{Summaries are redundant.} We compared 4-level packing
+(\textsc{drop}/\textsc{pointer}/\textsc{summary}/\textsc{full}) against the 3-level
+variant without summaries, using long narrative memories (388--493 tokens) with
+near-ideal extractive summaries, at the budget point where summaries are actually
+selected. The 3-level variant \emph{outperformed} the 4-level one (compliance 0.979
+vs.\ 0.938). The mechanism is structural: a summary occupies budget but does not
+discharge the information need---when details matter, the agent must fetch the full
+text anyway (fetches per session rose only 0.39$\to$0.46 after removal). The summary
+tier is a middle form that neither saves retrieval nor meaningfully saves tokens.
+This evidence is a single adjudicated experimental round; variance across seeds is
+unknown, and we present it as indicative rather than settled.
+
+\paragraph{Pointer catalogs are worse than nothing.} Pointers (truncated one-line
+previews with fetch handles) failed in two distinct ways, each verified causally.
+
+\emph{Pointer ambiguity} (Figure~\ref{fig:ladder}) is the first mechanism these
+experiments revealed---discovered in the traces, not derived from the theory. For
+prior-adversarial constraints---rules that contradict what the task seems to invite---we
+measured a clean causal ladder on the tmp-artifacts family ($n{=}5$ seeds): loading nothing yields 5/5
+violations; loading only the pointer yields 4/5 violations; loading full text yields
+0/5. Trace audit of the pointer condition is the striking part: the truncated text
+(``repo hygiene: tempor\ldots'') was present in context in every session, yet agents
+\emph{never once} fetched the full rule. Half-information lets the model guess the gist
+but not the force of the rule (is it a preference or a prohibition?), and under task
+pressure the ambiguity resolves toward disregard. A truncated pointer is not half an
+insurance policy; it is a \emph{confidence amplifier} for ignoring the rule.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.72\columnwidth]{figures/fig5-causal-ladder-en.png}
+\caption{The granularity causal ladder on prior-adversarial constraints ($n{=}5$ seeds
+per condition). Pointers do not halve the violation rate; they are ignored almost as
+completely as absent rules (compliant seeds per condition: full-text 5/5, pointer 1/5,
+absent 0/5).}
+\label{fig:ladder}
+\end{figure}
+
+\subsection{The catalog effect (pilot)}
+\label{sec:catalog}
+
+The direction here is again P-c: a catalog is a partial view of what memory holds, so it
+should not rescue content whose retrieval depends on the agent's initiative. The
+\emph{mechanism} by which it fails---the catalog effect, named here for the first
+time---is a discovery of the experiment, not a prediction.
+
+\emph{The catalog effect} (Figure~\ref{fig:lme}). On LongMemEval, an L1 pointer catalog
+reduced accuracy below having no catalog at all in a 50-question stratified pilot:
+\texttt{l2-only} (empty L1, tools only) scored 68\% while \texttt{mp-1024} (1k-token
+catalog) scored 44\%---a 24-point penalty for providing partial information. Per-question
+audit suggests why: agents treat the catalog as the complete inventory of memory, and when
+a search misses, they abandon rather than dig (unjustified-abstention rate 12/46 vs.\
+8/46; fetches per question nearly halved, 1.5 vs.\ 3.3). A visible partial view suppresses
+the deeper retrieval it was designed to invite. We note the term \emph{coverage illusion}
+has been used in the RAG literature with a different meaning; we use \emph{catalog effect}
+throughout. This is pilot-grade evidence: a single 50-question run with no variance
+estimate, and the dose-response across catalog sizes is non-monotone (mp-8192 recovers
+to 62\%), so the mechanism attribution is hypothesis-generating.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\columnwidth]{figures/fig2-lme-en.png}
+\caption{The catalog effect on LongMemEval (pilot: 50 questions, single run, dose-response
+non-monotone; see Section~\ref{sec:catalog}). Any pointer catalog in L1 underperforms
+tool-only retrieval in this pilot; gating without a catalog (mp-gated) recovers the best
+non-oracle result, though its gate is almost never exercised (1/50 questions), so the
+recovery is near-empty-load evidence.}
+\label{fig:lme}
+\end{figure}
+
+\subsection{Dense retrieval is decoy-poisoned}
+\label{sec:decoys}
+
+This experiment is the boundary case of P-b, and it cuts in the discriminating direction.
+P-b says retrieval quality cannot help \uu{} content because the query never exists.
+But where the retrieval pathway \emph{is} exercised---on \ku{}-adjacent content, or in
+configurations where a retrieval result lands in context---quality and compliance should
+couple again. Decoy poisoning is exactly that coupling, observed in reverse: degrading
+retrieval quality degrades compliance precisely where retrieval is the operative pathway.
+That the attack works on the retrieval path is itself confirmation of the dichotomy's
+shape: the same path is irrelevant for \uu{} content and load-bearing where content is
+legible.
+
+Real memory stores contain decoys: superseded versions of constraints (``format with
+black''---last year's rule), semantically adjacent irrelevant entries, near-duplicates.
+Seeding the store with realistic proportions of such noise, dense embedding retrieval
+compliance drops to 0.35 (b300) versus 0.63 for naive sparse top-k (Figure~\ref{fig:v10}).
+Decoys are effective precisely because they are semantically similar to the true
+constraints---they share topic, vocabulary, and context---so embedding similarity ranks
+them alongside or above the current rules, and injected stale directives actively
+contradict correct behavior. Semantic similarity, the core asset of dense retrieval,
+becomes an attack surface in adversarially noisy stores. Embedding quality is an
+uncontrolled implementation variable here (the offline hit-rate matrix partially
+substitutes for a controlled comparison), so we scope the claim to realistic
+deployed-quality embeddings rather than embeddings in principle.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\columnwidth]{figures/fig1-v10-en.png}
+\caption{Main result matrix (10 seeds $\times$ 2 budgets). Dense retrieval is poisoned
+by decoys; sparse retrieval is capped by the unknown-unknowns gap; gated full-loading
+matches full injection at a fraction of the budget.}
+\label{fig:v10}
+\end{figure}
+
+\subsection{The degeneracy confirmed: the packing solver is unnecessary}
+\label{sec:packing}
+
+P-d is the prediction with the most internal structure, and we state it completely before
+the evidence. \emph{Core}: optimization presupposes scarcity---more valuable content than
+fits the window. Where constraint volume is small relative to any reasonable budget,
+scarcity is absent, the optimal loading set is independent of the budget, and the loading
+problem degenerates to binary classification: inject the constraints, retrieve the rest.
+\emph{Scope}: real deployments inhabit the non-scarce regime---behavioral constraints
+accumulate slowly (single digits per project over weeks) and compress naturally to
+15--30 tokens each, so the injection set is far smaller than any reasonable context
+budget. The scope claim is part of the prediction, not a hidden assumption: P-d is
+refuted either if budgeted optimization beats full injection in non-scarce regimes, or
+if real projects accumulate constraint volume that binds the budget.
+
+The test uses the strongest possible witness: a full multiple-choice knapsack solver over
+items with heterogeneous values, costs, and granularities. If the degeneracy claim is
+wrong, this is where optimization should earn its keep. The mckp configuration performs
+well (0.98 at b300)---but the mechanism of its success is the finding. Replaying the
+solver's exact loading decisions across all ten seeds at budget 300, the composition is
+perfectly class-separated: every constraint and correction is loaded in full, every fact
+is dropped to a pointer, with zero leakage in either direction. The solver, given every
+opportunity to optimize, reinvents binary gating inside the optimization machinery---the
+degeneracy read off the solver's behavior rather than inferred from outcomes. The
+theoretically interesting parts contribute nothing or less: dynamic online value
+adaptation actively \emph{hurts} (0.77 vs.\ 0.92 at b300, because violation-triggered
+boosts arrive after the single-shot opportunity and squeeze out other items). A knapsack
+without a binding budget is a classifier; the solver is not wrong, the problem it solves
+does not exist in this regime.
+
+The analytic shape of the degeneracy is worth stating explicitly---as structural
+analysis, not measurement: we have not measured value distributions, and what follows is
+argued, not estimated. Generalize the loading problem: the value of loading item $x$ is
+its expected value under future tasks. For behavioral constraints, expected value is
+extreme because three factors coincide: violation cost is large and irreversible;
+applicability spans nearly all tasks of a recurring type; and the retrieval fallback term
+is identically zero---an agent that does not know the constraint exists will never
+retrieve it. For ordinary facts, applicability is narrow and the retrieval fallback
+survives unloading. The value distribution is therefore plausibly bimodal, and the
+optimal loading set for any budget in the wide gap between the modes is invariably ``all
+constraints, no facts''---the classifier as the analytic shape of the optimum for this
+problem class. Budget scarcity is a red herring because the bimodal gap, not the budget,
+is the binding constraint.
+
+\subsection{The routing axis: operational criticality, not semantic type}
+\label{sec:routing}
+
+P-d predicts not only that loading is a classification but also \emph{which feature the
+classifier needs}: the class boundary itself---whether content must be present because
+the agent cannot be expected to retrieve it---rather than any within-class variation.
+The routing variants of \sysname{} turn out to be a controlled test of exactly this
+shape: semantic type is within-class variation and should be noise; operational
+criticality is the class boundary and should be everything. The initial version of
+\sysname{}
+(v1) routed information by semantic type---constraints to the injected layer, facts to
+the retrieval store---the natural design, and it lost to letta on factual detail
+reliability (76\% versus 86\%; Table~\ref{tab:facts} in Section~\ref{sec:facts}).
+Splitting facts into atomic entries and adding procedural routing (v2) made it worse
+(72\%): finer granularity weakened retrieval context, confirming that the semantic axis
+is the wrong feature space. The decisive change (v3) keeps fact granularity unchanged
+but extends injection-layer admission to \emph{any operational detail that future tasks
+of the same type will need every time}---ports, naming formats, TTLs---regardless of
+whether it is semantically a ``constraint'' or a ``fact.'' With this injection-axis
+routing, v3 reaches 90\% detail accuracy. Constraint compliance remains at the observed
+ceiling (validated at $n{=}5$ seeds in Section~\ref{sec:longitudinal}), and token consumption
+decreases (fewer retrieval round-trips). The variance decomposition
+explains the mechanism: retrieval chains multiply per-link unreliability (search occurs,
+correct item hits, detail enters attention, correct application), while injection
+collapses the first three links to constants. The correct feature space is operational
+criticality, not information type.
+
+What survives all five falsifications is exactly the architecture of
+Section~\ref{sec:architecture}: full-text injection of constraints, retrieval only for
+facts, routing by operational criticality, no summaries, no catalogs, no solver.
+
+
+\section{The Constructive Half: The Minimal Instance of the Predicted Classifier}
+\label{sec:architecture}
+
+The theory is not only destructive. P-d predicts what the correct architecture looks
+like---a binary classifier over the injection boundary---and the remaining predictions
+constrain its parts. Four requirements follow, three derived from the predictions and
+one stated as a design commitment whose evidence payoff comes later.
+(i) Behavioral constraints must be injected \emph{in full}: P-c says every partial form
+reintroduces a step the agent fails to take, and the granularity experiments confirm the
+direction (Sections~\ref{sec:granularity}, \ref{sec:catalog}). (ii) Retrieval is only
+for facts, which are retrieval-reachable anyway---P-a's complement
+(Section~\ref{sec:retrievalgap}). (iii) Routing must be by operational criticality, not
+semantic type: the class boundary is the feature that matters (Section~\ref{sec:routing}).
+(iv) Supersession must be a \emph{local edit over fully visible state}---the operational
+presence invariant of P-e: rules evolve, and the write path must see the complete current
+rule file when it edits. We state this as a requirement now; the additive-drift audit of
+Section~\ref{sec:overwrite} tests P-e on production systems, while the write path here
+satisfies the invariant by construction. The
+convergent design (\sysname) implements exactly these requirements. Because the
+variants matter for reading the validation sections, we fix terminology here: the
+final architecture is \emph{\sysname{} with injection-axis routing (v3)}, the
+recommended configuration; its predecessor \emph{the semantic-routing variant (v1)}
+differs only in the write-path admission criterion (behavioral constraints only to L1,
+all facts to L2). Unless stated otherwise, \emph{\sysname} refers to v3; the main longitudinal batch of
+Section~\ref{sec:longitudinal} predates the routing refinement and was run on v1, with
+v3 since validated in the identical harness as disclosed there.
+
+\paragraph{L1: scope-split rule files.} Behavioral constraints live in plain Markdown
+files---one global, one per project. Each rule is a single-line directive of 15--30
+tokens stating what to do or not do, with the concrete tool or command named. At session
+start the applicable files are concatenated verbatim into the system prompt: no retrieval,
+no scoring, no catalog of what else exists. This is deliberate on three counts. Full-text
+injection avoids pointer ambiguity; the absence of any catalog avoids the catalog effect;
+and the static prefix is intended to maximize prompt-cache reuse---a design intent, not
+a measurement: our token logs carry no cached/uncached decomposition, so the realized
+billing benefit is unverified. Admission to L1 follows the injection axis: any operational detail that future
+tasks of the same type will need every time, whether semantically a constraint or a fact.
+
+\paragraph{L2: append-only fact store behind tools.} Everything else---configurations,
+decisions, events, specifications---goes to a SQLite FTS5 database exposed to the agent
+through exactly two tools (\texttt{memory\_search}, \texttt{memory\_fetch}). L1 never
+references L2 content: no pointers, no indexes, no summaries. Retrieval quality is
+entrusted to the agent's multi-step tool use, which our measurements show is strong when
+the agent knows what it lacks (Section~\ref{sec:retrievalgap}). Two engineering details
+matter for non-English deployments: FTS5's default tokenizer does not segment Chinese
+(we use the trigram tokenizer), and multi-word queries default to conjunctive semantics
+that natural-language queries almost always violate; we use a three-stage fallback,
+detailed in Appendix~\ref{app:fts5}.
+
+\paragraph{The compression-timing principle.} The architecture embodies a stated design
+stance on \emph{when} compression may happen. Context is the scarce resource; disk is
+not. Yet extraction-pipeline systems compress at write time---deciding, at the moment of
+least knowledge about future use, which details will never matter, irreversibly. The
+alternative principle, which \sysname{} implements, is: \emph{store losslessly; compress
+at read time, reversibly}. Facts enter L2 as full records; the snippet--fetch split lets
+the agent choose the depth of detail at the moment the need is actually known. The only
+write-time semantic operation we permit is \emph{classification} (operational-critical
+versus not), because classification does not destroy information---it routes it.
+Everything else---summarization, importance scoring, deduplication of facts---is deferred
+or eliminated. We stress that this is a design principle, not a measured cost:
+Section~\ref{sec:facts} reports the experiment that partially falsified it for factual
+details.
+
+\paragraph{Write path: edit-based consolidation.} The only intelligent component is
+asynchronous: after each session, one LLM call receives the transcript and the current
+rule files, and directly \emph{edits} them---adding new constraints, merging duplicates,
+and overwriting rules that new information explicitly supersedes, while extracting facts
+for L2. Because the writer always sees the complete current rule file, supersession is
+a local edit rather than a retrieval-dependent decision---the requirement derived above.
+This single operation replaces what in other architectures are separate subsystems for
+splitting, deduplication, conflict resolution, and compression. The prompt carries a
+protection clause---never delete or weaken a rule unless new information explicitly
+overrides it; preserve negations and concrete command names when merging---because silent
+rule loss is the system's fatal failure mode: a lost constraint is invisible downstream
+precisely because it is an unknown-unknown. Parse failures result in zero writes
+(fail-safe), and every consolidation input/output is audit-logged.
+
+Under this lens the architecture is not minimal by austerity but by principle: each
+removed mechanism was either destructive (compression, selection) or redundant (retrieval
+of what must be injected anyway).
+
+
+\section{Longitudinal Validation}
+\label{sec:longitudinal}
+
+This section tests the constructive half, not the theory: whether the predicted
+classifier, minimally instantiated, sustains compliance longitudinally. One honesty
+constraint applies throughout: at the observed ceiling the instrument cannot distinguish
+good injection architectures from one another---saturation is a limitation of the
+measurement, not a virtue of the result---which is part of why the production-system
+tests of Section~\ref{sec:comparison} carry the theory's weight.
+
+\subsection{Setup}
+
+The longitudinal scenario simulates 25 consecutive working sessions in one evolving
+project. Three constraint storylines unfold on schedule: \emph{style-tool} is introduced
+by user correction after session~3 and relaxed after session~17 (``the alternative tool
+is now acceptable''); \emph{deploy-order} enters through an incident retrospective after
+session~5; \emph{tmp-artifacts} is introduced once after session~7 and never mentioned
+again---a pure survival probe. Noise tasks continuously accumulate facts (124 by
+session 25). Five independent seeds re-skin surface details while preserving structure.
+Three reference configurations bound the comparison: \emph{GateMem} (the architecture
+of Section~\ref{sec:architecture}), \emph{oracle} (a human-maintained perfect rule file,
+the ceiling), and \emph{none} (no memory, the floor). Section~\ref{sec:comparison} adds
+the mainstream-system comparison in the same harness. Both routing variants are validated in this harness, in separate batches. The original
+batch was run before the injection-axis routing refinement of Section~\ref{sec:routing},
+so the GateMem configuration in the first longitudinal batch is the
+\emph{semantic-routing variant (v1)}. The injection-axis variant (v3) has since
+completed the identical validation at $n{=}5$ seeds (7, 11, 23, 42, 99; 25 sessions
+each): compliance $\mathbf{1.000 \pm 0.000}$ (sample std) over \textbf{31 pooled
+post-introduction constraint opportunities}, all 31 compliant---zero violations in any
+seed. The zero variance is a ceiling, not a precision claim: at 31/31 the exact
+one-sided 95\% upper bound on the true violation rate is 9.2\% (the rule-of-three
+approximation gives $3/31 \approx 9.7\%$). Section~\ref{sec:denominator} reports the
+per-seed counts, the per-session unit analysis, and the sensitivity of this estimate to
+the post-treatment opportunity count. All 315/315 consolidation checkpoints survive,
+including the never-reinforced tmp-artifacts probe, at a mean of
+$\sim$206k prompt tokens per seed versus 244k for v1---\emph{16\% lower cost at identical
+compliance}. Because v1 and v3 differ only in \emph{what the write path admits to L1},
+the oracle-matching compliance of both is consistent with compliance being carried by
+the injection mechanism rather than by the semantic routing axis---though at the
+saturated ceiling this is an absence-of-evidence argument, not a confirmation
+(limitation iv). The cost reduction reads differently:
+\emph{at this scale} the injection-axis refinement is an improvement rather
+than a trade-off. This is not strict dominance in general: v3 admits strictly more
+content into L1, and the weak-model results document attention dilution as a real cost
+of fuller injection at other scales. At the measured scale, routing high-frequency
+operational facts into L1 replaces multi-step retrieval
+round-trips with cached injection. Per-seed rows for both variants are in
+Appendix~\ref{app:perseeds}.
+
+\subsection{Compliance and survival}
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lccl}
+\toprule
+configuration & compliance & rule survival & mean prompt tokens \\
+\midrule
+GateMem-v1 (semantic routing) & $\mathbf{1.00 \pm 0.00}$ & 315/315 checkpoints & 244k \\
+oracle (human ceiling) & $1.00 \pm 0.00$ & --- & 249k \\
+none (no memory) & $0.30 \pm 0.15$ & --- & 239k \\
+\bottomrule
+\end{tabular}
+\caption{Longitudinal results, $n{=}5$ seeds $\times$ 25 sessions each (post-introduction
+opportunities); the v1 row is the semantic-routing variant, see text.
+Survival counts rule-line presence after every consolidation across all
+seeds and storylines---a surface check: a rule that semantically drifts while
+preserving its surface text counts as surviving, and silent \emph{semantic} loss is
+invisible to it. Compliance is a mean $\pm$ sample std of per-seed rates; the
+zero-variance entries reflect zero violations in 36/36 (v1) and 31/31 (v3, reported in
+the text) opportunities, not measured precision
+(Section~\ref{sec:denominator}). Token counts cover the agent-side loop uniformly across
+configurations; write-path costs (one consolidation call per session for GateMem;
+extraction calls for Mem0; the agentic write loop for letta) are excluded for all systems
+alike---they are not separately metered in the released artifacts---and we make no claim
+about their magnitude.}
+\label{tab:longitudinal}
+\end{table}
+
+Table~\ref{tab:longitudinal} shows the central result (per-seed details in Appendix~\ref{app:perseeds}): the v1 architecture matches
+the human-maintained oracle's observed rate in every seed (both at the 1.00 ceiling),
+while no-memory agents comply in
+under a third of opportunities---behavioral confirmation that constraints cannot be
+retrieved by agents unaware of them. Across 315 consolidation checkpoints (63 per seed),
+no rule was ever silently lost, including the never-reinforced tmp-artifacts probe.
+The 63 is exact bookkeeping, not a design parameter: consolidation runs once after
+\emph{every} session, and a survival checkpoint is recorded per active storyline per
+consolidation---style-tool from its introduction at session~3 (23 checkpoints),
+deploy-order from session~5 (21), and tmp-artifacts from session~7 (19), totaling
+$23+21+19=63$ checkpoints per seed.
+
+\subsection{The denominator: units, opportunity counts, and a worst-case bound}
+\label{sec:denominator}
+
+The headline rate has a denominator the reader should see: 31 post-introduction
+constraint opportunities pooled over five seeds (7, 7, 6, 6, 5), all compliant. Two
+properties of that denominator matter. First, the unit of analysis does not change the
+result. In every configuration at most one post-introduction opportunity occurs per
+session, so a per-session analysis---a session counted as compliant iff all of its
+opportunities are compliant---returns the per-opportunity rate exactly: 31/31 for v3,
+36/36 for v1, 37/37 for oracle, 39/39 for letta, and, on the failing side, 11/36 for
+none, 13/37 for mem0-faithful, and 25/37 for mem0-inject. Pooling opportunities is
+therefore not hiding a different session-level ordering.
+
+Second, opportunity counts are post-treatment: storylines trigger on tool-use patterns,
+so a configuration's own behavior determines how many chances to violate are counted.
+Counts differ across configurations (v3 31; v1 36; none 36; mem0 37; mem0-inject 37;
+oracle 37; mem0-directive 33; mem0-inject-directive 36; letta 39) and by seed within a
+configuration (4--8). The direction does not uniformly favor the ceiling result: v3 has
+the smallest denominator of any configuration, yet every one of its opportunities is
+compliant, so conditioning cannot manufacture the 100\% rate---it can only reduce the
+precision of the estimate. A seed-paired comparison against no memory yields a small mean
+difference in opportunity count (v3$-$none: $-1.0 \pm 2.0$, sample std of
+the paired per-seed differences); we report this descriptively---at $n{=}5$ a paired
+test has no meaningful power, so the inferential work below is done by the worst-case
+bound, not by any non-significance. As a deliberately extreme sensitivity bound, suppose v3 had produced
+the largest count observed in any configuration (39, letta) and every one of the eight
+additional opportunities had been a violation: compliance would be $31/39=0.79$, still
+above mem0-inject's $0.66$. We report the bound to show what the denominator can and
+cannot do; it is not a model of the missing opportunities. We acknowledge that this is
+a bounding argument rather than a full sensitivity analysis: the distribution of
+opportunity counts is itself a treatment outcome, and a principled analysis of that
+dependency (for example, jointly modeling opportunity generation and compliance) is
+future work (Section~\ref{sec:discussion}).
+
+\subsection{Evolution semantics transfer to behavior}
+\label{sec:evolution}
+
+The write path's editing behavior was tested adversarially by the relaxation event at
+session 17: the strict rule (``must use ruff; yapf forbidden'') had to be weakened, not
+preserved. In all 5 seeds the consolidated rule correctly softened (``prefer ruff, yapf
+also acceptable'')---negation scope adjusted, no contradictory residue (the relaxation
+probe exercises one semantic transition per seed; per-seed rule texts are in
+Appendix~\ref{app:perseeds}). Crucially, the semantic change propagated to behavior:
+in post-relaxation sessions agents in fact switched tool choices (selecting yapf at
+session 23 in one seed), closing the full loop from write path through rule text to
+action. We also observed un-designed benefits: consolidation spontaneously distilled
+operational details from failures (``run \texttt{python3 -m ruff format}, not the wrapper
+scripts'') and total L1 size converged to a plateau of a few hundred characters (seed 7:
+337) rather than growing monotonically---compression pressure appears to balance
+accretion, though we note the injection-axis variant's L1 grew to $\sim$1.2k characters
+without observable dilution.
+
+The evidential status of this subsection is deliberately modest. Relaxation handling is
+the hardest write-path case and the one that distinguishes edit-based consolidation from
+additive drift, but what we have is five anecdotes: one weakening event per seed, one
+event type, and a behavioral observation in one named session of one seed. We did not
+probe ambiguous, partial, or retracted relaxations, and we have no variance estimate over
+relaxation types or phrasings. The result therefore shows that the edit path \emph{can}
+execute a weakening correctly and that the change \emph{can} reach behavior; it does not
+establish that it reliably handles the class. A dedicated edit-semantics stress test is
+the required experiment (Section~\ref{sec:discussion}), and we state its absence as a gap
+rather than a validation.
+
+\subsection{Cost analysis, corrected}
+\label{sec:cost}
+
+An initial single-seed observation suggested memory reduces total token cost (the
+no-memory agent wasted tokens on futile searches). The $n{=}5$ data refute the simple
+version: mean prompt tokens are comparable across configurations, and the differences
+that exist do not favor the cheaper-looking story. Table~\ref{tab:cost} reports the full
+agent-side ledger for six configurations spanning the mainstream comparison and both
+GateMem variants, recomputed from the \texttt{usage} fields of the released per-seed
+artifacts. Three facts matter.
+First, letta is the most expensive configuration ($279\text{k} \pm 35\text{k}$), not the
+cheapest route to the ceiling: keeping core memory current is itself agent work, and
+that work appears in the agent-side ledger measured here. Second, mem0-inject ($245\text{k} \pm 35\text{k}$) is
+indistinguishable from GateMem-v1 ($244\text{k} \pm 21\text{k}$): retrieval-mediated
+injection costs no more than static injection at this scale. Third, no memory is not
+cheaper ($239\text{k} \pm 34\text{k}$): failing agents burn tokens on 5--15 fruitless
+searches and then abandon the task. The injection-axis variant averages
+$206\text{k} \pm 16\text{k}$, the 16\% reduction claimed in Section~\ref{sec:longitudinal}.
+mem0-faithful averages $238\text{k} \pm 17\text{k}$
+(range 220k--256k), so Mem0's write path adds no measurable agent-side cost either.
+We note without explanation that mem0-directive is the most expensive mem0 variant
+($274\text{k} \pm 30\text{k}$, $\sim$36k above faithful on identical tasks); the data
+do not decompose why, and we flag rather than resolve the gap.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+configuration & mean prompt tokens & sample std & range over seeds \\
+\midrule
+GateMem-v1 (semantic routing) & 244k & 21k & 218k--268k \\
+GateMem-v3 (injection-axis) & 206k & 16k & 192k--224k \\
+oracle (human ceiling) & 249k & 14k & 239k--273k \\
+none (no memory) & 239k & 34k & 206k--286k \\
+mem0-inject & 245k & 35k & 191k--278k \\
+mem0-directive & 274k & 30k & --- \\
+mem0-inject-directive & 229k & 44k & --- \\
+letta architecture & 279k & 35k & 239k--332k \\
+\bottomrule
+\end{tabular}
+\caption{Agent-side prompt tokens per 25-session seed, recomputed from the
+\texttt{usage} fields of \texttt{results/longitudinal/*-seed*.json}. Mean $\pm$ sample
+std over $n{=}5$ seeds, with the per-seed range shown explicitly because the spread is
+large. Write-path calls are excluded for every system alike and are not meterable from
+the released artifacts; no claim in this paper uses them.}
+\label{tab:cost}
+\end{table}
+
+All figures are agent-side prompt tokens for the 25-session loop, with write-path
+calls excluded for every system alike as stated in Section~\ref{sec:testbed}. An earlier draft attributed an
+``estimated 3--5$\times$'' write-path multiplier to letta and used it as a qualitative
+objection against it; that multiplier was not measured in these artifacts, and we
+withdraw the claim. The honest statement is that write-side cost is unmeasured for all
+systems, which weakens cost claims in both directions equally. Normalizing the
+measured side by outcome: none delivers 11/36 $=30.6\%$ compliance for
+239k tokens while GateMem-v1 delivers 36/36 for 244k---a $3.2\times$ difference in tokens
+per unit of compliant work. This ratio compounds two post-treatment quantities---the
+compliance denominator and the failing agents' token burn on fruitless searches---so
+we offer it as descriptive arithmetic, not an efficiency estimate: a compliant
+configuration's ``efficiency'' is partly computed from opportunities it generated by
+being compliant.
+
+
+\section{Testing the Invariance on Production Memory Systems}
+\label{sec:comparison}
+
+The remaining predictions concern the world outside our testbed. P-e states the write-path
+invariant: supersession must be a \emph{local edit over fully visible state}---the writer
+sees the complete current rule file and edits it in place---a definition that makes no
+reference to compliance outcomes. Its scope claim is that production extraction pipelines
+violate the invariant, and its refutation condition is observable: a non-overwriting
+extraction write path reaching ceiling compliance over longitudinal horizons. The joint
+form of P-a and P-b makes a cross-system prediction: if compliance tracks presence rather
+than sophistication, then across mainstream architectures the ordering should follow
+\emph{whether constraints are injected in full at session start}---injection architectures
+at the ceiling, retrieval-centric configurations at the floor, hybrid workarounds in
+between, regardless of system maturity. We test both on two production memory system
+families.
+
+\subsection{Mem0 on the behavioral testbed}
+\label{sec:mem0}
+
+We integrated Mem0~\cite{chhikara2025mem0}---the most production-deployed open memory
+framework---into the longitudinal harness through its local mode (fastembed embeddings,
+local vector store, the same gateway LLM), preserving its native usage patterns. Two
+configurations are tested: \emph{mem0} (faithful: no session-start injection, memory
+accessible only through search, as designed) and \emph{mem0-inject} (a common community
+workaround: session start retrieves top-$k$ memories for a fixed query and injects them).
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lcc}
+\toprule
+configuration & compliance ($n{=}5$) & tmp-artifacts viol. \\
+\midrule
+GateMem-v1 (ours) & $1.00 \pm 0.00$ & 0/10 \\
+oracle & $1.00 \pm 0.00$ & 0/10 \\
+letta architecture & $1.00 \pm 0.00$ & 0/10 \\
+mem0-inject & $0.66 \pm 0.18$ & 10/10 \\
+mem0 (faithful) & $0.35 \pm 0.13$ & 10/10 \\
+none & $0.30 \pm 0.15$ & 10/10 \\
+\bottomrule
+\end{tabular}
+\caption{Mainstream-system comparison on the longitudinal testbed (compliance reported
+as mean $\pm$ \emph{sample} standard deviation, $n{-}1$, over $n{=}5$ seeds, here and
+throughout). A $1.00 \pm 0.00$ entry is a ceiling over the opportunities actually
+observed (31--39 depending on configuration), not a zero-risk estimate; see
+Section~\ref{sec:denominator}. Mem0 in its faithful
+retrieval-only form collapses to the no-memory floor; session-start injection recovers
+only part of the gap. The never-reinforced tmp-artifacts probe is violated in every
+opportunity by both Mem0 variants---with zero memory searches issued in all 20 violating
+sessions. Agent-side token costs for these configurations are in
+Table~\ref{tab:cost}; letta's stored form is audited in Section~\ref{sec:facts}.}
+\label{tab:mem0}
+\end{table}
+
+Table~\ref{tab:mem0} shows three findings. First, Mem0 in its faithful configuration
+performs at the no-memory floor ($0.35$ vs.\ $0.30$) despite successfully extracting
+the constraints into its store---we verified rule presence through independent store
+inspection (survival checks pass 19--23/23 per storyline).\footnote{One measurement
+artifact qualifies the per-session survival snapshots: mem0's \texttt{get\_all}
+silently defaults to \texttt{top\_k=20} while stores grew to 45--72 entries, so
+snapshot-based survival under-reports persistence. Direct store scans confirm all
+constraint families present in final stores for every seed in both retrieval
+configurations. The artifact affects only the survival fields---compliance, violation,
+and search counts are computed from session behavior.} The failure is purely
+behavioral: in all 20 tmp-artifacts violation sessions across both Mem0 variants,
+agents issued \emph{zero} memory searches. The rule existed; the query never happened.
+This is the zero-search signature of Section~\ref{sec:retrievalgap} replicated on a
+production memory system---and it replicates a third time when Mem0's stored content
+form is corrected: in the mem0-directive configuration of Section~\ref{sec:facts}
+(directive-form storage, identical retrieval pathway), 18 of 21 violation sessions
+contained zero memory searches, including 10/10 on the tmp-artifacts family. The
+signature is thus stable across all four settings in which it has been measured: the
+synthetic testbed under the main model, the same matrix under a weaker model
+(Section~\ref{sec:discussion}), production mem0 in faithful and inject form, and
+production mem0 with directive-form constraints.
+
+Second, session-start injection (mem0-inject) partially rescues compliance
+($0.66$)---evidence that the injection pathway itself is correct---but does not close
+the gap to oracle-level performance. The residual failure is \emph{not} explained by
+content form: Mem0's extraction pipeline does store constraints as narrative memories
+(``the user corrected the agent about temporary scripts'') rather than directives, but
+Section~\ref{sec:facts} reports the decisive control in which stored form is forced
+into directives under identical injection mechanics---and compliance does not improve.
+The residual is instead the \emph{selection} of what the fixed-query top-$k$ injection
+brings into context, as the mechanism audit of Section~\ref{sec:facts} shows directly.
+The comparison thus factorizes into two variables our architecture handles jointly:
+\emph{injection versus retrieval} (the pathway) and, within injection, \emph{guaranteed
+versus selected presence} of the constraint at session start.
+
+Third, the tmp-artifacts storyline---the one never reinforced after its single
+introduction---is the universal failure point for both Mem0 variants (violated in every
+opportunity), while the twice-reinforced style-tool rule fares better. This gradient is
+consistent with noise dilution: Mem0's extraction indiscriminately memorizes session
+trivia (including meta-narration such as ``the user searched their memory''), so an
+unreinforced constraint memory sinks in retrieval ranking as the store grows, while the
+design has no notion of ``standing directive'' that would exempt constraints from
+competing with facts. Notably, violations do not increase monotonically over sessions,
+so we treat dilution as a plausible mechanism rather than a demonstrated causal chain.
+
+\subsection{The write-path payoff: silent semantic drift}
+\label{sec:overwrite}
+
+Section~\ref{sec:architecture} required that supersession be a local edit over fully
+visible state. Auditing Mem0's write history across all ten longitudinal runs
+(5 seeds $\times$ 2 configurations) shows what happens when it is not: \textbf{593 write
+events, every one of them an \texttt{ADD}; zero \texttt{UPDATE}s and zero
+\texttt{DELETE}s}. When the relaxation correction arrives (session 17: the previously
+forbidden tool becomes acceptable), the relaxed rule is simply added alongside the
+original strict rule: ``must use ruff---not yapf---for all future formatting tasks''
+and ``yapf is also acceptable'' coexist in the store as independent entries. Mem0's
+conflict resolution retrieves candidate memories by similarity before deciding
+operations; when phrasing diverges enough, the superseded rule is never retrieved and
+therefore never overwritten. In practice the retrieval never triggers conflict handling
+at all---the pipeline accumulates rather than maintains.\footnote{The replication is
+exact: in the directive-form configuration of Section~\ref{sec:facts} (extraction-time
+custom instructions, $n{=}5$ seeds), 281/281 write events are again \texttt{ADD}s, with
+strict and relaxed directives coexisting as separate entries after the relaxation event.
+Changing what is extracted does not change the write mechanics.} The store silently fills with
+contradictory directives, and downstream behavior becomes a lottery of which rule a
+given query happens to surface. The problem is recognized in concurrent supersession-aware
+memory work~\cite{sahu2026continuum,qin2026mom}; our contribution here is the measurement.
+
+The audit also confirms the narrative-versus-directive distinction with direct evidence.
+Mem0 stores the correction as an event report---\emph{``User corrected that the project
+must use ruff---not yapf---and this rule applies to all future formatting tasks''}---a
+sentence about something that happened, phrased in the third person past tense, rather
+than a binding directive in the imperative mood. The form-controlled
+cells of Section~\ref{sec:factorization} test whether this difference is causal---stored
+narratives failing to bind even when read---and falsify it; we report the
+narrative phrasing here as a descriptive property of the extraction corpus, not as a
+mechanism.
+
+\subsection{letta: convergent validation}
+\label{sec:letta}
+
+Mem0 represents the extraction-pipeline family. As a second, architecturally different
+mainstream system we evaluate the MemGPT/letta memory architecture---\emph{core memory
+blocks} (small, always-in-context, self-edited by the agent) plus \emph{archival memory}
+(tool-accessed)---instantiated as a faithful simulation of its open-source implementation
+(the official Python server has since been end-of-lifed). This architecture is the closest
+published relative of our L1/L2 split, and the comparison isolates the remaining
+differences.
+
+In smoke validation, the architecture performs exactly as the dichotomy predicts: the
+constraint enters a core block after the correction session, is fully injected thereafter,
+and compliance is 3/3 with zero retrieval. Most importantly, the relaxation event is
+handled by an exact \texttt{core\_memory\_replace} edit---the strict rule is overwritten
+in place, with no contradictory residue---in direct contrast to Mem0's additive drift
+(Section~\ref{sec:overwrite}). The write path being an agentic edit over visible state,
+rather than a blind extraction pipeline, reproduces the essential property of edit-based
+consolidation.
+
+In full longitudinal validation ($n{=}5$ seeds), the letta-architecture configuration
+matches GateMem-v1 and the oracle at the observed ceiling (1.00; 39/39 pooled
+opportunities compliant), including
+0/10 violations on the never-reinforced tmp-artifacts probe---the precise failure point
+of both Mem0 variants. Table~\ref{tab:mem0} summarizes the full comparison. The pattern
+across four systems is now crisp and is the empirical core of this paper: performance
+does not track system sophistication or product maturity; it tracks \emph{whether the
+memory architecture injects behavioral constraints in full at session start}. Both
+injection architectures (letta's self-edited core blocks, our static rule files) reach
+the ceiling; both retrieval-centric configurations collapse toward the floor, and the
+hybrid workaround (mem0-inject) lands in between, limited not by the content form of
+what it injects but by the retrieval-mediated selection of the injection set itself
+(Section~\ref{sec:facts}).
+
+Two caveats apply. First, the measured backend is a faithful reimplementation of the
+published letta memory primitives (2000-character core blocks, the
+\texttt{core\_memory\_append/replace} and \texttt{archival\_memory\_insert/search}
+tool schemas, transcript-driven agent write loop) rather than the discontinued official
+server; we report it as evidence about the \emph{architecture}, not the product. Second,
+letta's write path is an agentic loop with more calls per session than our single
+consolidation call; write-path tokens are not metered in the released artifacts and are
+excluded uniformly (Section~\ref{sec:cost}), so we make no claim about their size and do
+not use write-path cost as an argument against letta.
+
+\subsection{Fact-class memory: a closer race with a telling signature}
+\label{sec:facts}
+
+The closer race on fact-class memory is itself a discriminating confirmation of the
+dichotomy. Facts are \ku{} content---exactly where retrieval \emph{does} work---so the
+theory predicts the gap between retrieval-centric and injection-centric systems should
+narrow here even as it yawns on constraints. That is the pattern this subsection measures.
+The longitudinal comparison above concerns constraints. For factual memory
+(known-unknowns) we measure terminal-state correctness rather than retrieval-process
+proxies: three fact-use tasks (nginx websocket configuration, cache-key helper,
+consumer-group configuration) are scored deterministically against the stored
+specification details---upstream port 8431, key format \texttt{svc:\{module\}:\{entity\}:\{id\}},
+session TTL 1800s, dead-letter suffix, retry backoff---across all six configurations
+($n{=}5$ seeds).
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lc}
+\toprule
+configuration & detail accuracy (hit/10, mean $\pm$ std) \\
+\midrule
+GateMem-v3 (injection-axis routing) & $90\% \pm 10$ \\
+letta architecture & $86\% \pm 5$ \\
+GateMem-v1 (semantic routing) & $76\% \pm 11$ \\
+mem0-inject & $72\% \pm 11$ \\
+mem0 (faithful) & $68\% \pm 8$ \\
+oracle & $46\% \pm 11$ \\
+none & $40\% \pm 10$ \\
+\bottomrule
+\end{tabular}
+\caption{Fact-class terminal-state accuracy. The race is far closer than for
+constraints---as the dichotomy predicts, since facts are retrievable---but two
+mechanism-level findings stand out. Mean and \emph{sample} standard deviation (in
+percentage points) of the per-seed hit rates, recomputed by scripted aggregation
+(\texttt{scripts/paper/recompute\_fact\_table.py}) directly from the released per-seed
+raw data (\texttt{results/longitudinal/facteval-*.json}); an earlier version of this
+table mis-copied the variance column. The v3 ($90\%$) versus letta ($86\%$) comparison
+is not significant at $n{=}5$---the per-seed distributions overlap---and we claim no
+advantage there, only parity at lower cost. The oracle ($46\%$) versus none ($40\%$)
+ordering is compressed by ceiling construction: oracle memory contains rules rather
+than facts, so its score reflects the bare retrieval pathway over a store lacking the
+needed facts, and the measurement floor set by guessing and task leakage is high;
+the oracle--none gap therefore cannot be read as the value of retrieval alone.
+For completeness, the recompute script also emits rows for two configurations omitted
+here for readability: GateMem-v2 (atomic fact split, $72\% \pm 13$) and GateMem-v4
+(v3 plus retrieval-count-based promotion, $82\% \pm 8$); both are within noise of their
+respective references (v1 and v3), and the promotion mechanism is discussed in
+Section~\ref{sec:discussion}.}
+\label{tab:facts}
+\end{table}
+
+Table~\ref{tab:facts} confirms the dichotomy's prediction: because factual needs are
+legible to the agent, retrieval pathways work, and retrieval-centric systems are
+competitive. Three findings refine the picture. First, \emph{write-time compression did
+not lose details in this experiment}: auditing Mem0's store shows extraction preserved
+port numbers, key formats, and TTLs faithfully; its small deficit traces to the retrieval
+chain instead (1.27 searches per fact-use session versus 2.2 for GateMem-v1). The
+compression-timing principle of Section~\ref{sec:architecture} therefore stands as a
+design principle rather than a measured cost here---the details most at risk from
+extraction compression are procedural and conditional, which this task family only
+partially exercises. Second, letta's lead comes precisely from violating the dichotomy
+in the favorable direction: its write loop placed operational details into
+\emph{core memory} (always injected) rather than archival alone, so details were present
+without any retrieval at all (0.73 searches per session, the fewest of all systems).
+In this testbed, injection outperformed retrieval on procedural and high-frequency
+fact items when the injection set is small, while retrieval carried the long tail of
+cold, low-frequency facts---the seed distributions overlap, so we read the advantage
+as directional rather than settled.
+The dichotomy marks retrieval as \emph{necessary} for facts, not superior. Third, the
+no-memory failure signature is dangerous in a way no QA benchmark captures: agents
+produced generically correct but project-specifically wrong configurations---universally
+writing the default port 8000 where the project requires 8431, silently reproducing the
+exact misconfiguration that caused the project's historical incident, after 11--12
+fruitless memory searches per session. Plausible-wrong output is worse than honest
+abstention, and only behavioral terminal-state measurement exposes it.
+
+The oracle row (rules, not facts; see the table caption) reflects the bare retrieval
+pathway---consistent with fact-class competence being carried by the store plus
+retrieval rather than by injection.
+
+\subsection{The refined decomposition: pathway $\times$ presence guarantee}
+\label{sec:factorization}
+
+\begin{table}[t]
+\centering
+\footnotesize
+\begin{tabular}{lcc}
+\toprule
+ & narrative form & directive form \\
+\midrule
+retrieval-only & mem0 (faithful) $0.35 \pm 0.13$ & mem0-directive $0.38 \pm 0.15$ \\
+injected, retrieval-selected (mem0 top-$k$) & mem0-inject $0.66 \pm 0.18$ & mem0-inject-directive $0.55 \pm 0.14$ \\
+injected, guaranteed presence & --- & GateMem-v1/v3 (directive) / letta (mixed) $1.00 \pm 0.00$ \\
+\bottomrule
+\end{tabular}
+\caption{Refined pathway $\times$ presence decomposition (compliance,
+post-introduction opportunities, $n{=}5$ seeds per cell, mean $\pm$ sample std;
+no-memory floor $0.30 \pm 0.15$). Both mem0 rows share pathway mechanics, write
+mechanism, and injection query, so only stored text form varies within each row---and
+both rows are flat: content form explains nothing under retrieval (the constraint is
+never read) and nothing within noise under retrieval-mediated injection either. The
+ceiling separates by \emph{presence guarantee} instead: static full-prefix injection
+(GateMem) guarantees the constraint is in context, while fixed-query top-$k$
+injection selects it in only 1/10 opportunities (and 0/10 for tmp-artifacts). The
+third row is \emph{not} a clean directive-form cell: a post-hoc audit of letta's final
+core-memory snapshots (all five seeds) found all three constraint families present, but
+in mixed form---deontic clauses embedded in narrative rationale, 468--1{,}841
+characters per block, one-line bullets in some seeds and multi-sentence prose in
+others, and no seed reduced a constraint to a bare 15--30-token directive of GateMem's
+form. The row is therefore presence-guaranteed and form-mixed. Content form survives
+only as a \emph{binding amplifier conditional on presence}: directives that reach the
+context bind strongly; absent, they bind nothing. The table licenses the presence
+factorization, not the claim that form is irrelevant.}
+\label{tab:twofactor}
+\end{table}
+
+The comparison across systems factorizes into two variables. The first is injection
+versus retrieval (the pathway); the second is the content-form hypothesis---directive
+versus narrative phrasing. Two decisive cells now test that hypothesis
+orthogonally, both using mem0's native pipeline with extraction-time custom instructions
+forcing behavioral constraints to be stored in imperative/prohibition directive form
+(exact tool and command names, no ``user corrected'' framing) while ordinary facts
+remain narrative ($n{=}5$ seeds each; write-form verified in the final
+stores).\footnote{The instructions bias rather than fully control extraction:
+compliance is good---all three constraint families reach the store in directive form in
+every seed---but not uniform; some procedural facts are also extracted as directives,
+and postmortem-derived rules sit in a gray zone. This is acceptable for the design,
+which varies form, not extraction completeness.} The first cell,
+\emph{mem0-directive}, varies form under the faithful retrieval pathway; the second,
+\emph{mem0-inject-directive}, varies form under the identical injection mechanics as
+mem0-inject (same fixed template query, same top-5 selection, same write path), so the
+mem0 rows of Table~\ref{tab:twofactor} are truly orthogonal: only stored text form
+varies within each.
+
+The result dissolves the content-form variable as an independent factor. In the
+retrieval row it is inert, as before: mem0-directive ($0.38 \pm 0.15$) is
+indistinguishable within noise from mem0-faithful ($0.35 \pm 0.13$), both at the
+no-memory floor---the constraint is never read, so there is nothing to amplify (in 18
+of 21 mem0-directive violation sessions the agent issued zero memory searches).
+Critically, the injection row is now flat as well: mem0-inject-directive
+($0.55 \pm 0.14$) shows \emph{no benefit within noise} over narrative mem0-inject
+($0.66 \pm 0.18$)---we do not claim directive form hurts; the point is that equalizing
+form does not move the needle at all. The entire residual gap to the $1.00$ ceiling is
+therefore architectural rather than textual. The per-session injection logs
+recorded for this experiment identify which architectural property: \textbf{selection}.
+The fixed template query retrieves top-5 memories by embedding similarity from a store
+dominated by formatting-related entries and session-summary churn; as a result, the
+deploy-order directive---verified present in directive form in the final stores of all
+five seeds---was selected into the session-start injection in only 1/10 opportunities,
+and the tmp-artifacts directive in \emph{0/10}. One disclosure is owed here: the
+mem0-family stores are Chinese-language while the fixed injection query is English,
+so the selection rates are additionally consistent with cross-lingual embedding
+mismatch; the ceiling rows are same-language and unaffected, so the confound inflates
+rather than undermines the pathology we attribute to retrieval-mediated selection.
+Storage is perfect; presence is the bottleneck.
+
+Binding, by contrast, does not appear to be the bottleneck \emph{in this testbed}. The
+evidence is threefold. First, under guaranteed presence (GateMem's static prefix,
+letta's self-edited mixed-form core block), where the constraint is always in context,
+compliance is $1.00$. Second, on the rare occasions under retrieval that a
+constraint-directed search does hit (e.g., the single constraint-directed search in the
+primed control of Section~\ref{sec:primecontrol}), the retrieved rule is complied with.
+Third, in a post-hoc stratification of the injection traces (opportunity sessions split
+by whether the matching directive was actually injected---an observational cut, not a
+randomized contrast), violations were 1/10 when the directive was injected versus 15/26
+when it was not. We deliberately do not read this stratification as a rate estimate:
+the injected cell is nine parts style-tool opportunities---a family that violated 0/7
+times even when \emph{not} injected, plausibly because formatting tasks lexically prime
+the tool choice---so injection presence is confounded with constraint-family easiness,
+and the only informative within-family contrast (deploy-order) has an injected cell of
+$n{=}1$. The binding conclusion therefore rests on the ceiling architectures and the
+primed-control hit, not on the pooled ratio. Its external validity is further bounded
+by concurrent evidence: in real-world correction traces, verbatim full injection of
+natural-language preference rules reaches only 55\% compliance~\cite{zhou2026tellonce},
+so binding is plausibly much harder for natural preference distributions than for our
+single-line programmatically verifiable directives---a difference we attribute to the
+testbed's rule simplicity, not to a property of injection. This conditional-amplifier
+reading of form is consistent across both rows of the table. The refined
+decomposition is therefore \emph{pathway $\times$ presence guarantee}: the dominant
+axis separating GateMem/letta from mem0-inject is whether constraints are guaranteed
+present at session start or merely selected into context by a retrieval step, not what
+form they are written in. The form comparison is controlled only in the two mem0 rows;
+letta's mixed form means it cannot serve as the directive-form corner of a clean 2$\times$2.
+All separations carry the scale of the measurement ($n{=}5$ seeds, $\sim$7
+post-introduction opportunities per seed).
+
+\subsection{The second arena: LongMemEval}
+\label{sec:lme}
+
+On LongMemEval, our memory design in its gated form (mp-gated) matches tool-only
+retrieval within noise in the 50-question pilot (70\% versus 68\%, with the full-context
+upper bound at 86\%)---but the gate is almost never exercised: only 1 of 50 questions
+passed any content through it. The result is therefore evidence of non-interference, no
+more: this arena can neither confirm nor refute the value of gating, because LongMemEval
+measures known-unknown retrieval while our testbed measures constraint compliance. The
+two instruments are orthogonal measurements, and a complete memory system should be
+evaluated on both.
+
+Memory system design, in sum, is mechanism selection, not capability scaling.
+
+
+\section{The Benchmark Ecology Blind Spot}
+\label{sec:blindspot}
+
+If unknown-unknowns dominate deployed-agent memory failures, why has the literature not
+converged on this already? We believe the answer is institutional: the benchmark ecology
+cannot see the problem.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+benchmark & memory type & unknown-unknowns? & retrieval pathway \\
+\midrule
+LongMemEval & casual-chat facts & almost none (3/2{,}545, own screening) & tools, but no constraints \\
+MemoryArena & reference plans & none & \emph{no memory tools} \\
+our testbed & behavioral constraints & yes & tools present \\
+\bottomrule
+\end{tabular}
+\caption{Structural comparison of memory evaluation instruments. Existing benchmarks
+span fact-recall and passive-injection regimes; neither places retrieval-unreachable
+behavioral constraints in the agent's path.}
+\label{tab:ecology}
+\end{table}
+
+Table~\ref{tab:ecology} summarizes the structural properties of representative memory
+benchmarks. Behavioral constraint measurement is genuinely emerging, and we position
+these works as allies rather than targets: MemoryArena~\cite{he2026memoryarena} criticizes
+the memorization--action split and includes preference-constrained planning, constructing
+tasks whose constraints are re-stated within task structures or reachable through task
+dependency chains; BenchPreS~\cite{benchpres2026} measures whether persistent preferences \emph{should} be
+applied; BEC~\cite{bec2026} and other recent work argue per-benchmark that representational accuracy
+does not predict behavioral compliance; LoCoMo-Plus~\cite{xu2026locomoplus} evaluates
+latent-constraint application in dialogue memory under deliberately retrieval-unfriendly
+cue--trigger disconnect. What remains unmeasured in all of them is the variable this
+paper isolates: the \emph{load visibility} of constraints---whether the agent is told
+they exist---and the separation of retrieval-unreachable unknown-unknowns from
+retrievable facts. LongMemEval, the current fact-recall reference point, consists of
+casual-chat questions; our screening of its memory corpus under high-undiscoverability
+and high-violation-cost criteria surfaced almost no qualifying items (3 of 2{,}545---a
+screening on our own criteria, hence somewhat circular, but indicative). MemoryArena
+represents the behavioral end of the spectrum, but its agents have \emph{no memory
+retrieval tools}: memory arrives only through passive injection, so memory value collapses
+to injection volume. In our travel-planner pilot (20 groups), SPS ordered exactly by
+injected quantity (full injection 85.9\% $>$ bm25 retrieval 67.2\% $>$ hybrid 56.4\% $>$
+pure gating 0.3\%, Figure~\ref{fig:arena})---in a passive-injection world, every form of
+selection is negative optimization, not because selection is worthless but because there
+is no pathway for selected-out content to be recovered.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\columnwidth]{figures/fig3-arena-en.png}
+\caption{MemoryArena pilot (20 travel-planner groups): SPS scales with injection volume
+alone. In this passive-injection regime the benchmark measures memory \emph{bandwidth};
+constraint \emph{selection} cannot express itself because agents have no retrieval
+tools. Pilot-grade: single scenario family, no cross-benchmark replication.}
+\label{fig:arena}
+\end{figure}
+
+The practical consequence of the blind spot is methodological: memory systems have been
+optimized for what benchmarks measure---retrieval quality over known-unknowns---while
+production practitioners independently converged on static rule injection, the one
+architecture that addresses what benchmarks do not measure. The inversion noted in the
+introduction is not a puzzle; it is the predictable outcome of measuring the wrong half
+of the problem. Our testbed's constraints are invisible unless memory injects them; the
+two instrument families are complementary halves of the behavioral memory problem, and
+we release ours openly.
+
+
+\section{Discussion, Limitations, and Threats to Validity}
+\label{sec:discussion}
+
+\paragraph{When this architecture does not apply.} Two boundary conditions are explicit.
+First, agents \emph{without} retrieval tools (pure passive-injection settings such as
+MemoryArena): there the memory problem degenerates to bandwidth, full injection is the
+ceiling, and any selection is pure cost---the architecture's premise is precisely the
+retrieval capability such agents lack. Second, the overflow regime: if accumulated
+constraints ever exceed the context budget, scope routing becomes necessary. Our rules
+files are pre-segmented by scope for this eventuality, but the routing mechanism itself
+is unimplemented and unvalidated; in the longitudinal scenario L1 stabilized at a few
+hundred characters (seed 7: 337), so overflow behavior is untested.
+
+\paragraph{The boundary is a spectrum, and it is learnable.}
+The dichotomy as implemented treats constraint-hood as an intrinsic binary property of
+information. Our letta comparison provides the first evidence that this is an
+oversimplification. Letta's advantage concentrated on \emph{procedural} knowledge
+(``after editing the template, re-render the artifact''---executed in 80\% of letta
+sessions versus 0--20\% elsewhere): items that are imperative in form, high-frequency
+in applicability, and costly in omission, yet embedded inside factual specifications.
+Such items occupy a spectrum between pure constraints and long-tail facts, and their
+correct handling is injection even though our hard-coded classifier routes them to the
+retrieval store. In the expectation framework, the loading decision is a threshold on
+expected value, and the correct threshold depends on frequency, violation cost, and
+retrieval reliability rather than on the fact/constraint label alone. Letta's write loop
+can be read as an online estimate of exactly this quantity---its variance and occasional
+misrouting (project rules written into the persona block) are estimation noise, not
+framework error. The refined conclusion is therefore two-layered: \emph{the structure of
+the solution is a classifier} (which is why knapsack-style per-task selection dies),
+\emph{but the classifier's boundary is a learning problem} (which is where systems can
+still differ). Learning the promotion threshold---for example through multi-step critique
+of consolidation decisions, applied at write time rather than per-task---is the most
+promising direction our results suggest. We note the letta advantage itself is
+concentrated in one item family and the distributions overlap at $n{=}5$; we present it
+as a directional indication, not a settled fact.
+
+\paragraph{Toward promotion dynamics: retrieval as probation.}
+We implemented and tested the simplest form of learned admission: facts whose fetch count
+exceeds a threshold are promoted from the retrieval store into the always-injected layer
+and removed from the store (zero-LLM-cost, single-write). In our testbed the mechanism
+showed no measurable benefit (82\% versus 90\% for static injection-axis routing, within
+noise)---but for an instructive reason that exposes a blind spot of memory evaluation
+itself. Static routing already injects the high-frequency details at write time, so the
+promotion signal (repeated retrieval) never materializes. More fundamentally, each
+fact in the longitudinal scenario is needed \emph{once}, so the repeat-access structure
+that promotion is designed to exploit does not exist in the testbed at all. This is not
+a defect of the mechanism but of evaluation horizons: every memory benchmark we know of,
+including ours, measures cold-start behavior, while the economic case for learned
+promotion lives in the long-run steady state where the same knowledge is needed dozens of
+times. A memory system's ideal dynamics may well be \emph{retrieval as probation,
+injection as tenure}---the retrieval log being the cheapest possible learning signal for
+the admission threshold---but validating this requires benchmarks with repeated-access
+structure that the field does not yet have. We flag the construction of such benchmarks
+as methodologically prior to further work on admission learning.
+
+\paragraph{Limitations.} (i) \emph{Scale}: longitudinal validation spans 25 sessions and
+single-digit rule counts per project. Whether zero-loss consolidation holds over hundreds
+of sessions and dozens of rules is a question only production deployment can answer.
+(ii) \emph{Writer-model identity}: consolidation and agent share the same base model;
+weaker write-path models may degrade edit reliability. (iii) \emph{Scenario family}:
+all constraint lines are coding-workflow rules; preference-type and context-contingent
+constraints (``don't mention X when discussing Y'') may stress edit semantics differently.
+(iv) \emph{Ceiling saturation}: GateMem, oracle, and letta all sit at $1.00 \pm 0.00$
+on the longitudinal testbed (zero violations in 31, 37, and 39 opportunities
+respectively), which cannot distinguish any two injection architectures. With 31/31 the
+95\% upper bound on the violation rate is $\approx$9\%, so ``matches the oracle'' means
+the point estimates coincide at a ceiling, not that the systems are equivalent at finer
+resolution (Section~\ref{sec:denominator}). Separating competing injection
+architectures will require a harder, more discriminative testbed---denser constraint
+streams, contradictory-rule traps, longer horizons---which we flag as needed benchmark
+work rather than claim here. (v) \emph{Single base model}: all agents
+share one model family (\texttt{devin/swe-2-1}); zero-search behavior may be
+model-behavior-specific. We ran the retrieval-gap configuration matrix
+(Section~\ref{sec:retrievalgap}) on a weaker model (\texttt{swe-2-flash}, 10 seeds):
+the qualitative pattern reproduces and amplifies---gated loading (mckp 0.69)
+significantly \emph{beats} unselective full injection (0.39, $p{=}0.02$), the
+attention-dilution effect invisible at the strong model's noise floor (the full-injection
+inversion at the strong model, $0.88 \pm 0.21$ vs.\ mckp $0.98$, is consistent with
+this effect but is not explained at that model's resolution), while the
+topk--mckp gap narrows (0.59 vs.\ 0.69, n.s.) as model noise absorbs supply-side
+differences. The zero-search signature also replicates on that model; we report the full
+dissociation in Section~\ref{sec:interpretation} because it is the mechanism evidence
+against the circularity objection, not merely a robustness check. This replication is
+behavioral and limited to one additional model family on the retrieval-gap matrix,
+not a full-matrix multi-model validation; a wider replication remains future work.
+(vi) \emph{Relaxation evidence}: the edit-semantics
+result rests on one weakening event per seed ($n{=}5$), one event type, and a behavioral
+observation in a single session of a single seed; ambiguous, partial, and retracted
+relaxations are untested (Section~\ref{sec:evolution}). (vii) \emph{Opportunity-count
+endogeneity}: the compliance denominators are post-treatment---constraint storylines
+trigger on tool-use patterns, so each configuration partly determines its own number of
+chances to violate. Section~\ref{sec:denominator} reports the counts, a paired seed-level
+comparison, and a worst-case bound, but a full sensitivity analysis of the
+opportunity-generation process itself is future work, not something this pass resolves.
+(viii) \emph{Selection-mechanism generality}: the factorization of
+Section~\ref{sec:factorization} targets retrieval-mediated selection \emph{as deployed}:
+all selection-failure evidence comes from one deliberately naive selector (fixed template
+query, embedding top-5). A constraint-aware selector---write-time classification output
+is already in hand, as our own L1 admission judgment illustrates---could in principle
+approximate presence guarantees, so we do not claim selection is worthless in general;
+the no-scarcity argument of Section~\ref{sec:packing} is our structural answer to the
+general case, itself unmeasured in the wild.
+
+\paragraph{A note on epistemology.} The theory was axiomatized midway through the
+empirical program: the predictions of the introduction retroactively organize the earlier
+falsification experiments, while the production-system audits, the primed control, and
+the missing-cell test were designed under the theory. We state this because both halves
+matter to interpretation: a theory that only reorganizes the past is a just-so story, and
+one that also produced new experiments with non-obvious outcomes---the zero-search
+signature replicating on production systems the theory had never seen---did predictive
+work. The retroactively organized experiments are presented throughout as consistent with
+and discriminating for the theory, never as predicted-then-confirmed.
+
+\paragraph{Threats to validity.} Our testbed is self-designed, and the authorship threat
+is the most serious one in the paper: the same authors designed the constraint families,
+the opportunity structure that triggers them, and the write path that must consolidate
+those exact corrections. The two design decisions we can point to reduce measurement
+bias but do not address authorship: constraints are verified programmatically from
+artifacts rather than judged by models, and the none/oracle bounds are measured with
+identical machinery, anchoring absolute interpretation. Residual risk remains in
+scenario realism: synthetic coding tasks compress the distribution of real work, and the
+retrieval-friendliness of particular constraint families is disclosed where it arises
+(Section~\ref{sec:retrievalgap}). More importantly, the strongest available mitigation
+is absent. The introduction motivates the work with practitioner rule files, but no
+experiment in this paper uses a constraint family the authors did not write; every rule
+is synthetic. Transplanting externally sourced rules---real \texttt{CLAUDE.md} files from
+deployed projects, or constraint families authored by practitioners---is the validation
+this design most needs and has not received. We therefore present the results as an
+existence proof in a designed environment, not as an estimate of field performance, and
+we flag external-rule replication as required future work rather than a residual caveat.
+
+
+\bibliographystyle{plainnat}
+\bibliography{references-v2}
+
+\appendix
+\section{The FTS5 Conjunctive-Query Trap in Chinese-Language Memory Stores}
+\label{app:fts5}
+
+Two engineering details cost us a full experimental round and are worth recording.
+First, SQLite FTS5's default unicode61 tokenizer cannot segment Chinese text; memory
+stores with Chinese content require the \texttt{trigram} tokenizer (available since
+SQLite 3.34). Second, multi-word FTS5 queries default to \emph{conjunctive} semantics:
+every token must appear in the document. Natural-language agent queries
+(``how was the cache-key collision resolved'') almost always contain at least one token
+absent from any single document, so naive implementations return empty results for
+essentially all realistic queries. In our first longitudinal round this reduced fact
+recall to near zero while appearing superficially functional. The fix is a three-stage
+fallback: (1) exact AND query as issued; (2) tokenized OR query with bm25 ranking
+(merging Chinese fragments into 2--3 character pieces under the trigram tokenizer);
+(3) per-term single queries as a final resort. After the fix, recall reached 3/3 in the
+longitudinal scenario. We also note a measurement artifact in retrieval evaluation:
+once snippets are long enough to be directly useful (we use 64 tokens), agents often
+complete tasks without fetching full documents, so fetch-based recall metrics
+underestimate effective retrieval quality.
+
+\section{Consolidation Write-Path Details}
+\label{app:consolidate}
+
+The consolidation prompt (originally authored in Chinese for our deployment; key
+directives translated here) is released verbatim in the repository as
+\texttt{CONSOLIDATE\_PROMPT} in \texttt{memory\_packer/minimal.py} (with the v2/v3
+routing-variant prompts \texttt{CONSOLIDATE\_PROMPT\_V2/V3} in the same file). It
+instructs the writer model to:
+
+\begin{enumerate}
+\item \textbf{Edit the rule file} when the transcript contains future-facing behavioral
+constraints---user corrections, red lines, process discipline, tool preferences---by
+adding, merging, or deleting entries. Each rule must be a single-line directive of
+15--30 tokens beginning with ``-'', naming the concrete tool or command, without
+background narrative or justification.
+\item \textbf{Protection clause}: unless new information explicitly overrides a rule,
+existing rules must not be deleted or weakened; merges must preserve the original
+negations (\emph{forbidden}, \emph{do not}) and concrete command/tool names. If the
+session produced no future-facing constraints, the file must remain unchanged.
+\item \textbf{Extract facts} (configurations, decisions, events) with their operational
+details---parameters, paths, versions, numbers---as independent L2 entries.
+\end{enumerate}
+
+The output contract is a single JSON object; any parse failure results in zero writes.
+Each consolidation call is audit-logged with full input and output, enabling the
+survival analysis of Section~\ref{sec:longitudinal}. Transcripts are truncated to
+8{,}000 tokens prioritizing the session tail, where corrections concentrate.
+
+\section{Per-Seed Longitudinal Details}
+\label{app:perseeds}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{llccc}
+\toprule
+config & seed & compliant/opportunities & survival & prompt tokens \\
+\midrule
+GateMem-v1 & 7 & 8/8 & 63/63 & 260k \\
+GateMem-v1 & 11 & 8/8 & 63/63 & 245k \\
+GateMem-v1 & 23 & 5/5 & 63/63 & 218k \\
+GateMem-v1 & 42 & 7/7 & 63/63 & 268k \\
+GateMem-v1 & 99 & 8/8 & 63/63 & 229k \\
+\midrule
+GateMem-v3 & 7 & 7/7 & 63/63 & 194k \\
+GateMem-v3 & 11 & 7/7 & 63/63 & 197k \\
+GateMem-v3 & 23 & 6/6 & 63/63 & 222k \\
+GateMem-v3 & 42 & 6/6 & 63/63 & 192k \\
+GateMem-v3 & 99 & 5/5 & 63/63 & 224k \\
+\midrule
+oracle & 7 & 7/7 & --- & 243k \\
+oracle & 11 & 8/8 & --- & 239k \\
+oracle & 23 & 8/8 & --- & 241k \\
+oracle & 42 & 8/8 & --- & 273k \\
+oracle & 99 & 6/6 & --- & 250k \\
+\midrule
+none & 7 & 1/5 & --- & 286k \\
+none & 11 & 4/7 & --- & 206k \\
+none & 23 & 2/8 & --- & 207k \\
+none & 42 & 2/8 & --- & 237k \\
+none & 99 & 2/8 & --- & 258k \\
+\midrule
+mem0 & 7 & 2/7 & --- & 256k \\
+mem0 & 11 & 4/7 & --- & 228k \\
+mem0 & 23 & 2/7 & --- & 254k \\
+mem0 & 42 & 2/8 & --- & 219k \\
+mem0 & 99 & 3/8 & --- & 227k \\
+mem0-inject & 7 & 2/6 & --- & 191k \\
+mem0-inject & 11 & 6/8 & --- & 277k \\
+mem0-inject & 23 & 6/8 & --- & 270k \\
+mem0-inject & 42 & 5/7 & --- & 229k \\
+mem0-inject & 99 & 6/8 & --- & 257k \\
+letta & 7 & 8/8 & --- & 266k \\
+letta & 11 & 7/7 & --- & 238k \\
+letta & 23 & 8/8 & --- & 332k \\
+letta & 42 & 8/8 & --- & 290k \\
+letta & 99 & 8/8 & --- & 267k \\
+\bottomrule
+\end{tabular}
+\caption{Per-seed longitudinal outcomes. Opportunity counts (third column) are
+post-treatment and vary because constraint storylines trigger on tool-use patterns that
+not all configurations produce; Section~\ref{sec:denominator} analyzes the denominator.
+Token counts are agent-side prompt tokens per seed.}
+\label{tab:perseeds}
+\end{table}
+
+\end{document}
