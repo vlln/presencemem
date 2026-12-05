@@ -250,3 +250,38 @@ n=5 seeds) and `audit/primed-control-results.md` (primed topk control, 10 seeds 
   pre-existing T1/ptm scit font-shape warning, unchanged from before this pass).
 - All numbers verbatim from the two audit files or recomputed from the raw JSONs they
   cite; no invented figures.
+
+---
+
+# Defense-r3 closeout — final writing-level revision pass (2026-12-05)
+
+Mapped against `audit/reviews/defense-r3.md` (F1–F2 fatal, M1–M6 major, m1–m4 minor).
+Target `paper/main-v2.tex` only; `main.tex` untouched. Cost numbers recomputed from
+`results/longitudinal/*-seed*.json` usage.prompt fields before editing — every tabulated
+mean/range confirmed exact at kilo-token rounding (letta 279k±35k, mem0-inject 245k±35k,
+mem0-faithful 238k±17k, v1 244k±21k, v3 206k±16k, oracle 249k±14k, none 239k±34k).
+
+## Status mapping (all 12 findings)
+
+| finding | status | note |
+|---|---|---|
+| F1 (zero-variance headline powered by unreported denominator; post-treatment opportunity counts) | **fixed-in-this-pass** | rule-of-three bound (≈9.7%, exact 9.2%) stated in abstract, §7.1, Table tab:longitudinal and tab:mem0 captions, and limitation (iv); new §sec:denominator reports per-config opportunity counts, per-session-unit equivalence, paired seed-level count comparison, and worst-case 31/39 bound; endogeneity acknowledged + sensitivity analysis carried as limitation (vii) |
+| F2 (uu dichotomy partly definitional; dissociation buried) | **fixed-in-this-pass** | circularity paragraph in §sec:interpretation now explicitly concedes the definitional residue, enumerates three falsifiable predictions beyond the defining measurement (primed control, weak-model dissociation, binding-when-read ~90%) and states the construct "earns its keep by organizing these independent observations"; weak-model dissociation relocated from limitations into §4.3 in full; limitation (v) cross-references instead of repeating |
+| M1 (abstract "as few as 0/10") | **fixed-in-this-pass** | abstract now attributes exactly: deploy-order selected in 1/10 opportunities, 0/10 for tmp-artifacts — matching the audit framing and avoiding any implication across all constraint families |
+| M2 (cost accounting inconsistent/un-auditable) | **fixed-in-this-pass** | new Table tab:cost across six configurations with mean/std/range recomputed from raw usage fields; letta 279k tabulated; mem0-inject 245k tabulated; mem0-faithful mean stated in prose; write-path exclusion stated symmetric (unmetered for all systems alike); the asymmetric 3–5× write-cost strike against letta explicitly withdrawn; letta caveat in §sec:letta no longer uses write cost as an argument |
+| M3 (2×2 third row conflates mixed-form letta with directive minimal) | **accepted-as-limitation** (writing-level mitigation applied) | letta's stored form audited post hoc (mixed: deontic clauses in narrative rationale, 468–1841 chars); third row relabeled "minimal (directive) / letta (mixed)" and caption states the row is presence-guaranteed and form-mixed, licensing the presence factorization only; a clean narrative-form guaranteed cell is a missing experiment (future work) |
+| M4 (relaxation evidence is n=5 anecdotes) | **accepted-as-limitation** | §sec:evolution now carries an explicit evidential-status paragraph (one transition per seed, one event type, no variance; shows the path *can* execute a weakening, not that it reliably handles the class); limitation (vi); dedicated edit-semantics stress test flagged as required experiment |
+| M5 (statistical conventions inconsistent) | **fixed-in-this-pass** | single paper-wide convention declared in tab:retrieval-gap caption: every ± is sample std (n−1) over seeds unless explicitly annotated sem; primecontrol text labels both quantities; paired difference annotated sem in both places; denominator section's paired ± annotated; the identical 0.63±0.11 topk columns explained in text as budget-independent by construction |
+| M6 (testbed authorship threat unmitigated) | **accepted-as-limitation** | threats-to-validity paragraph rewritten: programmatic verification and anchored bounds named as non-mitigations; missing external-rule replication (real CLAUDE.md transplants) stated as the strongest absent mitigation and required future work; results scoped as existence proof in a designed environment, not field-performance estimate |
+| m1 (zero-search scoping easy to misread) | **nitpick-declined** | recomputation confirms the text is accurate as scoped (tmp-artifacts 10/10 zero-search in each mem0 variant; mem0-directive 18/21); the final text already scopes each claim to its exact denominator |
+| m2 (abstract "leaves compliance unmoved" slightly cleaner than data) | **nitpick-declined** | the injection-row point estimate is negative but far inside overlapping noise; main text explicitly refuses the directional claim ("we do not claim directive form hurts"); abstract adjective retained as within-noise neutral language |
+| m3 (full-injection inversion at strong model unexplained) | **accepted-as-limitation** | limitation (v) now states the 0.88±0.21 vs mckp 0.98 inversion is consistent with the attention-dilution effect measured on the weak model but not explained at the strong model's resolution |
+| m4 (v4/promotion row missing from Table 4) | **fixed-in-this-pass** | tab:facts caption now discloses the script-emitted v2 (72%±13) and v4 (82%±8) rows, both within noise of their references, with pointer to the Discussion |
+
+## Validation
+
+- pdflatex ×2 + bibtex on `main-v2.tex`: **zero errors**, 26 pages; no undefined
+  citations or references; only the pre-existing cosmetic T1/ptm scit font-shape
+  warnings (unchanged across all passes).
+- All cost means/ranges re-verified against raw `usage.prompt` fields in this pass
+  (table values match at kilo rounding, e.g. letta seed11 238509→238k).
