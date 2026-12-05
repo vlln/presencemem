@@ -313,4 +313,4 @@ Second full pipeline run over `main-v2.tex` (the first run's output). Verdicts: 
 
 ### Convergence bookkeeping
 
-r4 fatal cluster: none. The r1–r3 fatal history remains verifiably repaired (r4 recomputation trail clean at every point). Gate state after this pass awaits defense-r5 narrow confirmation.
+r4 fatal cluster: none. The r1–r3 fatal history remains verifiably repaired (r4 recomputation trail clean at every point). defense-r5 narrow confirmation: fatal 0 / major 0, all 15 fixes verified, no regressions — **revision-converged**, score ~7.0–7.5/10.
