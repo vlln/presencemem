@@ -314,3 +314,19 @@ Second full pipeline run over `main-v2.tex` (the first run's output). Verdicts: 
 ### Convergence bookkeeping
 
 r4 fatal cluster: none. The r1–r3 fatal history remains verifiably repaired (r4 recomputation trail clean at every point). defense-r5 narrow confirmation: fatal 0 / major 0, all 15 fixes verified, no regressions — **revision-converged**, score ~7.0–7.5/10.
+
+---
+
+## Polish gate r1 (2026-12-05) — language layer pass
+
+polish-r1 verdict: needs-another-pass (must-fix 4 / should-fix 6 / optional 6 / density 5). All fixes claim-neutral or downgrade-direction; zero routed to lower layers. Applied:
+
+- M1 "confirms"→"consistent with" + absence-of-evidence-at-ceiling disclosure (§7.1 vs limitation iv contradiction)
+- M2 "Injection beats retrieval"→"matched or exceeded … directional rather than settled" (drift unevenness)
+- M3 abstract selection+binding monster sentence split (7 assertions → 4 sentences) + body hedge imported ("we do not read it as a rate estimate")
+- M4 abstract validation sentence split at colon
+- S1 "perfect"→"at the observed ceiling"; S2 minimal/GateMem terminology unified (appendix rows, tab:longitudinal caption, twofactor ceiling row); S3 demonstrates→illustrates; S4 fig:ladder caption numbers; S5 sentence splits (packing aphorism, factorization therefore-chain, primed-control, probation); S6 "Strikingly" deleted
+- D1–D4 density: write-path-exclusion triple-statement collapsed, local-edit verbatim repeat cut, oracle-row duplication merged, EOL double-note cut
+- O1 invariantly→invariably
+
+Compiles clean, 27pp. Remaining optional/nits (O2–O6, N1–N5) deferred — none affects reviewer verdict.
