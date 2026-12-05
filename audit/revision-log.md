@@ -285,3 +285,32 @@ mem0-faithful 238k±17k, v1 244k±21k, v3 206k±16k, oracle 249k±14k, none 239k
   warnings (unchanged across all passes).
 - All cost means/ranges re-verified against raw `usage.prompt` fields in this pass
   (table values match at kilo rounding, e.g. letta seed11 238509→238k).
+
+---
+
+## Round-2 skill validation pass (2026-12-05) — positioning-r2 / evidence-r2 / story-r2 / defense-r4 → defense-r5 confirm
+
+Second full pipeline run over `main-v2.tex` (the first run's output). Verdicts: positioning-r2 **pass** (0 fatal / 1 major), evidence-r2 **pass** (0/0 — all ± numbers recompute exactly), story-r2 **pass** (0/1/3), defense-r4 **weak accept 6.5/10** (0 fatal / 1 major / 6 minor). No layer 0–2 experimental defect in any gate; no new experiments required by any finding.
+
+### Fixed in the writing pass (all layer 3/4 + one layer-0 citation action)
+
+| id | finding | fix |
+|---|---|---|
+| R4-M1 (major) | abstract "~90% binding when read" composition-confounded (style-tool 9/10 of injected cell; deploy-order n=1) | §8.4 binding paragraph rewritten: stratification disclosed as family-confounded, conclusion rested on ceiling architectures + primed-control hit; abstract number deleted; §4.2 prediction (iii) re-anchored on guaranteed-presence 1.00 |
+| pos-r2-M1 (major) | TellOnce/TRACE (arXiv 2606.13174) unmeasured-citation: prior access–compliance gap measurement + external counter-evidence to binding | new §2 paragraph citing zhou2026tellonce with chain-position differentiation (their downstream enforcement vs our upstream conception); contribution 1 reworded from first-measurement implication to attribution decomposition; §8.4 external-validity scope sentence (55% full-injection compliance in real preference distributions) |
+| story-r2-F1 (major) | §1 "largely solves itself" stronger than §8.4 evidence | reworded to fact-reachability scope |
+| R4-m1 | cost table omits mem0-directive/inject-directive rows whose data exists | rows added (274k±30k / 229k±44k) + unexplained-gap sentence |
+| R4-m2 / pos-r2-m5 | "3.2× efficiency" compounds post-treatment quantities | abstract + body + contribution 4 relabeled descriptive arithmetic, not efficiency estimate |
+| R4-m3 | prompt-cache claim untestable | demoted to design intent + unverifiability disclosure |
+| R4-m4 | survival = surface line-presence only | scoped in abstract, contribution, and table caption |
+| R4-m5 | n=5 paired t-test presented as evidence | reframed descriptive; worst-case bound does the inferential work |
+| R4-m6 | "strict improvement" overreaches | scoped to at-this-scale; attention-dilution counterevidence cited |
+| pos-r2-m1 | selection factorization covers naive selector only | new limitation (viii): constraint-aware selection untested; no-scarcity argument is the structural answer |
+| pos-r2-m2 | §8.2 "reads as history rather than as law" contradicts §8.4 form falsification | de-causalized + forward reference |
+| pos-r2-m4 | BenchPreS/BEC/automation-complacency/coverage-illusion named but uncited | bib entries added (benchpres2026, bec2026, parasuraman2010complacency, ragcoverage2025) — all verified externally |
+| pos-r2-m3 | MEMTIER third convergent instance | cited in §2 as convergent-endpoint corroboration |
+| story-r2 minors | §6 "force" verb + requirement (iv) provenance | "motivate" + design-commitment labeling |
+
+### Convergence bookkeeping
+
+r4 fatal cluster: none. The r1–r3 fatal history remains verifiably repaired (r4 recomputation trail clean at every point). Gate state after this pass awaits defense-r5 narrow confirmation.
