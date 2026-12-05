@@ -330,3 +330,22 @@ polish-r1 verdict: needs-another-pass (must-fix 4 / should-fix 6 / optional 6 / 
 - O1 invariantly→invariably
 
 Compiles clean, 27pp. Remaining optional/nits (O2–O6, N1–N5) deferred — none affects reviewer verdict.
+
+---
+
+## Round 3 (2026-12-05) — first v0.3.0 doctrine service test
+
+Four-gate re-review of the polished draft under the rewritten fallible-doctrine skills. Verdicts: positioning-r3 pass (1 major), evidence-r3 pass, story-r3 pass, defense-r6 revision-converged confirmed (0 fatal / 1 major / 3 minor, layer histogram L1:1 L3:1 L4:2).
+
+Fixed this round:
+- M1(pos): BRIDGE (arXiv 2611.22179, NeurIPS 2026, verified to coordinates) cited and differentiated in §2 — system-mediated retrieval measures retrieval→action, ours measures conception; independent convergence framed as evidence. Contribution 5 + abstract instrument claim tightened ("as a controlled experimental variable… contrasts guaranteed injection against retrieval-mediated access"). CONPACT/Constraint Pinning cited for the time dimension of presence.
+- F1(def, major, polish-introduced): "matched or exceeded retrieval" was unfalsifiable by construction and collided with the dichotomy necessity sentence; rewritten to the narrower falsifiable claim the data support (injection superior for procedural/high-frequency items, retrieval carries the long tail).
+- F2(def): two surviving "minimal" system-name occurrences in §7.5 unified to GateMem.
+- F3(def): Chinese-store/English-query cross-lingual embedding confound disclosed in one sentence at the selection-failure site.
+- F4(def): §6.5 closing aphorism removed (outran its own double disclaimer).
+- P-r3-1(evidence): abstract/intro "validates the injection mechanism independently" → "exhibits the same ceiling, consistent with injection being the operative mechanism" + letta referent supplied (fixes story N1 definite-subject gap in passing).
+- N2(story): oracle-row "confirming" → "consistent with".
+
+Not fixed (documented): m1 census citations (AGENTS.md/CLAUDE.md corpora) — pure-gain motivation upgrade, deferred; nits.
+
+Doctrine-service note: the round's only verdict-relevant new information came from independent literature search (BRIDGE) and polish-regression detection (F1) — both predicted by v0.3 doctrine emphasis; zero inflation findings produced across four gates.
