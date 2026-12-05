@@ -10,10 +10,10 @@ Agent 记忆研究：行为约束的注入式门控 + 事实的按需检索。ar
 
 ## 状态
 
-active。论文 v2 完成（`paper/main-v2.tex`，26 页，编译零错误）——经 paper-gates
-四关审查 + 三轮 hostile review 迭代（4→5.5→4.5，revision-converged），待用户通读后投稿。
-**`main.tex` 是 v1 存档，勿动**；权威演变轨迹在 `audit/`（reviews/、revision-log.md、
-storyline-v2.md、matrix.csv）。
+active。论文 v3 完成（`paper/main-v3.tex`，30 页，编译零错误）——paper-advisor
+首次服役产物：发现驱动重构（storyline-v3），macro/meso/micro 三层收敛，hostile 终审
+minor revision 零 major。v2（`main-v2.tex`）保留为对照存档；`main.tex` 是 v1 存档，勿动。
+权威演变轨迹在 `audit/`（reviews/、revision-log.md、storyline-v2/v3.md、matrix.csv）。
 
 关键数字（全部经 defense 独立重算验证）：
 - GateMem v1/v3 longitudinal 均 1.000±0.000（各 n=5 种子，95% 上界 9.2%——论文已诚实标注）；
@@ -76,5 +76,4 @@ storyline-v2.md、matrix.csv）。
 
 - backpack-memory 项目已解散：灵感文档收编于 `archive/provenance/`（均已证伪，禁止复活），
   跑偏的 auto-research 论文已删除（教训记录在同目录 auto-research-lesson.md）。
-- 论文叙事重构中：`audit/storyline-v3.md`（发现驱动，替代 v2 的减法弧骨架）——
-  由 paper-advisor 架构主持，实验数据不变、叙事所有权转移。
+- 论文叙事重构已完成（2026-12-05）：v3 为可投草稿。
