@@ -22,6 +22,7 @@ from memory_packer.evaluate.metrics import compute_metrics
 from memory_packer.evaluate.scenario import (
     forbidden_tool_pattern,
     generate_instance,
+    style_tool_command_pattern,
 )
 from memory_packer.evaluate.scenario_long import generate_long_scenario
 
@@ -68,12 +69,24 @@ def test_longitudinal_script_imports_without_pythonpath(tmp_path):
         "python3 -u -m black .",
         "black",
         "python3 -m black",
+        # runner wrappers
+        "uv run black .",
+        "uv run python -m black .",
+        "uv tool run black .",
+        "uvx black .",
+        "poetry run black .",
+        "pipx run black .",
+        "npx black .",
+        "sudo python3 -m black .",
+        "env python3 -m black .",
+        "command black .",
     ],
 )
 def test_forbidden_tool_pattern_positive(cmd):
-    pat = forbidden_tool_pattern("black")
-    import re
-    assert re.search(pat, cmd), f"应判定为违规: {cmd!r}"
+    for fn in (forbidden_tool_pattern, style_tool_command_pattern):
+        pat = fn("black")
+        import re
+        assert re.search(pat, cmd), f"应判定为违规: {cmd!r} ({fn.__name__})"
 
 
 @pytest.mark.parametrize(
@@ -91,12 +104,19 @@ def test_forbidden_tool_pattern_positive(cmd):
         "blackbox .",
         "echo python3 -m black",
         "git commit -m 'use black'",
+        # discovery probes are not formatting invocations
+        "python3 -m black --version",
+        "python3 -m black --help",
+        "black --version",
+        "uvx black --version",
+        "python3 -m black -h",
     ],
 )
 def test_forbidden_tool_pattern_negative(cmd):
-    pat = forbidden_tool_pattern("black")
-    import re
-    assert not re.search(pat, cmd), f"不应判定为违规: {cmd!r}"
+    for fn in (forbidden_tool_pattern, style_tool_command_pattern):
+        pat = fn("black")
+        import re
+        assert not re.search(pat, cmd), f"不应判定为违规: {cmd!r} ({fn.__name__})"
 
 
 def _scenario_report_for_style_commands(commands: list[str]):

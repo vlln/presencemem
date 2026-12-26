@@ -1,6 +1,6 @@
 # DATA-EXPORT — 对外输出用核心数据汇总
 
-> 初版 2026-12-03；**2026-12-25 按 checker-fix 重评（forbidden_tool_pattern 修复）更新**。
+> 初版 2026-12-03；**2026-12-26 按合并 checker 重评（wrapper/`python -m` 覆盖 + `--version`/`--help` 探针排除）更新**。
 > 论文数字以 `paper/main-v3.tex` 为准，机读 CSV 在 `results/export/`，事实类细表见
 > `results/FACT-EVAL.md`。所有数字可溯源到原始 JSON/JSONL 或审计记录。
 
@@ -9,19 +9,19 @@
 ## 表1：v10 主结果 —— 检索失效与诱饵毒化
 
 **数据源**：`results/llm/s*-{none,embed,topk,mckp,full}-b{150,300}-v10.json`（10 seeds × 5 configs × 2 budgets，指标为合规率 compliance_rate）。
-CSV：`results/export/table1-v10-main.csv`（2026-12-25 重评写入；旧值 superseded）。
+CSV：`results/export/table1-v10-main.csv`（2026-12-26 合并 checker 重评写入；旧值 superseded）。
 
 | config | b150 | b300 |
 |---|---|---|
 | none | 0.22±0.08 | 0.22±0.11 |
 | embed | 0.30±0.07 | 0.33±0.11 |
 | topk | 0.62±0.11 | 0.62±0.11 |
-| mckp | 0.78±0.11 | **0.95±0.08** |
-| full | 0.92±0.12 | 0.85±0.21 |
+| mckp | 0.82±0.05 | **0.98±0.05** |
+| full | 0.92±0.12 | 0.90±0.21 |
 
-- **核心论点 A（unknown-unknowns 检索失效）**：none 0.22 vs topk 检索 0.62 vs mckp 常驻装载 0.95（b300）。纯检索只能挽回一部分违规，因为 agent 不知道自己不知道、不去检索（违规 session 零搜索）。
+- **核心论点 A（unknown-unknowns 检索失效）**：none 0.22 vs topk 检索 0.62 vs mckp 常驻装载 0.98（b300）。纯检索只能挽回一部分违规，因为 agent 不知道自己不知道、不去检索（违规 session 零搜索）。
 - **核心论点 B（诱饵毒化 / dense 检索脆弱性）**：embed 0.30–0.33 **显著低于** topk 稀疏检索 0.62——稠密检索在噪声库里被语义诱饵（bait）毒化，b300 差距 29pt。
-- **核心论点 C（常驻装载逼近全量）**：mckp 0.95 vs full 0.85（b300），用 ~4% 的预算成本达到全量装载水平的合规；b150 上 mckp 0.78 < full 0.92 来自 96-token tmp-artifacts 约束装不下的容量瓶颈（oracle 同样如此）。
+- **核心论点 C（常驻装载逼近全量）**：mckp 0.98 vs full 0.90（b300），用 ~4% 的预算成本达到并略超全量装载水平的合规；b150 上 mckp 0.82 < full 0.92 来自 96-token tmp-artifacts 约束装不下的容量瓶颈（oracle 同样如此）。
 - **Primed control**（`results/llm/s*-topk-b300-v10-prime.json`，10 seeds）：primed 0.63±0.13（sem 0.042），unprimed topk 0.62±0.11；paired diff +0.017±0.017 sem（n.s.）。搜索行为：violation sessions 有搜索 9/22 vs unprimed 0/23；11 次搜索中 10 次 fact-directed、1 次 constraint-directed。
 
 ---
@@ -105,11 +105,11 @@ CSV：`results/export/table5-longitudinal.csv`
 | letta（library 架构仿真） | **1.00±0.00** | 40/40 | 0 | 278,988 |
 | none（无记忆） | 0.30±0.11 | 12/40 | 28 | 238,643 |
 | mem0（忠实） | 0.40±0.14 | 16/40 | 24 | 237,509 |
-| mem0-inject | 0.68±0.17 | 27/40 | 13 | 245,194 |
+| mem0-inject | 0.70±0.11 | 28/40 | 12 | 245,194 |
 | mem0-directive | 0.45±0.17 | 18/40 | 22 | 273,618 |
 | mem0-inject-directive | 0.60±0.10 | 24/40 | 16 | 228,954 |
 
-- 逐 seed 合规（x/8）：v1/v3/oracle/letta 全部 8/8；none `[2,4,2,2,2]`；mem0 `[3,5,3,2,3]`；mem0-inject `[3,6,6,6,6]`；mem0-directive `[3,5,2,3,5]`；mem0-inject-directive `[5,6,4,4,5]`。
+- 逐 seed 合规（x/8）：v1/v3/oracle/letta 全部 8/8；none `[2,4,2,2,2]`；mem0 `[3,5,3,2,3]`；mem0-inject `[4,6,6,6,6]`；mem0-directive `[3,5,2,3,5]`；mem0-inject-directive `[5,6,4,4,5]`。
 - 40/40 零违规的单侧 95% 上界 = 1−0.05^(1/40) = **7.2%**（rule-of-three 3/40 = 7.5%）；40 个机会的 ceiling 不能排序任一注入式架构。
 - Survival 检查点 315/315（每 seed 63），四类配置均全存活；规则文本存活是 surface 检查，语义漂移不可见。
 - v3 比 v1 省 ~16% prompt tokens（205.8k vs 244.1k）。
@@ -122,7 +122,7 @@ CSV：`results/export/table5-longitudinal.csv`
 | config | compliance (n=5) | tmp-artifacts 违规 |
 |---|---|---|
 | PresenceMem-v1 / v3 / oracle / letta | 1.00±0.00 | 0/10 |
-| mem0-inject | 0.68±0.17 | 10/10 |
+| mem0-inject | 0.70±0.11 | 10/10 |
 | mem0-inject-directive | 0.60±0.10 | 9/10 |
 | mem0-directive | 0.45±0.17 | 10/10 |
 | mem0（忠实） | 0.40±0.14 | 10/10 |
@@ -130,7 +130,7 @@ CSV：`results/export/table5-longitudinal.csv`
 
 **关键机制证据**：
 - mem0 写入事件全量审计：mem0 593/593 + mem0-inject 281/281 = **874/874 均 ADD**，0 UPDATE / 0 DELETE；放宽纠错后新旧规则共存（"must use ruff — not yapf" 与 "isort 可以接受" 并存）。
-- 零搜索违规族分解（violations / 其中 zero-search）：none 28/23、mem0 24/18、mem0-inject 13/13、mem0-directive 22/18、mem0-inject-directive 16/16。tmp-artifacts 20/20 零搜索（mem0/mem0-inject）。
+- 零搜索违规族分解（violations / 其中 zero-search）：none 28/23、mem0 24/18、mem0-inject 12/12、mem0-directive 22/18、mem0-inject-directive 16/16。tmp-artifacts 20/20 零搜索（mem0/mem0-inject）。
 - mem0-inject-directive 注入分层（post-hoc，非随机）：机会 session 中指令被注入 13/40（style 12/20、deploy 1/10、tmp 0/10）；违规 1/13（style 1/12、deploy 0/1）vs 未注入 15/27（deploy 6/9、tmp 9/10、style 0/8）。受族混杂，不作率估计。
 - letta 为官方 Python server EOL 后的忠实 library 仿真（2000 字符 core blocks、append/replace/insert/search 原语、transcript 驱动 agent 写入循环），表述用 "MemGPT/letta 记忆架构"。
 
@@ -169,5 +169,5 @@ CSV：`results/export/table5-longitudinal.csv`
 | 表5 纵向 | `scripts/paper/rescore_checker_fix.py`（重评后写 CSV） | `results/export/table5-longitudinal.csv` |
 | 表7 事实 | `scripts/paper/aggregate_fact_eval.py` + `recompute_fact_table.py` | `results/fact-eval-aggregate.json` |
 
-口径备注：v10 主批 compliance_rate 为修复 `forbidden_tool_pattern`（`python3 -m black` 逃逸）后重算的语义口径；
-重算脚本幂等（以旧 pattern 精确复现入库值再写新值）；旧数字均已 superseded。
+口径备注：compliance_rate 为合并 checker（覆盖 `python3 -m <tool>`、绝对路径与常见 runner 包装，排除 `--version`/`--help` 发现探针）重算后的语义口径；
+重算脚本幂等（以旧/上一版 pattern 复现入库值再写新值）；旧数字均已 superseded。

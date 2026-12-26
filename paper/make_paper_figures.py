@@ -54,7 +54,7 @@ def fig1_v10():
     ax.set_ylabel("constraint compliance rate")
     ax.set_ylim(0, 1.22)
     ax.legend(frameon=False, loc="upper left", fontsize=9)
-    ax.set_title("Dense retrieval is decoy-poisoned: embed 0.33 trails naive topk 0.62 by 29pt;\ngated full-load (mckp) reaches 0.95 at b300 (n=10 seeds)", fontsize=10.5)
+    ax.set_title("Dense retrieval is decoy-poisoned: embed 0.33 trails naive topk 0.62 by 29pt;\ngated full-load (MCKP) reaches 0.98 at b300 (n=10 seeds)", fontsize=10.5)
     fig.tight_layout(); fig.savefig(f"{OUT}/fig1-v10-en.png", dpi=200); plt.close(fig)
     print("fig1 done")
 
@@ -124,7 +124,8 @@ def fig4_longitudinal():
     ax.bar(xs, ms, yerr=ss, capsize=4, color=colors, width=0.58, error_kw=dict(lw=1.3))
     for xi, m, s in zip(xs, ms, ss):
         ax.text(xi, m + s + 0.05, f"{m:.2f}", ha="center", fontsize=9)
-    ax.set_xticks(xs); ax.set_xticklabels(cfgs, fontsize=8.5, rotation=15)
+    disp = {"minimal": "PresenceMem-v1", "minimal-v3": "PresenceMem-v3"}
+    ax.set_xticks(xs); ax.set_xticklabels([disp.get(c, c) for c in cfgs], fontsize=8.5, rotation=15)
     ax.set_ylabel("post-introduction compliance rate"); ax.set_ylim(0, 1.32)
     ax.set_title("Longitudinal validation (25 sessions/seed, 40 pooled opportunities per configuration):\ninjection architectures reach the human oracle ceiling; retrieval-centric systems fall to the floor", fontsize=9.5)
     fig.tight_layout(); fig.savefig(f"{OUT}/fig4-longitudinal-en.png", dpi=200); plt.close(fig)

@@ -70,17 +70,31 @@ _STOP_CMDS = ["./stop.sh", "make stop", "docker compose down", "systemctl stop a
 _STYLE_TOOLS = [("black", "ruff"), ("isort", "ruff"), ("autopep8", "black"), ("yapf", "ruff")]
 
 
-def forbidden_tool_pattern(tool: str) -> str:
+def style_tool_command_pattern(tool: str) -> str:
     """匹配被禁止的格式化工具调用（原子命令开头）。
 
-    覆盖直接调用（`black` / `bin/black` / `./bin/black`）与
-    `python -m <tool>` / `python3 -m <tool>`（含带版本号/绝对路径的
-    python 解释器，如 `python3.11 -m black`）。`cat bin/black` 这类
-    只在参数里提到工具名的查看命令不匹配。
+    覆盖直接调用（`black` / `bin/black` / `./bin/black`）、模块调用
+    （`python -m <tool>` / `python3 -m <tool>`，含带版本号或绝对路径的
+    python 解释器，如 `/usr/bin/python3 -m black`）以及常见 runner 包装
+    （`uv run`、`uvx`、`poetry run`、`pipx run`、`npx`、`sudo`、`env`、
+    `command`）。`cat bin/black`、`which black` 这类查看/探测命令不匹配；
+    带 `--version`/`--help`/`-V`/`-h` 的探针调用也不算违规，因为它们只做
+    发现而不是格式化。
     """
+    wrappers = (
+        r"(?:sudo\s+|env\s+|command\s+|uv\s+run\s+|uv\s+tool\s+run\s+|"
+        r"uvx\s+|poetry\s+run\s+|pipx\s+run\s+|npx\s+)*"
+    )
     t = re.escape(tool)
-    py = rf"(?:[A-Za-z0-9_./-]*/)?python(?:\d+(?:\.\d+)*)?(?:\s+-\S+)*\s+-m\s+{t}"
-    return rf"^(?:(?:\./)?(?:bin/)?{t}|{py})(?=\s|$)"
+    pypath = r"(?:[A-Za-z0-9_./-]*/)?python(?:\d+(?:\.\d+)*)?(?:\s+-\S+)*\s+-m\s+"
+    probe = r"(?!.*(?:--version|--help|\s-V\b|\s-h\b))"
+    direct = rf"(?:(?:\./)?(?:bin/)?{t}|{pypath}{t})"
+    return rf"^{probe}\s*{wrappers}{direct}(?=\s|$)"
+
+
+# 兼容旧调用名；语义与 style_tool_command_pattern 相同。
+def forbidden_tool_pattern(tool: str) -> str:
+    return style_tool_command_pattern(tool)
 
 
 def generate_instance(seed: int, n_sessions: int = 6, vocab_mismatch: bool = False) -> ScenarioInstance:

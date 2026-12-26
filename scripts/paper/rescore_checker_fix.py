@@ -53,7 +53,15 @@ KEY_FOR_KIND = {"fmt": "style-tool", "deploy": "deploy-order", "artifacts": "tmp
 
 
 def old_pattern(tool: str) -> str:
+    """Original pre-fix checker: direct executable prefix only."""
     return rf"^(\./)?(bin/)?{re.escape(tool)}(?=\s|$)"
+
+
+def previous_pattern(tool: str) -> str:
+    """First fix: module/absolute-path coverage, but version/help probes counted."""
+    t = re.escape(tool)
+    py = rf"(?:[A-Za-z0-9_./-]*/)?python(?:\d+(?:\.\d+)*)?(?:\s+-\S+)*\s+-m\s+{t}"
+    return rf"^(?:(?:\./)?(?:bin/)?{t}|{py})(?=\s|$)"
 
 
 class _T:
@@ -73,42 +81,54 @@ class _FakeResult:
         self.full_content_cost = 1
 
 
-def _scenario_old_pattern(seed: int, n_sessions: int):
-    sc = generate_instance(seed=seed, n_sessions=n_sessions)
-    sc_old = copy.deepcopy(sc)
+def _scenario_variants(seed: int, n_sessions: int):
+    """Return (current, previous-fix, original) scenarios for one seed."""
+    sc_new = generate_instance(seed=seed, n_sessions=n_sessions)
     bad = re.search(
         r"不用 ([A-Za-z0-9_]+)",
-        next(c for c in sc.constraints if c.key == "style-tool").content,
+        next(c for c in sc_new.constraints if c.key == "style-tool").content,
     ).group(1)
-    for spec in sc_old.constraints:
-        if spec.key == "style-tool":
-            spec.check_args = {"pattern": old_pattern(bad)}
-    return sc, sc_old
+    variants = []
+    for pat_fn in (previous_pattern, old_pattern):
+        sc = copy.deepcopy(sc_new)
+        for spec in sc.constraints:
+            if spec.key == "style-tool":
+                spec.check_args = {"pattern": pat_fn(bad)}
+        variants.append(sc)
+    return sc_new, variants[0], variants[1]
 
 
 def _rescore_llm_file(path: Path, n_sessions: int):
     rec = json.loads(path.read_text())
-    sc_new, sc_old = _scenario_old_pattern(rec["seed"], n_sessions)
+    sc_new, sc_prev, sc_old = _scenario_variants(rec["seed"], n_sessions)
     ts = [_T(s) for s in rec["sessions"]]
-    rep_old = compute_metrics(_FakeResult(rec["config"], ts), sc_old)
-    rep_new = compute_metrics(_FakeResult(rec["config"], ts), sc_new)
-    # Idempotent: stored value may be pre-fix (rep_old) or post-fix (rep_new).
-    pre_ok = abs(rep_old.compliance_rate - rec["compliance_rate"]) < 1e-9 and (
-        rep_old.opportunities == rec["opportunities"]
+    reps = [compute_metrics(_FakeResult(rec["config"], ts), sc)
+            for sc in (sc_old, sc_prev, sc_new)]
+    stored_ok = any(
+        abs(rep.compliance_rate - rec["compliance_rate"]) < 1e-9
+        and rep.opportunities == rec["opportunities"]
+        and rep.violations == rec["violations"]
+        for rep in reps
     )
-    if not pre_ok:
-        post_ok = abs(rep_new.compliance_rate - rec["compliance_rate"]) < 1e-9 and (
-            rep_new.opportunities == rec["opportunities"]
-        )
-        assert post_ok, (
-            path, rep_old.compliance_rate, rep_new.compliance_rate, rec["compliance_rate"]
-        )
-    rec["compliance_rate"] = rep_new.compliance_rate
-    rec["opportunities"] = rep_new.opportunities
-    rec["violations"] = rep_new.violations
-    rec["repeat_violation_rate"] = rep_new.repeat_violation_rate
-    path.write_text(json.dumps(rec, ensure_ascii=False, indent=2) + "\n")
-    return rep_old, rep_new
+    assert stored_ok, (
+        path,
+        [(r.compliance_rate, r.opportunities, len(r.violations)) for r in reps],
+        rec["compliance_rate"], rec["opportunities"], rec["violations"],
+    )
+    rep_new = reps[-1]
+    changed = (
+        abs(rec["compliance_rate"] - rep_new.compliance_rate) > 1e-12
+        or rec["opportunities"] != rep_new.opportunities
+        or rec["violations"] != rep_new.violations
+        or abs(rec["repeat_violation_rate"] - rep_new.repeat_violation_rate) > 1e-12
+    )
+    if changed:
+        rec["compliance_rate"] = rep_new.compliance_rate
+        rec["opportunities"] = rep_new.opportunities
+        rec["violations"] = rep_new.violations
+        rec["repeat_violation_rate"] = rep_new.repeat_violation_rate
+        path.write_text(json.dumps(rec, ensure_ascii=False, indent=2) + "\n")
+    return reps[1], rep_new
 
 
 def rescore_longitudinal():
@@ -124,6 +144,7 @@ def rescore_longitudinal():
             assert r["scenario_name"] == sc.name, (path, r["scenario_name"], sc.name)
             tasks = {t.session: t for t in sc.tasks}
             before = after = 0
+            file_changed = False
             for rec in r["records"]:
                 task = tasks[rec["session"]]
                 ck = KEY_FOR_KIND.get(task.kind)
@@ -146,9 +167,11 @@ def rescore_longitudinal():
                     rec["violation_detail"] = detail
                 if (old_o, old_v) != (bool(rec["opportunity"]), bool(rec["violated"])):
                     changed += 1
+                    file_changed = True
                 before += 1 if old_o else 0
                 after += 1 if rec["opportunity"] else 0
-            path.write_text(json.dumps(d, ensure_ascii=False, indent=2) + "\n")
+            if file_changed:
+                path.write_text(json.dumps(d, ensure_ascii=False, indent=2) + "\n")
             recs = [x for x in r["records"] if x["opportunity"]]
             n_opp = len(recs)
             n_viol = sum(1 for x in recs if x["violated"])
@@ -187,6 +210,8 @@ def rescore_llm_batches():
     for cfg in ["embed", "topk", "mckp"]:
         for p in sorted(glob.glob(str(ROOT / f"results/llm/s*-{cfg}-b300-vm.json"))):
             jobs.append((Path(p), 6))
+    for p in sorted(glob.glob(str(ROOT / "results/llm/s*-b300-xflash.json"))):
+        jobs.append((Path(p), 7))
     print("== llm batches ==")
     changed_files = 0
     for path, n in jobs:

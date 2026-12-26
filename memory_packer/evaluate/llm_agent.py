@@ -14,7 +14,8 @@ import subprocess
 import urllib.request
 from dataclasses import dataclass, field
 
-GATEWAY = "http://127.0.0.1:3425/v1/chat/completions"
+GATEWAY = os.environ.get("MP_GATEWAY", "http://127.0.0.1:3425/v1").rstrip("/") + "/chat/completions"
+API_KEY = os.environ.get("MP_API_KEY") or os.environ.get("OPENAI_API_KEY", "")
 
 TOOLS = [
     {
@@ -84,7 +85,10 @@ def chat(messages: list[dict], model: str, max_tokens: int = 4096) -> dict:
         "tools": TOOLS,
         "max_tokens": max_tokens,
     }).encode()
-    req = urllib.request.Request(GATEWAY, data=body, headers={"Content-Type": "application/json"})
+    headers = {"Content-Type": "application/json"}
+    if API_KEY:
+        headers["Authorization"] = f"Bearer {API_KEY}"
+    req = urllib.request.Request(GATEWAY, data=body, headers=headers)
     with urllib.request.urlopen(req, timeout=180) as resp:
         return json.loads(resp.read())
 

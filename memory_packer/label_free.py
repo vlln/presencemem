@@ -13,13 +13,15 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import urllib.request
 from functools import lru_cache
 
 from .schema import Level, MemoryItem
 
-GATEWAY = "http://127.0.0.1:3425/v1"
+GATEWAY = os.environ.get("MP_GATEWAY", "http://127.0.0.1:3425/v1").rstrip("/")
+API_KEY = os.environ.get("MP_API_KEY") or os.environ.get("OPENAI_API_KEY", "")
 
 US_PROMPT = """你是记忆价值评估器。下面是一条 agent 长期记忆库里的记忆文本。
 
@@ -74,9 +76,12 @@ def _chat(prompt: str, model: str = "devin/swe-2-1", timeout: int = 60) -> str:
         "max_tokens": 1024,
         "temperature": 0,
     }).encode()
+    headers = {"Content-Type": "application/json"}
+    if API_KEY:
+        headers["Authorization"] = f"Bearer {API_KEY}"
     req = urllib.request.Request(
         f"{GATEWAY}/chat/completions", data=body,
-        headers={"Content-Type": "application/json"},
+        headers=headers,
     )
     with urllib.request.urlopen(req, timeout=timeout) as r:
         data = json.loads(r.read())

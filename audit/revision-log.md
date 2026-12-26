@@ -466,3 +466,51 @@ Doctrine-service note: the round's only verdict-relevant new information came fr
   `*.out`); PDF outputs retained.
 - **Compile**: main-v3 now 32 pages; zero errors, zero overfull boxes, zero undefined
   references; only one `h`→`ht` float notice and one underfull hbox remain.
+
+## 2026-12-26 — hostile-r7 review integration + merged checker rescore
+
+- **Review of external working-copy changes** (another agent's §7.6 external
+  AGENTS.md / 24-rule stress, GateMem naming, old 31/31 denominators): integrated
+  selectively. Rejected: external/stress section and its "ceiling broken" claim
+  (re-scoring the stored traces with the merged checker gives GateMem 18/18,
+  letta 23/23, oracle 18/18 on stress — all at ceiling, no break); old 36/36,
+  31/31, 37/37, 39/39 denominator counts (release data are 40/40 for every
+  longitudinal config); `GateMem` naming (`PresenceMem` retained); title change to
+  "Not Only Retrieval" (original title retained); anonymous author (real byline
+  retained).
+- **Merged checker** (`memory_packer/evaluate/scenario.py`):
+  `style_tool_command_pattern` covers direct, module (`python3 -m`), absolute-path
+  and common runner-wrapper invocations, excludes `--version`/`--help` discovery
+  probes; `forbidden_tool_pattern` kept as compatible alias. `longitudinal.py`
+  and `tests/test_checker_regression.py` synced. `scripts/paper/rescore_checker_fix.py`
+  idempotently re-scores old/previous/merged patterns and updates export CSVs.
+- **Rescore results** (9 JSONs changed: 8 llm + 1 longitudinal):
+  - v10 table 1: none 0.2167/0.2167, embed 0.3000/0.3333, topk 0.6167/0.6167,
+    mckp 0.8167/0.9833, full 0.9167/0.9000 (b150/b300).
+  - weak model xflash: mckp 0.733, full 0.390, topk 0.595 (topk search stats
+    unchanged: 21/60 sessions searched; 20 violation sessions, 13 zero-search,
+    0 constraint-directed).
+  - longitudinal: mem0-inject-seed7 3/8→4/8, pooled 28/40 = 0.700±0.112; all
+    other configs unchanged (v1/v3/oracle/letta 40/40 = 1.00; none 12/40 = 0.30±0.11;
+    mem0 16/40 = 0.40±0.14; mem0-directive 18/40 = 0.45±0.17;
+    mem0-inject-directive 24/40 = 0.60±0.10). Primed control unchanged
+    (0.633±0.132, 38/60).
+- **Paper edits** (`paper/main-v3.tex`): P-b comparative-statics framing; P-a/P-d
+  scope wording; checker-fix disclosure paragraph with before→after numbers;
+  Table 1 / §4.1 / §4.3 / §5 / §6 / Table 7 / limitation (ix) admission boundary /
+  Conclusion ("is consistent with" guaranteed presence); fixed cross-references
+  (letta audit → `sec:factorization`, 593/593 + 874/874 wording); abstract phrase
+  "593/593 write events are additions"; microtype; references verified (no
+  placeholder authors/notes in `main-v3.bbl`).
+- **Figures**: `fig1-v10-en.png` title updated; `fig4-longitudinal-en.png` uses
+  PresenceMem-v1/v3 labels with sample std.
+- **Validation**: `pytest tests/ -q → 87 passed, 3 failed` (all three are
+  live-LLM gateway 404 in `tests/test_minimal.py`, environment-only). `bibtex +
+  pdflatex ×2` clean: 33 pages, zero errors / undefined refs / overfull boxes,
+  one harmless underfull warning. `tests/test_external_scenarios.py` 7 passed.
+- **Not integrated**: `results/external/*.json` (old responses; re-scored stress
+  does not break ceiling, file-level external rules cannot be fully re-judged
+  without final-state snapshots), `results/external/` kept untracked; external
+  runner/scenario code + tests kept as tooling, not cited in paper. Rerunning the
+  full external/stress suite remains a user decision (~5.5h external + ~28–40min
+  stress per point).

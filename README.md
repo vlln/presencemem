@@ -50,7 +50,7 @@
 | LME pilot（mp-gated 70% 等） | `scripts/paper/run_lme_pilot.py` + `run_lme_pilot_batch.py` |
 | 全部权威数字的单一来源 | `results/DATA-EXPORT.md` |
 
-测试：`PYTHONPATH=$PWD ./.venv/bin/python -m pytest tests/ -q`（68 条；3 条 live-LLM 用例依赖本地网关）
+测试：`PYTHONPATH=$PWD ./.venv/bin/python -m pytest tests/ -q`（90 条；3 条 live-LLM 用例依赖本地网关）
 
 ## 仓库地图
 

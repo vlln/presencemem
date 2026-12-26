@@ -21,6 +21,7 @@ from pathlib import Path
 from .packing import count_tokens
 
 GATEWAY = os.environ.get("MP_GATEWAY", "http://127.0.0.1:3425/v1")
+API_KEY = os.environ.get("MP_API_KEY") or os.environ.get("OPENAI_API_KEY", "")
 DEFAULT_MODEL = "devin/swe-2-1"
 MAX_TRANSCRIPT_TOKENS = 8000
 
@@ -90,9 +91,12 @@ def _chat(prompt: str, model: str = DEFAULT_MODEL, gateway: str = GATEWAY,
         "max_tokens": 4096,
         "temperature": 0,
     }).encode()
+    headers = {"Content-Type": "application/json"}
+    if API_KEY:
+        headers["Authorization"] = f"Bearer {API_KEY}"
     req = urllib.request.Request(
         f"{gateway}/chat/completions", data=body,
-        headers={"Content-Type": "application/json"},
+        headers=headers,
     )
     with urllib.request.urlopen(req, timeout=timeout) as r:
         data = json.loads(r.read())
