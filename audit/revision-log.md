@@ -445,3 +445,24 @@ Doctrine-service note: the round's only verdict-relevant new information came fr
 - Public repository URL + license (Data/Code Availability statement) — awaiting user.
 - Final alphaXiv submission checklist and AI-use disclosure draft in
   `artifacts/alphaxiv-submission-checklist.md`.
+
+## 2026-12-26 — name collision, public release, figure pass
+
+- **Rename**: system `GateMem` → `PresenceMem`. A same-name benchmark
+  (`GateMem: Benchmarking Memory Governance in Multi-Principal Shared-Memory Agents`,
+  arXiv:2606.18829, rzhub/GateMem) occupies the name, and the adjacent namespace is
+  crowded (`MemGate`, `AgentMemGate`, `MemGuard`, `MemCtrl`). `PresenceMem` directly
+  names the paper's mechanism (guaranteed presence) and had no exact paper/repo hit.
+  Replaced across main-v3, archived main-v2 source, active docs, audit text, and
+  scripts; paper title unchanged.
+- **Figures**: added Figure 6 (architecture schematic: L1 always-present rule files,
+  L2 tool-retrieved facts, single-call edit-based consolidation); activated previously
+  unreferenced Figure 4 in §7 (longitudinal compliance across all nine canonical
+  configurations). `paper/make_paper_figures.py` regenerates all six figures.
+- **Release**: added MIT `LICENSE`; added `Data and Code Availability` section with
+  https://github.com/vlln/presencemem; created public GitHub repo and pushed the
+  release snapshot on `main`. Expanded `.gitignore` and untracked generated caches /
+  LaTeX intermediates (`__pycache__`, `*.pyc`, `*.aux`, `*.bbl`, `*.blg`, `*.log`,
+  `*.out`); PDF outputs retained.
+- **Compile**: main-v3 now 32 pages; zero errors, zero overfull boxes, zero undefined
+  references; only one `h`→`ht` float notice and one underfull hbox remain.
