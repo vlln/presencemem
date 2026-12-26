@@ -11,9 +11,10 @@ import os
 import statistics
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-CONFIGS = ["minimal", "oracle", "none", "mem0", "mem0-inject", "letta"]
+CONFIGS = ["minimal", "minimal-v3", "letta", "minimal-v2", "minimal-v4",
+           "mem0-inject", "mem0", "oracle", "none"]
 SEEDS = [7, 11, 23, 42, 99]
 FACTS = ["nginx-conf", "cache-layer", "queue-spec"]
 FACT_TOTALS = {"nginx-conf": 4, "cache-layer": 3, "queue-spec": 3}
@@ -41,6 +42,12 @@ def rescore(runs):
             fk = {"4": "nginx-conf", "11": "cache-layer", "16": "queue-spec"}.get(
                 str(rec.get("session")))
             if not fk or not rec.get("wd") or not os.path.isdir(rec["wd"]):
+                continue
+            # tmp workspaces are cleaned by the OS; an empty dir is not evidence of 0 hits
+            try:
+                if not os.listdir(rec["wd"]):
+                    continue
+            except OSError:
                 continue
             sc = score_fact_session(fk, rec["wd"], project=proj)
             sc["session"] = rec["session"]
@@ -90,10 +97,24 @@ def agg(runs):
                     },
                 }
                 all_rates.extend(rates)
+        # Paper convention: per-seed rate = (hit over all 3 fact tasks) / 10;
+        # report mean and sample std (n-1) over the 5 seeds.
+        seed_rates = []
+        for seed in SEEDS:
+            d = runs.get((cfg, seed))
+            fs = (d or {}).get("fact_scores") or {}
+            hit = sum((fs.get(fk) or {}).get("hit", 0) for fk in FACTS)
+            total = sum((fs.get(fk) or {}).get("total", 0) for fk in FACTS)
+            if total:
+                seed_rates.append(hit / total)
         overall = {
-            "mean": statistics.mean(all_rates) if all_rates else None,
-            "std": statistics.stdev(all_rates) if len(all_rates) > 1 else 0.0,
-            "n": len(all_rates),
+            "mean": statistics.mean(seed_rates) if seed_rates else None,
+            "std": statistics.stdev(seed_rates) if len(seed_rates) > 1 else 0.0,
+            "n": len(seed_rates),
+            "hit_detail": [
+                (s, sum(((runs.get((cfg, s)) or {}).get("fact_scores") or {}).get(fk, {}).get("hit", 0) for fk in FACTS))
+                for s in SEEDS if (cfg, s) in runs
+            ],
         }
         # 记忆检索召回（fact_recall）与 wall time 顺带汇总
         recall, walls, errors = [], [], 0
@@ -167,11 +188,16 @@ def criterion_table(data) -> str:
 
 
 def main():
+    # imported lazily so the module can be imported without package install
     runs = load_runs()
     missing = [(c, s) for c in CONFIGS for s in SEEDS if (c, s) not in runs]
     print(f"loaded {len(runs)} runs; missing {len(missing)}: {missing}")
-    n = rescore(runs)
-    print(f"rescored {n} fact-use session artifacts from preserved wds")
+    n = 0
+    if "--rescore" in sys.argv:
+        n = rescore(runs)
+        print(f"rescored {n} fact-use session artifacts from preserved wds")
+    else:
+        print("using stored fact_scores snapshots (pass --rescore to re-score live wds)")
     data = agg(runs)
     os.makedirs("results", exist_ok=True)
     with open("results/fact-eval-aggregate.json", "w") as f:

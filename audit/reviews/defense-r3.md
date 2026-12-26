@@ -86,7 +86,7 @@ The token table caption excludes write-path costs "for all systems alike," then 
 letta's write-path cost (3–5× multiplier, "estimated") as a qualitative strike against
 it. But letta pays that cost inside the same measurement and still reaches 1.00 — the
 paper's own numbers show letta at 279k mean prompt tokens (recomputed), *higher* than
-GateMem-v1's 244k and v3's 206k, and letta's per-seed tokens are reported in the
+PresenceMem-v1's 244k and v3's 206k, and letta's per-seed tokens are reported in the
 appendix while no aggregate letta row appears in Table 3. Meanwhile mem0-inject is
 191k–277k across seeds — its mean (≈245k, recomputed) is never tabulated anywhere. Cost
 comparison across six configurations is the kind of table a systems reviewer expects,
@@ -155,7 +155,7 @@ b300 *worse* than mckp 0.98 with huge variance — never explained in main v2 te
 the weak-model attention-dilution result. At the strong model this inversion is
 unexplained.
 
-**m4. minor [layer 3]** — GateMem-v4/promotion row (82%) exists in the recompute script
+**m4. minor [layer 3]** — PresenceMem-v4/promotion row (82%) exists in the recompute script
 and is discussed in Discussion but absent from Table 4 — a reader comparing the script
 output to the table will wonder; one-line footnote would fix.
 

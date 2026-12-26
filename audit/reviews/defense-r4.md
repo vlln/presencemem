@@ -15,7 +15,7 @@ behavioral constraints are unknown-unknowns: agents that violate them never issu
 search at all, so retrieval quality is irrelevant. On a behaviorally verified coding
 testbed, compliance tracks whether constraints are guaranteed present in context, not
 system sophistication: retrieval-centric mem0 collapses to the no-memory floor,
-injection architectures (GateMem rule files, letta core memory) sit at the ceiling.
+injection architectures (PresenceMem rule files, letta core memory) sit at the ceiling.
 Five sophistication mechanisms are falsified with named causal mechanisms; Mem0's
 write path is measured as pure additive drift (593/593 ADDs); the mem0-inject residual
 is factorized into pathway × presence-guarantee, with the decisive mechanism being

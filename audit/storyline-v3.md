@@ -95,7 +95,7 @@ S5 TESTS         Every experiment enters as the test of a prediction:
    │
    ▼
 S6 CONSTRUCTIVE  The dichotomy is not only destructive: the binary classifier
-   HALF          it predicts is buildable. GateMem as minimal instance —
+   HALF          it predicts is buildable. PresenceMem as minimal instance —
                  full-text scope-split injection + append-only fact store +
                  edit consolidation — matches oracle over 375 sessions [C12],
                  zero silent rule loss [C13], relaxation propagates [C14],
@@ -214,7 +214,7 @@ v2's provenance logic.
   falsification" but "the minimal instance of the predicted classifier".
   Requirements derivation now cites S3 predictions, not §5 deaths. The v2
   dependency (P8 retroactively validating P6) preserved as: §8's write-path
-  audit tests P-e on production systems, GateMem's write path satisfies the
+  audit tests P-e on production systems, PresenceMem's write path satisfies the
   invariant by construction.
 - Compression-timing paragraph unchanged (v2 discipline already correct).
 

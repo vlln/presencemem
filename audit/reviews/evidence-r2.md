@@ -33,7 +33,7 @@ correctness.
 | Ablations | present, strong | causal ladder (5/5, 4/5, 0/5 — `results/probes/`, unchanged from r1, single-family scope disclosed); v1/v2/v3/v4 fact rows reproduce exactly: v3 90%±10 (hits [10,8,9,10,8]), v1 76%±11, v2 72%±13, v4 82%±8 — `scripts/paper/recompute_fact_table.py` output identical to tab:facts including the caption-only v2/v4 rows |
 | Mechanism analysis | present, unusually strong | selection audit (deploy-order 1/10, tmp-artifacts 0/10, binding-when-injected 1/10 vs 15/26) verbatim consistent with `audit/inject-directive-results.md`; zero-search verified directly in this pass: mem0 and mem0-inject each have exactly 10/10 tmp-artifacts violation sessions with zero searches (`results/longitudinal/mem0{,-inject}-seed*.json`); xflash dissociation verified: 21/60 sessions with searches, 20 violation sessions total in `results/llm/s*-topk-b300-xflash.json`; 593/593 ADDs and 281/281 replication footnoted to audit DBs |
 | Efficiency / cost | present, strong (upgraded since r1) | tab:cost recomputed in this pass from `usage.prompt` per seed — every mean/std/range exact at kilo rounding: v1 244146±20984→244k±21k ✓, v3 205828±15701→206k±16k ✓, oracle 249k±14k ✓, none 239k±34k ✓, mem0-inject 245k±35k ✓, letta 279k±35k (range 238509–332224→239k–332k ✓); mem0-faithful prose 238k ✓; write-path exclusion stated symmetrically for all systems; the unmeasured 3–5× letta strike explicitly withdrawn. r1's cost-estimate gap is closed |
-| Boundary & failure cases | improved but inherently weak — honestly so | ceiling saturation now quantified (rule-of-three bound 9.2% exact / 9.7% approximation in abstract, §7.1, tab:longitudinal and tab:mem0 captions, limitation (iv)); denominator endogeneity analyzed (§7.3: counts 31/36/37/39, paired t=−1.12 verified below, worst-case 31/39→0.79 bound); MemoryArena/LME pilots explicitly labeled pilot-grade; relaxation evidence self-demoted to "five anecdotes" (§7.4). No failure case of GateMem itself exists — but this is now stated as the needed harder testbed rather than hidden |
+| Boundary & failure cases | improved but inherently weak — honestly so | ceiling saturation now quantified (rule-of-three bound 9.2% exact / 9.7% approximation in abstract, §7.1, tab:longitudinal and tab:mem0 captions, limitation (iv)); denominator endogeneity analyzed (§7.3: counts 31/36/37/39, paired t=−1.12 verified below, worst-case 31/39→0.79 bound); MemoryArena/LME pilots explicitly labeled pilot-grade; relaxation evidence self-demoted to "five anecdotes" (§7.4). No failure case of PresenceMem itself exists — but this is now stated as the needed harder testbed rather than hidden |
 
 ## Recomputation log (r1 pain points, all verified this pass)
 
@@ -65,7 +65,7 @@ correctness.
    (paper 0.69 ✓), full 0.390 (paper 0.39 ✓); paired t-test mckp−full: t₉=4.61, p≈0.001 —
    the paper's p=0.02 is *conservative* (understates significance; benign direction).
    Searches 21/60 sessions ✓, violations 20 ✓, 1/70 for main model ✓.
-8. **Fact-chain process numbers** — mem0 1.27 searches per fact-use session, GateMem-v1 2.2,
+8. **Fact-chain process numbers** — mem0 1.27 searches per fact-use session, PresenceMem-v1 2.2,
    letta 0.73 — recomputed from facteval JSONs, all exact ✓. The none-config "5–15 fruitless
    searches" ✓ (sessions 4/11/16 in raw data show 5–20). v3 16% cost reduction:
    1−205828/244146 = 15.7% ✓. 3.2× compliant-work normalization: (244146/1.0)/(238643/0.306)
@@ -178,7 +178,7 @@ C06/C07 → pilot-grade labeling in text and caption ✓; C18 → falsified-and-
 
 Evidence gate: **pass**. No required experiments. The presentation tail (matrix staleness,
 external MemoryArena data) is artifact-hygiene work, not gating. The gate notes for the
-record that two r1-required experiments (catalog replication with variance; a GateMem
+record that two r1-required experiments (catalog replication with variance; a PresenceMem
 failure case) remain unrun — both are now correctly demoted in-text as pilot/future work,
 which is the claim-shrink resolution r1 offered as an alternative, so this is consistent
 with the r1 verdict's terms.

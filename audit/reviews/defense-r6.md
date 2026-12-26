@@ -95,7 +95,7 @@ Two independent problems, both *created by the polish*:
    supposed to avoid — over-cautious wording that stops meaning anything.
 2. **The retained necessity sentence no longer parses.** "The dichotomy marks
    retrieval as *necessary* for facts" is now contradicted by the sentence before
-   it: GateMem-v3's L1 admission (the paper's own recommended architecture!) injects
+   it: PresenceMem-v3's L1 admission (the paper's own recommended architecture!) injects
    the high-frequency facts outright, and letta reaches 86% while barely retrieving.
    If injection "matches or exceeds" retrieval for facts, retrieval is not necessary
    — it is at most necessary for the long tail. The pre-polish juxtaposition was
@@ -114,12 +114,12 @@ section a careful reviewer will read closely.
 
 ### F2 — polish regression: incomplete terminology unification — **minor (L4), persona D**
 
-"minimal" → "GateMem" unification is incomplete. §7.5 body still reads "under
+"minimal" → "PresenceMem" unification is incomplete. §7.5 body still reads "under
 guaranteed presence (minimal's static prefix, letta's self-edited mixed-form core
 block)" and "the dominant axis separating minimal/letta from mem0-inject" — the only
 two surviving occurrences of the retired system name, in the same subsection, in the
 paper's analytical climax. A reader meeting the system for the first time in §7 has
-no way to know "minimal" is GateMem. Trivial fix, but it is precisely the class of
+no way to know "minimal" is PresenceMem. Trivial fix, but it is precisely the class of
 defect the polish pass was for, and it survived it.
 
 ### F3 — undisclosed language mixing in the write path — **minor (L1/L3), persona S/D**
@@ -128,7 +128,7 @@ Newly visible this round because the polish pulled attention to §7.5's quotes:
 the released stores and injection logs are *Chinese-language* (mem0-directive stores:
 `禁止用 isort…必须用 ruff`; injected mem0 lines: Chinese narrative), while Appendix B
 says only that the consolidation prompt was "originally authored in Chinese" for
-GateMem. The paper never states that the mem0-family experiments' extracted memories
+PresenceMem. The paper never states that the mem0-family experiments' extracted memories
 are in Chinese — a fact visible in the artifacts and material to mechanism
 interpretation: extraction form, directive detection, and embedding-similarity
 selection all operate over Chinese text under an English template query

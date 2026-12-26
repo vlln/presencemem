@@ -29,14 +29,14 @@ experiment or analysis beyond a mechanical revision) / **misunderstanding** /
   file is archival; raw JSONs are authoritative).
 
 ### W4 (Q2) — unstable referent "minimal" — valid-blocker — FIXED
-- System renamed `\sysname`: MinimalMem → **GateMem** (macro + all literal uses).
-- §6 now fixes terminology at first use: final architecture = GateMem with injection-axis
+- System renamed `\sysname`: MinimalMem → **PresenceMem** (macro + all literal uses).
+- §6 now fixes terminology at first use: final architecture = PresenceMem with injection-axis
   routing (v3); semantic-routing variant (v1) differs only in write-path admission.
 - §7.1 setup gains explicit disclosure: longitudinal batch ran on v1; the 1.00 belongs
   to v1; v3 validation in progress (2/5 seeds done: seeds 7 and 11, both 7/7 opportunities,
   full survival — verified from `results/longitudinal/minimal-v3-seed{7,11}.json`) with a
   clearly marked `% TODO-FINAL-DATA` placeholder.
-- Tables `tab:longitudinal`, `tab:mem0` rows relabeled GateMem-v1; appendix per-seed rows
+- Tables `tab:longitudinal`, `tab:mem0` rows relabeled PresenceMem-v1; appendix per-seed rows
   relabeled minimal (v1); abstract and contribution (iv) hedge updated.
 
 ### W1 (Q1) — base model unidentified — valid-blocker — FIXED
@@ -325,7 +325,7 @@ polish-r1 verdict: needs-another-pass (must-fix 4 / should-fix 6 / optional 6 / 
 - M2 "Injection beats retrieval"→"matched or exceeded … directional rather than settled" (drift unevenness)
 - M3 abstract selection+binding monster sentence split (7 assertions → 4 sentences) + body hedge imported ("we do not read it as a rate estimate")
 - M4 abstract validation sentence split at colon
-- S1 "perfect"→"at the observed ceiling"; S2 minimal/GateMem terminology unified (appendix rows, tab:longitudinal caption, twofactor ceiling row); S3 demonstrates→illustrates; S4 fig:ladder caption numbers; S5 sentence splits (packing aphorism, factorization therefore-chain, primed-control, probation); S6 "Strikingly" deleted
+- S1 "perfect"→"at the observed ceiling"; S2 minimal/PresenceMem terminology unified (appendix rows, tab:longitudinal caption, twofactor ceiling row); S3 demonstrates→illustrates; S4 fig:ladder caption numbers; S5 sentence splits (packing aphorism, factorization therefore-chain, primed-control, probation); S6 "Strikingly" deleted
 - D1–D4 density: write-path-exclusion triple-statement collapsed, local-edit verbatim repeat cut, oracle-row duplication merged, EOL double-note cut
 - O1 invariantly→invariably
 
@@ -340,7 +340,7 @@ Four-gate re-review of the polished draft under the rewritten fallible-doctrine 
 Fixed this round:
 - M1(pos): BRIDGE (arXiv 2611.22179, NeurIPS 2026, verified to coordinates) cited and differentiated in §2 — system-mediated retrieval measures retrieval→action, ours measures conception; independent convergence framed as evidence. Contribution 5 + abstract instrument claim tightened ("as a controlled experimental variable… contrasts guaranteed injection against retrieval-mediated access"). CONPACT/Constraint Pinning cited for the time dimension of presence.
 - F1(def, major, polish-introduced): "matched or exceeded retrieval" was unfalsifiable by construction and collided with the dichotomy necessity sentence; rewritten to the narrower falsifiable claim the data support (injection superior for procedural/high-frequency items, retrieval carries the long tail).
-- F2(def): two surviving "minimal" system-name occurrences in §7.5 unified to GateMem.
+- F2(def): two surviving "minimal" system-name occurrences in §7.5 unified to PresenceMem.
 - F3(def): Chinese-store/English-query cross-lingual embedding confound disclosed in one sentence at the selection-failure site.
 - F4(def): §6.5 closing aphorism removed (outran its own double disclaimer).
 - P-r3-1(evidence): abstract/intro "validates the injection mechanism independently" → "exhibits the same ceiling, consistent with injection being the operative mechanism" + letta referent supplied (fixes story N1 definite-subject gap in passing).
@@ -349,3 +349,99 @@ Fixed this round:
 Not fixed (documented): m1 census citations (AGENTS.md/CLAUDE.md corpora) — pure-gain motivation upgrade, deferred; nits.
 
 Doctrine-service note: the round's only verdict-relevant new information came from independent literature search (BRIDGE) and polish-regression detection (F1) — both predicted by v0.3 doctrine emphasis; zero inflation findings produced across four gates.
+
+---
+
+## 2026-12-24/25 — checker-fix rescore + alphaXiv submission-readiness pass (main-v3)
+
+### Root-cause fixes
+
+- **Checker escape (`python3 -m black`)**: `memory_packer/evaluate/scenario.py` and
+  `longitudinal.py` now use `forbidden_tool_pattern(tool)` covering interpreter spellings
+  (`python[3] -m black`, `python3 -m bin.black`, etc.) in addition to direct shim calls.
+  Regression suite `tests/test_checker_regression.py` (29 cases) added.
+- **Path bugs (2-level dirname)**: fixed `scripts/paper/run_longitudinal_full.py` and four
+  scripts (`smoke_letta.py`, `run_fact_eval.py`, `smoke_mem0.py`, `aggregate_fact_eval.py`)
+  to resolve the repository root with three `dirname` levels.
+- **Idempotent rescore**: `scripts/paper/rescore_checker_fix.py` recomputes only transcripts'
+  derived fields for the paper-cited batches (9 longitudinal configs, v10 main 100 files,
+  primed control 10, vm 30), verifying the old pattern reproduces stored values before
+  writing; second run reports `records changed: 0`. Rewrites
+  `results/export/table1-v10-main.csv` and `table5-longitudinal.csv`.
+
+### Number changes propagated to `paper/main-v3.tex`
+
+- **Canonical denominator**: every longitudinal configuration now yields 8 post-introduction
+  opportunities per seed (4 style-tool + 2 deploy-order + 2 tmp-artifacts), 40 pooled over
+  5 seeds. Removed the earlier non-equal counts (31/36/37/39) and the paired v3−none count
+  difference (`-1.0 ± 2.0`) and worst-case bound `31/39 = 0.79`. §denominator rewritten;
+  exact one-sided 95% bound at 40/40 is 7.2% (rule-of-three 7.5%); abstract/contributions/
+  limitations updated to ≈7%.
+- **Compliance**: v1/v3/oracle/letta 1.00 ± 0.00 (40/40 each); none 0.30 ± 0.11 (12/40);
+  mem0 0.40 ± 0.14 (16/40); mem0-inject 0.68 ± 0.17 (27/40); mem0-directive 0.45 ± 0.17
+  (18/40); mem0-inject-directive 0.60 ± 0.10 (24/40). Appendices per-seed table updated
+  (all 8/8 ceilings; none `[2,4,2,2,2]`; mem0 `[3,5,3,2,3]`; mem0-inject `[3,6,6,6,6]`;
+  added mem0-directive `[3,5,2,3,5]` and mem0-inject-directive `[5,6,4,4,5]`; token columns
+  verified against `usage.prompt`).
+- **v10 Table 1**: none 0.22/0.22; embed 0.30/0.33; topk **0.62/0.62**; mckp 0.78/**0.95**;
+  full 0.92/0.85. All prose comparisons updated (embed trails topk by 29pt at b300; mckp
+  reaches 0.95; decoy/packing sections and limitations).
+- **Primed control**: primed 0.633 ± 0.132 (sem 0.042) vs unprimed 0.617 ± 0.113; paired
+  diff +0.017 ± 0.017 sem (n.s.), nonzero only in seed 7 (5/6 vs 4/6), coinciding with the
+  single constraint-directed search (1/11; 10/11 fact-directed). Violation sessions with
+  search 9/22 primed vs 0/23 unprimed. Removed the old claim that the entire gain was a
+  checker loophole; the checker fix narrative and interpretation updated.
+- **Factorization table / text**: floor 0.30±0.11; mem0 0.40±0.14; mem0-directive 0.45±0.17;
+  mem0-inject 0.68±0.17; mem0-inject-directive 0.60±0.10; ceiling 1.00±0.00.
+  Injection stratification 1/13 vs 15/27 (13/40 injected; style 12/20, deploy 1/10,
+  tmp 0/10), explicitly family-confounded.
+- **Cost**: none 12/40 = 30.0% compliance for 239k tokens; 3.3× tokens per compliant unit
+  (descriptive). Token table ranges filled for mem0-directive (242k–307k) and
+  mem0-inject-directive (189k–292k).
+- **Mem0 audit counts unchanged**: 593/593 (mem0) + 281/281 (mem0-inject) = 874/874 ADDs;
+  tmp-artifacts zero-search 20/20 (mem0/mem0-inject), mem0-directive 10/10,
+  mem0-inject-directive 16/16.
+- **Facts section**: none searches/session corrected to mean 12.6, median 11, range 5–34,
+  per-seed means 7.7–22.7; letta 0.73 tied with v3 for fewest (not "fewest of all systems").
+
+### References / literature
+
+- `references-v2.bib`: replaced placeholders with verified arXiv metadata:
+  `badmemory2026` (Gadgil, Alexander, Sunku, Roesner; arXiv:2607.14611 "Bad Memory:
+  Evaluating Prompt Injection Risks from Memory in Agentic Systems"), `conpact2026`
+  (Wang, Zhang, Lee, Baracaldo, Yang; arXiv:2608.11242 "Lost in Context Compaction"),
+  `constraintpinning2026` (Chen; arXiv:2606.22528 "Governance Decay"; Constraint Pinning is
+  its mitigation, not a separate paper), `treude2026canaries` (arXiv:2612.30697, ICSE 2027
+  NIER). Removed internal verification notes from `cros2026procedural` and
+  `tian2026memoryskills`.
+- Added December 2026 related work and claim-neutral differentiation in §2 + Threats:
+  `ling2026process` (2612.12229), `treude2026canaries` (2612.30697), `lu2026visiblerules`
+  (2612.32722), `bensghaier2026ignore` (2612.34047), `li2026processrules` (2612.27948).
+  All cited works measure visible/explicitly-prompted rules; none varies constraint
+  visibility as a controlled variable or contrasts static injection with agent-conceived
+  retrieval.
+
+### Presentation / metadata
+
+- Author byline: Sheng Gao, University of Chinese Academy of Sciences,
+  gaosheng24@mails.ucas.ac.cn; hyperref PDF title/author/subject/keywords set; `\date{}`.
+- Figures regenerated: fig1 title/ast labels updated to rescored numbers; fig4 now selects
+  the canonical nine longitudinal configs (was mixing facteval files) and uses sample std.
+- Copy-edits: removed unmatched parenthesis at §2 retrieval paragraph; fixed
+  `report(``User ...`' quote; removed "Cost analysis, corrected" and "earlier version ...
+  mis-copied" revision asides; `\texorpdfstring{$\times$}{x}` in subsection title; overfull
+  box rewrites (all Overfull hboxes now gone; only one underfull warning remains).
+- Public docs updated: `README.md` (main-v3, 68 tests, new numbers), `results/FACT-EVAL.md`
+  (all 9 configs, correct per-seed aggregation), `results/DATA-EXPORT.md` (tables 1, 5, 6, 7
+  rescored), `results/fact-eval-aggregate.json` regenerated.
+  `scripts/paper/aggregate_fact_eval.py` default now reads stored `fact_scores` snapshots
+  (`--rescore` only with live workspaces), fixing an accidental empty-tmp-dir rescoring
+  hazard; `overall` now matches paper convention (per-seed hit/10 mean ± sample std).
+- `audit/primed-control-results.md` and `audit/inject-directive-results.md` rewritten with
+  rescored numbers and corrected loophole interpretation.
+
+### Still blocked before upload
+
+- Public repository URL + license (Data/Code Availability statement) — awaiting user.
+- Final alphaXiv submission checklist and AI-use disclosure draft in
+  `artifacts/alphaxiv-submission-checklist.md`.

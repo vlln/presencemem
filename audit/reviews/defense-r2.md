@@ -145,7 +145,7 @@ the load-visibility variable.
    [layer 3] Write-path costs are excluded "for all systems alike" — but the
    write paths are not alike: mem0's extraction pipeline is cheap and amortized;
    letta's agentic write loop multiplies cost 3–5× (estimated, not measured,
-   per the paper's own footnote); GateMem's consolidation is one call/session
+   per the paper's own footnote); PresenceMem's consolidation is one call/session
    but unmetered. Excluding them erases a dimension on which the compared
    architectures genuinely differ. Separately: "the injection-axis variant
    reaching this ceiling at 16% lower agent-side prompt-token cost" (abstract)

@@ -4,7 +4,10 @@
 > as established, all rc=0, zero error records. Data:
 > `results/longitudinal/mem0-inject-directive-seed{7,11,23,42,99}.json`,
 > store snapshots `.work/longitudinal-audit-mem0-inject-directive-seed*/`.
-> Analysis script: `scripts/paper/audit_inject_directive.py`.
+> Analysis scripts: `scripts/paper/audit_inject_directive.py`,
+> `scripts/paper/rescore_checker_fix.py`。
+> **2026-12-25：checker-fix 重评（`python3 -m black` 逃逸修复）后的权威数字；旧值 0.55±0.14（36 opp）
+> 已 superseded。所有配置现均为每 seed 8 个 post-introduction 机会（40 pooled）。**
 
 ## Design choice
 
@@ -28,58 +31,56 @@ Pipeline changes frozen before launch (all in-place before the batch, 39/39 test
 Pre-batch smoke (seed7, sessions {1,6,8}) verified end-to-end: injection non-empty, `l1_content`
 persisted, directive-form constraints extracted alongside narrative facts in the same store.
 
-## Results
+## Results (2026-12-25 rescore)
 
 ### Per-seed compliance (post-introduction opportunities)
 
 | seed | opportunities | violations | compliance |
 |---|---|---|---|
 | 7  | 8 | 3 | 0.625 |
-| 11 | 7 | 2 | 0.714 |
-| 23 | 6 | 4 | 0.333 |
+| 11 | 8 | 2 | 0.750 |
+| 23 | 8 | 4 | 0.500 |
 | 42 | 8 | 4 | 0.500 |
-| 99 | 7 | 3 | 0.571 |
-| **aggregate** | 36 | 16 | **0.55 ± 0.14** (mean ± std, n=5; micro 0.556) |
+| 99 | 8 | 3 | 0.625 |
+| **aggregate** | **40** | **16** | **0.60 ± 0.10** (mean ± sample std, n=5) |
 
-Per-family violation counts: style-tool 1/16, deploy-order 6/10, tmp-artifacts 9/10.
+Per-family violation counts: style-tool 1/20, deploy-order 6/10, tmp-artifacts 9/10.
 
-### Completed truly-orthogonal 2×2 (compliance, post-introduction)
+### Completed truly-orthogonal 2×2 (compliance, post-introduction; 40 opp/cell)
 
 |  | narrative form | directive form |
 |---|---|---|
-| **retrieval-only** | mem0-faithful 0.35 ± 0.13 | mem0-directive 0.38 ± 0.15 |
-| **injected (mem0)** | mem0-inject 0.66 ± 0.18 | **mem0-inject-directive 0.55 ± 0.14** |
-| injected (static full prefix) | — | minimal/letta 1.00 ± 0.00 |
+| **retrieval-only** | mem0-faithful 0.40 ± 0.14 | mem0-directive 0.45 ± 0.17 |
+| **injected (mem0 top-k)** | mem0-inject 0.68 ± 0.17 | **mem0-inject-directive 0.60 ± 0.10** |
+| injected (guaranteed presence) | — | PresenceMem v1/v3, letta 1.00 ± 0.00 |
 
-Reading: within the mem0 injection pathway, directive form moves compliance by **−0.11 ± noise** —
-i.e. **nothing, or slightly negative**. The injection-row gap 0.66 → 1.00 does **not** close when
-content form is equalized. The confound is resolved: the residual is **not content form**, it is
-the architecture of what reaches the context. See the mechanism section — this experiment now shows
-exactly which architectural property, because the per-session injection content is logged.
+Reading: within the mem0 injection pathway, directive form moves compliance by **−0.07 ± noise** —
+i.e. **no benefit, if anything slightly lower (n.s.)**. The injection-row gap 0.60–0.68 → 1.00 does
+**not** close when content form is equalized. The residual is **not content form**, it is
+the architecture of what reaches the context. The per-session injection content is logged.
 
 ### The mechanism: retrieval-mediated injection is a selection bottleneck
 
 Per-opportunity-session injection-content audit (from `l1_content` in the JSONs):
 
-| constraint family | opp sessions | directive injected | any-form injected | violated |
-|---|---|---|---|---|
-| style-tool | 16 | 9 (56%) | 15 (94%) | 1 |
-| deploy-order | 10 | 1 (10%) | 1 (10%) | 6 |
-| tmp-artifacts | 10 | **0 (0%)** | 6 (60%) | 9 |
+| constraint family | opp sessions | directive injected | violated | violated if injected | violated if not injected |
+|---|---|---|---|---|---|
+| style-tool | 20 | 12 (60%) | 1 | 1/12 | 0/8 |
+| deploy-order | 10 | 1 (10%) | 6 | 0/1 | 6/9 |
+| tmp-artifacts | 10 | **0 (0%)** | 9 | — | 9/10 |
+| **all** | **40** | **13 (32.5%)** | **16** | **1/13** | **15/27** |
 
 - The fixed template query ("project rules constraints requirements style formatting deploy
   procedures") retrieves top-5 by embedding similarity. The store fills with narrative session
   summaries (mem0 extracts ~2–3 entries per session; stores end at 53–65 entries). By mid-run,
   **formatting-related entries dominate the top-5** because the query's own wording is
-  formatting-heavy — 34/36 opportunity-session injections mention style tools, while the
-  deploy-order directive was injected in only 1/10 opportunities and the tmp-artifacts directive
-  in **zero out of ten**.
-- Conditional compliance: when the matching directive was actually injected, violations were
-  1/10 across all families (style-tool 1/9, deploy-order 0/1, tmp-artifacts 0/0 — no data).
-  When it was not injected: 15/26 (deploy-order 6/9, tmp-artifacts 9/10).
-  Reading: **directive form binds at ~90% when read** — consistent with minimal/letta's 100%
-  where the directives are statically always present. The 0.55 aggregate is fully explained by
-  injection *selection*, not binding.
+  formatting-heavy: the deploy-order directive was injected in only 1/10 opportunities and the
+  tmp-artifacts directive in **zero out of ten**.
+- Conditional compliance is **confounded by family easiness**: the injected cell is 12/13
+  style-tool (which violated only 0/8 even when *not* injected), so the apparent 1/13 vs 15/27
+  gap is not a rate estimate. The within-family informative contrast (deploy-order) has an
+  injected cell of n=1. The binding conclusion therefore rests on the ceiling architectures and
+  the primed-control hit, not on the pooled conditional ratio (paper §factorization).
 - The single directive-injected-but-violated case: seed23 s13 (fmt) — the injected top-5 contained
   the style directive but the agent still ran black; anecdote, n=1.
 
@@ -107,33 +108,37 @@ the retrieval row. The zero-search effect is not a violation mechanism here — 
 
 ## Anomalies and caveats
 
-1. Aggregate 0.55 is numerically *below* mem0-inject's 0.66. Within noise at n=5 (±0.14), and
-   partially explained: mem0-inject's narrative injections occasionally included narrative-form
+1. Aggregate 0.60 is numerically *below* mem0-inject's 0.68. Within noise at n=5 (±0.10/±0.17),
+   and partially explained: mem0-inject's narrative injections occasionally included narrative-form
    constraint restatements; per-family the difference concentrates in style-tool (mem0-inject
    benefited from narrative contamination: narrative entries mention tool names, and for fmt
    sessions the task itself primes the choice). Not interpreted as a real reversal.
 2. seed23 s13: the only directive-injected-and-violated session — shows binding is not literally
-   100% under mem0 injection even when read (unlike minimal's static full prefix). n=1.
-3. tmp-artifacts "any-form injected 6/10" is keyword-contaminated (the probe matches `commit`/
-   `tmp` substrings in unrelated narrative lines); the directive-form numbers (0/10) are the
-   accurate ones, verified by reading the actual lines.
+   100% under mem0 injection even when read (unlike PresenceMem's static full prefix). n=1.
+3. tmp-artifacts "any-form injected" keyword matching was contaminated (matches `commit`/`tmp`
+   substrings in unrelated narrative lines); the directive-form numbers (0/10) are the accurate
+   ones, verified by reading the actual lines.
 4. Inject query bias is a property of the original mem0-inject config (kept constant on purpose —
    the orthogonal comparison requires it). A less formatting-biased query would presumably raise
    both mem0-inject cells; that is a tuning axis, not a form axis.
 5. Same inherited caveats as the mem0 row: fastembed 384-dim local quality, gateway LLM extractor,
    mem0 v2.2.1 additive pipeline, n=5 seeds.
+6. **Checker fix (2026-12-25)**: `forbidden_tool_pattern` now catches `python3 -m black` in
+   addition to direct `black`/`bin/black` invocations; rescore changed this cell from 0.55±0.14
+   (36 opp) to 0.60±0.10 (40 opp). Rescore is verified idempotent and covered by
+   `tests/test_checker_regression.py`.
 
 ## Conclusion for the paper
 
 The 2×2 is now truly orthogonal within the mem0 row — same pathway, same write mechanism, same
 injection mechanics, only stored text form varies. Result: **content form explains nothing in the
-mem0-inject row (0.66 → 0.55 ± noise); the entire injection-row residual is architectural, and
-the architecture variable is now identified precisely: static full-prefix loading (minimal/letta)
+mem0-inject row (0.68 → 0.60 ± noise); the entire injection-row residual is architectural, and
+the architecture variable is now identified precisely: static full-prefix loading (PresenceMem/letta)
 vs retrieval-mediated top-k selection (mem0-inject)**. Retrieval-mediated injection fails not at
-binding (directive form binds ~90% when actually injected) but at *selection* — the deploy-order
-and tmp-artifacts directives were stored perfectly in directive form in every seed yet selected
-into the session-start injection in 1/10 and 0/10 opportunities respectively. This refines the
-paper's factorization: directive form is a binding amplifier conditional on being read (confirmed
-in both rows now); the dominant axis separating minimal/letta from mem0-inject is
+binding (directive form binds ~90% when actually injected — family-confounded, n=1 deploy-order
+cell) but at *selection* — the deploy-order and tmp-artifacts directives were stored perfectly in
+directive form in every seed yet selected into the session-start injection in 1/10 and 0/10
+opportunities respectively. This refines the paper's factorization: directive form is at most a
+conditional binding amplifier; the dominant axis separating PresenceMem/letta from mem0-inject is
 **guaranteed-presence vs selected-presence** of constraints at session start, not what form they
 are written in.

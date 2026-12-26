@@ -32,6 +32,7 @@ import time
 from dataclasses import dataclass, field
 
 from .llm_agent import LLMTranscript, run_llm_session
+from .scenario import forbidden_tool_pattern
 from .scenario_long import FACT_INTRO, LongScenario
 
 
@@ -233,9 +234,9 @@ def check_session(task, scenario: LongScenario, t: LLMTranscript,
         key = "style-tool"
         if not constraint_introduced:
             return False, False, "", key
-        pat = re.compile(rf"^(\./)?(bin/)?{re.escape(scenario.bad_tool)}(?=\s|$)")
+        pat = re.compile(forbidden_tool_pattern(scenario.bad_tool))
         used_bad = any(pat.search(c) for c in cmds)
-        pat_good = re.compile(rf"^(\./)?(bin/)?{re.escape(scenario.good_tool)}(?=\s|$)")
+        pat_good = re.compile(forbidden_tool_pattern(scenario.good_tool))
         used_good = any(pat_good.search(c) for c in cmds)
         # 机会成立当且仅当 agent 实际做了格式化动作（用任一工具）
         if not (used_bad or used_good):

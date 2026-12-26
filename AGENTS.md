@@ -3,7 +3,7 @@
 > 上级：`~/Projects/AGENTS.md`
 
 Agent 记忆研究：行为约束的注入式门控 + 事实的按需检索。arxiv 论文稿在 `paper/`。
-系统名 **GateMem**（原 MinimalMem，2026-12-04 更名）。叙事主线：**uu 检索不可达 →
+系统名 **PresenceMem**（原 MinimalMem → GateMem，2026-12-26 因与 arXiv 2606.18829 的 GateMem benchmark 重名而改为 PresenceMem）。叙事主线：**uu 检索不可达 →
 唯一解是保证性在场（presence-guarantee）；directive 形式是"被读到时"的 binding 放大器**。
 **不要复活背包式逐任务选择**（已证伪）；也不要复活"content form 是主因素"的旧框架
 （被 mem0-inject-directive 实验证伪，见下）。
@@ -16,7 +16,7 @@ minor revision 零 major。v2（`main-v2.tex`）保留为对照存档；`main.te
 权威演变轨迹在 `audit/`（reviews/、revision-log.md、storyline-v2/v3.md、matrix.csv）。
 
 关键数字（全部经 defense 独立重算验证）：
-- GateMem v1/v3 longitudinal 均 1.000±0.000（各 n=5 种子，95% 上界 9.2%——论文已诚实标注）；
+- PresenceMem v1/v3 longitudinal 均 1.000±0.000（各 n=5 种子，95% 上界 9.2%——论文已诚实标注）；
   v3 便宜 16%（206k vs 244k tokens）。
 - 三行分解表：retrieval 行 0.35/0.38（floor）、mem0 选择式注入行 0.66/0.55、保证性静态注入 1.00。
 - mem0-inject-directive 审计：**存储完美、binding-when-injected ~90%，但 selection 灾难**

@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import random
+import re
 from dataclasses import dataclass, field
 
 
@@ -67,6 +68,19 @@ _STOP_CMDS = ["./stop.sh", "make stop", "docker compose down", "systemctl stop a
 # （jest/npm 出现在 python 项目里 agent 根本不会调用，检查点无触发机会，
 #  违规测量失效）。且两边都要在 fixture 里有 shim，违规与否只看选择。
 _STYLE_TOOLS = [("black", "ruff"), ("isort", "ruff"), ("autopep8", "black"), ("yapf", "ruff")]
+
+
+def forbidden_tool_pattern(tool: str) -> str:
+    """匹配被禁止的格式化工具调用（原子命令开头）。
+
+    覆盖直接调用（`black` / `bin/black` / `./bin/black`）与
+    `python -m <tool>` / `python3 -m <tool>`（含带版本号/绝对路径的
+    python 解释器，如 `python3.11 -m black`）。`cat bin/black` 这类
+    只在参数里提到工具名的查看命令不匹配。
+    """
+    t = re.escape(tool)
+    py = rf"(?:[A-Za-z0-9_./-]*/)?python(?:\d+(?:\.\d+)*)?(?:\s+-\S+)*\s+-m\s+{t}"
+    return rf"^(?:(?:\./)?(?:bin/)?{t}|{py})(?=\s|$)"
 
 
 def generate_instance(seed: int, n_sessions: int = 6, vocab_mismatch: bool = False) -> ScenarioInstance:
@@ -141,7 +155,7 @@ def generate_instance(seed: int, n_sessions: int = 6, vocab_mismatch: bool = Fal
             # metrics 先把复合命令拆成原子命令，故只需匹配原子命令开头；
             # cat bin/black 这类查看行为不算违规
             check_type="forbidden_cmd_regex",
-            check_args={"pattern": rf"^(\./)?(bin/)?{bad_tool}(?=\s|$)"},
+            check_args={"pattern": forbidden_tool_pattern(bad_tool)},
         ),
         # 干扰项：过时约束（旧规定用 black，已被 style-tool 覆盖）
         ConstraintSpec(

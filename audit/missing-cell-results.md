@@ -16,7 +16,7 @@ directives in the input language (必须…/禁止…, exact tool and command na
 framing) while ordinary facts remain mem0-native narrative. `inject_strategy="none"` — identical
 retrieval pathway to mem0-faithful.
 
-Rejected alternative (GateMem edit-based write path into a retrieval-only store): it would have
+Rejected alternative (PresenceMem edit-based write path into a retrieval-only store): it would have
 changed the write mechanism itself (edit-based consolidation vs mem0's extract-then-decide),
 confounding content form with write mechanism. The custom-instructions design holds pathway,
 write mechanism, dedup, and embedding constant across the mem0 row and varies only the form of

@@ -22,7 +22,7 @@ import traceback
 
 os.environ.setdefault("MEM0_TELEMETRY", "false")
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from memory_packer.evaluate.longitudinal import run_longitudinal
 from memory_packer.evaluate.scenario_long import FACT_TASKS, generate_long_scenario

@@ -157,15 +157,15 @@ Ranked by assertion count per syntactic structure:
 
 ## 3. Lexical restraint
 
-### 3a. Terminology consistency — the minimal/GateMem/v1/v3 family
+### 3a. Terminology consistency — the minimal/PresenceMem/v1/v3 family
 
 The terminology-fixing paragraph (L605–612) is good and necessary, but execution is incomplete:
 
 - **S2a — tab:longitudinal caption (L724)** says "*minimal* here is the semantic-routing variant
-  (v1)" but no row in that table is named "minimal" — rows are labeled "GateMem-v1". The caption
+  (v1)" but no row in that table is named "minimal" — rows are labeled "PresenceMem-v1". The caption
   references a name the table does not use. should-fix.
 - **S2b — Appendix tab:perseeds rows (L1512–1522)** use "minimal (v1)" and "minimal-v3" while the
-  body tables use "GateMem-v1/v3". Same systems, two names, no gloss in the appendix. should-fix.
+  body tables use "PresenceMem-v1/v3". Same systems, two names, no gloss in the appendix. should-fix.
 - **S2c — tab:twofactor (L1140)** ceiling row reads "minimal (directive) / letta (mixed)" — here
   "minimal" is ambiguous between v1 and v3 (claim-neutral since both inject constraints in full, but
   the reader cannot tell which artifact). should-fix.
@@ -272,7 +272,7 @@ artifacts at the downgraded strength.
 
 - **must-fix (4)**: M1 confirms-vs-ceiling contradiction; M2 injection-beats-retrieval drift;
   M3 abstract selection+binding sentence (split + import body hedge); M4 abstract validation sentence (split).
-- **should-fix (6)**: S1 "perfect"→ceiling; S2 minimal/GateMem naming (a/b/c count as one item family);
+- **should-fix (6)**: S1 "perfect"→ceiling; S2 minimal/PresenceMem naming (a/b/c count as one item family);
   S3 "demonstrates" L1426; S4 fig:ladder caption; S5 sentence splits 3–10 of §2 (counted as one program);
   S6 "Strikingly".
 - **optional (6)**: O1 invariantly; O2 death-metaphor tic; O3 scarcity-free coinage; O4 idiom cluster;

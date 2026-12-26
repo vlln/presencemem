@@ -17,11 +17,11 @@ ROOT = Path(__file__).resolve().parent.parent.parent / "results" / "longitudinal
 
 # (config key in filenames, display name, order in paper table)
 ROWS = [
-    ("minimal-v3", "GateMem-v3 (injection-axis routing)"),
+    ("minimal-v3", "PresenceMem-v3 (injection-axis routing)"),
     ("letta", "letta architecture"),
-    ("minimal-v4", "GateMem-v4 (v3 + promotion)"),
-    ("minimal", "GateMem-v1 (semantic routing)"),
-    ("minimal-v2", "GateMem-v2 (atomic split)"),
+    ("minimal-v4", "PresenceMem-v4 (v3 + promotion)"),
+    ("minimal", "PresenceMem-v1 (semantic routing)"),
+    ("minimal-v2", "PresenceMem-v2 (atomic split)"),
     ("mem0-inject", "mem0-inject"),
     ("mem0", "mem0 (faithful)"),
     ("oracle", "oracle"),

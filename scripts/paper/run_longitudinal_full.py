@@ -4,8 +4,12 @@ import os
 import sys
 import tempfile
 import time
+from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+# scripts/paper/run_longitudinal_full.py -> repo root (parents[2])
+_ROOT = Path(__file__).resolve().parents[2]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
 
 from memory_packer.evaluate.longitudinal import run_longitudinal
 from memory_packer.evaluate.scenario_long import generate_long_scenario

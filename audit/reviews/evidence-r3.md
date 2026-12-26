@@ -67,11 +67,11 @@ Full diff `9e43304:paper/main-v2.tex` → worktree. Every hunk classified:
    caption counts *compliant seeds* (0/5, 1/5, 5/5) — mathematically exact complements, no
    error, but a reviewer reading caption against body must flip the numerator mentally.
    Nitpick only.
-6. **Terminology unification**: `minimal` → `GateMem`/`GateMem-v1`/`GateMem-v3` in tables and
+6. **Terminology unification**: `minimal` → `PresenceMem`/`PresenceMem-v1`/`PresenceMem-v3` in tables and
    key paragraphs. Three residual lowercase "minimal" uses in prose (line 1152 "(minimal)",
    line 1203 "minimal's static prefix") — these are *generic adjective* uses ("static
    full-prefix injection (minimal)"), consistent with the "minimal architecture" framing of
-   contribution 4, not leftover system names. No confusion with the tabled GateMem-v1/v3 rows.
+   contribution 4, not leftover system names. No confusion with the tabled PresenceMem-v1/v3 rows.
    No evidence drift.
 7. **Sentence-starting conjunctions and punctuation** ("And once the loading set…", em-dash
    re-castings): no claim-bearing content touched.
