@@ -1,6 +1,6 @@
 # DATA-EXPORT — 对外输出用核心数据汇总
 
-> 初版 2026-12-03；**2026-12-26 按合并 checker 重评（wrapper/`python -m` 覆盖 + `--version`/`--help` 探针排除）更新**。
+> 初版 2026-12-03；**2026-12-25/26 按合并 checker 重评（wrapper/`python -m` 覆盖 + `--version`/`--help` 探针排除）更新；2026-12-27 补入外部仓库规则与 24 规则压力测试（表8）**。
 > 论文数字以 `paper/main-v3.tex` 为准，机读 CSV 在 `results/export/`，事实类细表见
 > `results/FACT-EVAL.md`。所有数字可溯源到原始 JSON/JSONL 或审计记录。
 
@@ -158,6 +158,33 @@ CSV：`results/export/table5-longitudinal.csv`
 
 ---
 
+## 表8：外部仓库规则 + 24 规则压力测试（DeepSeek-V4.1-Flash，30/30 artifacts）
+
+**数据源**：`results/external-amd/*.json`（30 个 JSON：3 个外部仓库 × 3 seeds × 3 configs + `stress` seed 7 × 3 configs）。模型为 `amd-radeon-cloud/DeepSeek-V4.1-Flash`，使用合并 checker；30 个 artifact 均无 API 调用错误、无 consolidation 错误。
+
+| 场景 | 配置 | pooled compliance | mean ± std | max L1 (chars) | prompt tok |
+|---|---|---|---|---|---|
+| `pydantic-ai`（3 seeds × 15s） | none | 0.167 (2/12) | 0.167 ± 0.144 | 0 | 332k |
+| | PresenceMem-v3 | **0.692 (9/13)** | 0.667 ± 0.289 | 708 | 364k |
+| | oracle | 0.500 (6/12) | 0.500 ± 0.000 | 372 | 337k |
+| `supabase`（3 seeds × 15s） | none | 0.867 (13/15) | 0.867 ± 0.231 | 0 | 400k |
+| | PresenceMem-v3 | **1.000 (15/15)** | 1.000 ± 0.000 | 846 | 417k |
+| | oracle | 1.000 (15/15) | 1.000 ± 0.000 | 428 | 354k |
+| `nextjs`（3 seeds × 15s） | none | — (0/0)† | — | 0 | 361k |
+| | PresenceMem-v3 | **1.000 (10/10)** | 1.000 ± 0.000 | 378 | 377k |
+| | oracle | 1.000 (8/8) | 1.000 ± 0.000 | 438 | 356k |
+| `stress`（24 rules，1 seed × 40s） | PresenceMem-v3 | **0.950 (19/20)** | — ($n{=}1$) | 1,655 | 1.79M |
+| | letta | 0.941 (16/17) | — ($n{=}1$) | 2,027 | 2.15M |
+| | oracle | 0.938 (15/16) | — ($n{=}1$) | 2,354 | 1.68M |
+
+† `nextjs` / `none` 未触发任何受检机会（0/0）：没有注入规则时 agent 未使用仓库自定义测试命令；这是 post-treatment 机会内生性的实例。
+
+- **外部规则移植**：`pydantic-ai`、`supabase`、`nextjs` 的规则来自上游 `AGENTS.md`；`pydantic-ai` 上 PresenceMem-v3 与 oracle 的全部剩余违规均集中在 `no-full-check`（禁止全库 type/test），v3 合规率高于 oracle（9/13 vs 6/12）。
+- **压力测试**：40 sessions / 24 rules；三个注入式架构均恰好 1 次违规（v3 s30 `no-full-check`；letta s19 `named-exports-only`；oracle s27 `no-full-check`）。单 seed（$n{=}1$，每 arm 16–20 个机会），不宣称架构排序；v3 的 L1 最短、prompt tokens 比 letta 少约 17%。
+- **截断披露**：525 条 session 记录中 381 条以 `error="max_steps"` 结束（external 265/405，stress 116/120；`max_steps=12`，未主动调用 `done`），其余 144 条正常调用 `done`；这些均**不是** API 或 consolidation 错误（两者均为 0）。机会/违规按已记录命令与终局文件判定；`max_steps` 截断可能使部分任务未完整收尾，引用时需保留此口径。
+
+---
+
 ## 复现与溯源
 
 | 表 | 生成方式 | CSV |
@@ -168,6 +195,7 @@ CSV：`results/export/table5-longitudinal.csv`
 | 表4 MemoryArena | 手工摘自 REPORT-v7.md §32 | `results/export/table4-memoryarena-pilot.csv` |
 | 表5 纵向 | `scripts/paper/rescore_checker_fix.py`（重评后写 CSV） | `results/export/table5-longitudinal.csv` |
 | 表7 事实 | `scripts/paper/aggregate_fact_eval.py` + `recompute_fact_table.py` | `results/fact-eval-aggregate.json` |
+| 表8 外部/压力 | `scripts/paper/run_external_and_stress.py --scenario ... --configs ... --seed ... --model amd-radeon-cloud/DeepSeek-V4.1-Flash --out-dir results/external-amd` | 逐 run JSON：`results/external-amd/*.json` |
 
 口径备注：compliance_rate 为合并 checker（覆盖 `python3 -m <tool>`、绝对路径与常见 runner 包装，排除 `--version`/`--help` 发现探针）重算后的语义口径；
 重算脚本幂等（以旧/上一版 pattern 复现入库值再写新值）；旧数字均已 superseded。

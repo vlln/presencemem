@@ -49,8 +49,9 @@
 | mem0 写入审计（593/593 ADD） | `.work/longitudinal-audit-mem0*/history.db` 的 `event` 列计数 |
 | LME pilot（mp-gated 70% 等） | `scripts/paper/run_lme_pilot.py` + `run_lme_pilot_batch.py` |
 | 全部权威数字的单一来源 | `results/DATA-EXPORT.md` |
+| 外部仓库规则 + 24 规则压力测试（Table external-stress） | `PYTHONPATH=$PWD ./.venv/bin/python scripts/paper/run_external_and_stress.py --scenario {pydantic-ai,supabase,nextjs,stress} --configs ... --seed ... --model amd-radeon-cloud/DeepSeek-V4.1-Flash --out-dir results/external-amd`（30 个 artifact，见 `results/external-amd/`） |
 
-测试：`PYTHONPATH=$PWD ./.venv/bin/python -m pytest tests/ -q`（90 条；3 条 live-LLM 用例依赖本地网关）
+测试：`PYTHONPATH=$PWD ./.venv/bin/python -m pytest tests/ -q`（90 条：87 passed；其余 3 条为 live-LLM 用例，依赖本地网关，当前环境模型端点 404）
 
 ## 仓库地图
 

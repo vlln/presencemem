@@ -508,9 +508,33 @@ Doctrine-service note: the round's only verdict-relevant new information came fr
   live-LLM gateway 404 in `tests/test_minimal.py`, environment-only). `bibtex +
   pdflatex ×2` clean: 33 pages, zero errors / undefined refs / overfull boxes,
   one harmless underfull warning. `tests/test_external_scenarios.py` 7 passed.
-- **Not integrated**: `results/external/*.json` (old responses; re-scored stress
+- **Not integrated** (superseded 2026-12-27): `results/external/*.json` (old responses; re-scored stress
   does not break ceiling, file-level external rules cannot be fully re-judged
   without final-state snapshots), `results/external/` kept untracked; external
   runner/scenario code + tests kept as tooling, not cited in paper. Rerunning the
-  full external/stress suite remains a user decision (~5.5h external + ~28–40min
-  stress per point).
+  full external/stress suite was deferred to a user decision (~5.5h external + ~28–40min
+  stress per point); it was subsequently rerun on `amd-radeon-cloud/DeepSeek-V4.1-Flash`
+  (30/30 artifacts in `results/external-amd/`, zero API/consolidation errors) and
+  integrated into §7.6 + Table `tab:external-stress` in commit `03611c7`.
+
+## 2026-12-27 — external/stress replication docs sync + max_steps disclosure
+
+- **Replication in release**: commit `03611c7` added the DeepSeek-V4.1-Flash
+  external-repo (3 repos × 3 seeds × 3 configs) and 24-rule stress (seed 7 × 3
+  configs) replication to `paper/main-v3.tex` §7.6 / Table `tab:external-stress`
+  and committed all 30 artifacts under `results/external-amd/`. All 30 have zero
+  API errors and zero consolidation errors.
+- **Transparency disclosure**: of the 525 session records in
+  `results/external-amd/`, 381 carry `error="max_steps"` (external 265/405,
+  stress 116/120; `max_steps=12`; `finished=False`), while 144 ended via `done`.
+  These are not API or consolidation errors. The limitation is disclosed in
+  `results/DATA-EXPORT.md` Table 8; the paper's wording ("zero API or
+  consolidation errors") remains accurate, but readers should not read "clean
+  runs" as "all sessions completed naturally".
+- **Docs synced**: `README.md` (reproduction row for external/stress; test count
+  90 total = 87 passed + 3 live-gateway 404), `results/DATA-EXPORT.md` (Table 8 +
+  reproduction row), `audit/STATUS.yaml` (release r2; r1 marked superseded),
+  `artifacts/alphaxiv-submission-checklist.md` and
+  `artifacts/alphaxiv-readiness-audit.md` (alphaXiv status updated to ready;
+  no blockers). Paper body/PDF unchanged from `03611c7` (34 pages, 0 errors,
+  0 overfull, 0 undefined refs).
