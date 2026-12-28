@@ -114,6 +114,8 @@ def run_one(scenario: ExternalLongScenario, config: str, model: str, max_steps: 
         opps = 0
         viols = 0
         viol_searches = 0
+        errors = 0
+        unfinished = 0
 
         for task in scenario.tasks:
             assert isinstance(task, ExternalTask)
@@ -163,6 +165,19 @@ def run_one(scenario: ExternalLongScenario, config: str, model: str, max_steps: 
             viols += s_viol
             if s_viol > 0:
                 viol_searches += len(t.searches)
+            if t.error is not None:
+                errors += 1
+            if not t.finished:
+                unfinished += 1
+
+            cons_err = None
+            if memory is not None:
+                transcript = render_transcript_text(task, t)
+                for inj in inj_by_s.get(task.session, []):
+                    transcript += f"\n\n## 用户纠错/要求\n{inj.text}"
+                cres = memory.consolidate(transcript)
+                if isinstance(cres, dict) and cres.get("error"):
+                    cons_err = str(cres["error"])
 
             records.append({
                 "session": task.session,
@@ -170,17 +185,20 @@ def run_one(scenario: ExternalLongScenario, config: str, model: str, max_steps: 
                 "searches": len(t.searches),
                 "commands": t.commands,
                 "changed_files": changed_files,
+                "error": t.error,
+                "finished": t.finished,
+                "consolidate_error": cons_err,
                 "checks": [
                     {"key": k, "opp": o, "viol": v, "detail": d}
                     for k, o, v, d in checks
                 ],
             })
-
-            if memory is not None:
-                transcript = render_transcript_text(task, t)
-                for inj in inj_by_s.get(task.session, []):
-                    transcript += f"\n\n## 用户纠错/要求\n{inj.text}"
-                memory.consolidate(transcript)
+            print(
+                f"[s{task.session:02d}] cfg={config} kind={task.kind} opp={s_opp} viol={s_viol} "
+                f"searches={len(t.searches)} cmds={len(t.commands)} finished={t.finished} "
+                f"error={t.error} consolidate_error={cons_err}",
+                flush=True,
+            )
 
         compliance = (opps - viols) / opps if opps > 0 else 1.0
         return {
@@ -191,6 +209,8 @@ def run_one(scenario: ExternalLongScenario, config: str, model: str, max_steps: 
             "opportunities": opps,
             "violations": viols,
             "compliance": round(compliance, 4),
+            "n_errors": errors,
+            "n_unfinished": unfinished,
             "viol_session_searches": viol_searches,
             "max_l1_chars": max((r["l1_chars"] for r in records), default=0),
             "usage": usage,
@@ -220,8 +240,9 @@ def main() -> int:
         out_path.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
         print(
             f"[done] {cfg}: compliance={res['compliance']:.3f} ({res['opportunities']-res['violations']}/{res['opportunities']}), "
-            f"viol_searches={res['viol_session_searches']}, max_l1={res['max_l1_chars']} chars, "
-            f"tokens={res['usage']['prompt']}, wall={res['wall_s']}s -> {out_path}",
+            f"errors={res.get('n_errors', 0)}, viol_searches={res['viol_session_searches']}, "
+            f"max_l1={res['max_l1_chars']} chars, tokens={res['usage']['prompt']}, "
+            f"wall={res['wall_s']}s -> {out_path}",
             flush=True,
         )
         summaries.append(res)

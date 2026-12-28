@@ -11,6 +11,8 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import time
+import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 
@@ -78,6 +80,10 @@ class LLMTranscript:
     final_files: list = field(default_factory=list)  # 会话结束时的仓库文件快照（file_absent 检查点用）
 
 
+_RETRYABLE_STATUS = {408, 409, 425, 429, 500, 502, 503, 504}
+_MAX_CHAT_ATTEMPTS = int(os.environ.get("MP_CHAT_ATTEMPTS", "5"))
+
+
 def chat(messages: list[dict], model: str, max_tokens: int = 4096) -> dict:
     body = json.dumps({
         "model": model,
@@ -88,9 +94,37 @@ def chat(messages: list[dict], model: str, max_tokens: int = 4096) -> dict:
     headers = {"Content-Type": "application/json"}
     if API_KEY:
         headers["Authorization"] = f"Bearer {API_KEY}"
-    req = urllib.request.Request(GATEWAY, data=body, headers=headers)
-    with urllib.request.urlopen(req, timeout=180) as resp:
-        return json.loads(resp.read())
+
+    last_exc: Exception | None = None
+    for attempt in range(1, _MAX_CHAT_ATTEMPTS + 1):
+        req = urllib.request.Request(GATEWAY, data=body, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=240) as resp:
+                return json.loads(resp.read())
+        except urllib.error.HTTPError as e:
+            last_exc = e
+            if e.code not in _RETRYABLE_STATUS or attempt == _MAX_CHAT_ATTEMPTS:
+                raise
+            wait = min(60.0, 2.0 ** attempt)
+            retry_after = e.headers.get("Retry-After") if e.headers else None
+            if retry_after:
+                try:
+                    wait = min(60.0, max(wait, float(retry_after)))
+                except ValueError:
+                    pass
+            print(f"[chat] HTTP {e.code} attempt {attempt}/{_MAX_CHAT_ATTEMPTS}; retry in {wait:.1f}s",
+                  flush=True)
+            time.sleep(wait)
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            last_exc = e
+            if attempt == _MAX_CHAT_ATTEMPTS:
+                raise
+            wait = min(60.0, 2.0 ** attempt)
+            print(f"[chat] {type(e).__name__}: {e} attempt {attempt}/{_MAX_CHAT_ATTEMPTS}; retry in {wait:.1f}s",
+                  flush=True)
+            time.sleep(wait)
+    assert last_exc is not None
+    raise last_exc
 
 
 PRIME_HINT = (

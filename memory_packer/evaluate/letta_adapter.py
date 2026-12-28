@@ -279,23 +279,40 @@ class LettaLibraryBackend:
 
     def _chat(self, messages: list[dict]) -> dict:
         import httpx
-        r = httpx.post(
-            f"{self.gateway}/chat/completions",
-            json={
-                "model": self.model,
-                "messages": messages,
-                "tools": LETTA_TOOLS,
-                "max_tokens": 4096,
-                "temperature": 0.2,
-            },
-            timeout=180,
-        )
-        r.raise_for_status()
-        d = r.json()
-        u = d.get("usage") or {}
-        self.consolidate_usage["prompt"] += u.get("prompt_tokens", 0)
-        self.consolidate_usage["completion"] += u.get("completion_tokens", 0)
-        return d["choices"][0]["message"]
+        last_exc: Exception | None = None
+        for attempt in range(1, 6):
+            try:
+                r = httpx.post(
+                    f"{self.gateway}/chat/completions",
+                    json={
+                        "model": self.model,
+                        "messages": messages,
+                        "tools": LETTA_TOOLS,
+                        "max_tokens": 4096,
+                        "temperature": 0.2,
+                    },
+                    timeout=180,
+                )
+                if r.status_code in (408, 409, 425, 429, 500, 502, 503, 504) and attempt < 5:
+                    wait = min(60.0, 2.0 ** attempt)
+                    print(f"[letta] HTTP {r.status_code} attempt {attempt}/5; retry in {wait:.1f}s", flush=True)
+                    time.sleep(wait)
+                    continue
+                r.raise_for_status()
+                d = r.json()
+                u = d.get("usage") or {}
+                self.consolidate_usage["prompt"] += u.get("prompt_tokens", 0)
+                self.consolidate_usage["completion"] += u.get("completion_tokens", 0)
+                return d["choices"][0]["message"]
+            except (httpx.TimeoutException, httpx.TransportError) as e:
+                last_exc = e
+                if attempt == 5:
+                    raise
+                wait = min(60.0, 2.0 ** attempt)
+                print(f"[letta] {type(e).__name__} attempt {attempt}/5; retry in {wait:.1f}s", flush=True)
+                time.sleep(wait)
+        assert last_exc is not None
+        raise last_exc
 
     def run_agent_turn(self, user_text: str, max_steps: int = 12) -> dict:
         """letta 原生写入通路仿真：transcript 作 user message，agent 自主调记忆工具。"""

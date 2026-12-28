@@ -15,6 +15,7 @@ import re
 import sqlite3
 import threading
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -83,6 +84,10 @@ CONSOLIDATE_PROMPT_V3 = CONSOLIDATE_PROMPT.replace(
 assert CONSOLIDATE_PROMPT_V3 != CONSOLIDATE_PROMPT
 
 
+_RETRYABLE_STATUS = {408, 409, 425, 429, 500, 502, 503, 504}
+_MAX_ATTEMPTS = int(os.environ.get("MP_CHAT_ATTEMPTS", "5"))
+
+
 def _chat(prompt: str, model: str = DEFAULT_MODEL, gateway: str = GATEWAY,
           timeout: int = 180) -> str:
     body = json.dumps({
@@ -94,13 +99,34 @@ def _chat(prompt: str, model: str = DEFAULT_MODEL, gateway: str = GATEWAY,
     headers = {"Content-Type": "application/json"}
     if API_KEY:
         headers["Authorization"] = f"Bearer {API_KEY}"
-    req = urllib.request.Request(
-        f"{gateway}/chat/completions", data=body,
-        headers=headers,
-    )
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        data = json.loads(r.read())
-    return data["choices"][0]["message"]["content"]
+    for attempt in range(1, _MAX_ATTEMPTS + 1):
+        req = urllib.request.Request(
+            f"{gateway}/chat/completions", data=body,
+            headers=headers,
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                data = json.loads(r.read())
+            return data["choices"][0]["message"]["content"]
+        except urllib.error.HTTPError as e:
+            if e.code not in _RETRYABLE_STATUS or attempt == _MAX_ATTEMPTS:
+                raise
+            wait = min(60.0, 2.0 ** attempt)
+            retry_after = e.headers.get("Retry-After") if e.headers else None
+            if retry_after:
+                try:
+                    wait = min(60.0, max(wait, float(retry_after)))
+                except ValueError:
+                    pass
+            print(f"[minimal] HTTP {e.code} attempt {attempt}/{_MAX_ATTEMPTS}; retry in {wait:.1f}s", flush=True)
+            time.sleep(wait)
+        except (urllib.error.URLError, TimeoutError, OSError):
+            if attempt == _MAX_ATTEMPTS:
+                raise
+            wait = min(60.0, 2.0 ** attempt)
+            print(f"[minimal] network error attempt {attempt}/{_MAX_ATTEMPTS}; retry in {wait:.1f}s", flush=True)
+            time.sleep(wait)
+    raise RuntimeError("unreachable")
 
 
 def _extract_json(text: str) -> dict | None:
