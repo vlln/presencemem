@@ -103,18 +103,13 @@ The author environment used a local OpenAI-compatible gateway (`http://127.0.0.1
 | `scripts/archive/` | Finished exploratory scripts (knapsack, granularity, calibration, batch runs); unmaintained |
 | `results/` | Per-seed JSON runs, `DATA-EXPORT.md`, `FACT-EVAL.md`, and five paper tables in `results/export/` |
 | `paper/` | v3 manuscript, references, figure script and figures (v1/v2 archived alongside) |
-| `audit/` | Run-result notes plus internal gate/review records and claim-evidence matrices (see note below) |
+| `audit/` | Experiment run notes, result audits, and claim-evidence records |
 | `docs/`, `examples/` | Design/related-work notes, a blog draft, and `examples/quickstart.py` |
 
 ### Data batches
 
 - Paper-facing evidence: `results/export/`, `DATA-EXPORT.md`, `FACT-EVAL.md`, `results/external-amd/`, `results/longitudinal/`, `results/llm/`, `results/lme/`.
 - `results/pilot-*/` and `results/v6-llm/` are superseded explorations retained for provenance.
-- The untracked `results/external/` is an earlier `devin/swe-2-1` batch; `results/external-amd/` is the DeepSeek-V4.1-Flash replication. They are different model batches, not duplicates.
-
-### A note on `audit/`
-
-`audit/*-results.md` files are run records (timestamps, seeds, data paths, rescoring corrections, authoritative values) and belong to the evidence chain. `audit/reviews/`, `audit/revision-log.md`, `audit/storyline-*.md`, and `audit/demolition-inventory.md` are pre-submission mock-review, positioning, and writing-process records; they are retained for transparency but are not required for reproduction. They are also present in the public git history, so deleting them from the current tree would not rewrite history.
 
 ## Environment notes
 
