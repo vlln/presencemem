@@ -2,6 +2,7 @@
 
 test_e2e / test_conflict / test_facts_no_rules 会真实调用 LLM 网关
 （devin/swe-2-1，每次 consolidate 约 10-30s），用独立 tmp_path 与 testproj 项目名。
+这三个用例默认 skip；网关可用时以 MP_RUN_LIVE=1 启用（见 tests/conftest.py）。
 """
 
 import json
@@ -44,8 +45,9 @@ def mem(tmp_path):
     return MinimalMemory(str(tmp_path / "memroot"), PROJ)
 
 
-# ---- 真 LLM 端到端 ----
+# ---- 真 LLM 端到端（MP_RUN_LIVE=1 启用）----
 
+@pytest.mark.live
 def test_e2e_rules_and_facts(mem):
     r = mem.consolidate(TRANSCRIPT_RUFF)
     assert "error" not in r, r.get("error")
@@ -63,6 +65,7 @@ def test_e2e_rules_and_facts(mem):
     assert audit["rules_patch"]
 
 
+@pytest.mark.live
 def test_conflict_override(mem):
     """核心测试：先有 black 规则，纠错后 black 规则被移除/替换为 ruff。"""
     rules_path = mem.root / "rules" / f"{PROJ}.md"
@@ -81,6 +84,7 @@ def test_conflict_override(mem):
                 f"black 不得出现在肯定指令中: {line!r}"
 
 
+@pytest.mark.live
 def test_facts_no_rules(mem):
     """无约束对话：规则不变，事实仍提取。"""
     rules_path = mem.root / "rules" / f"{PROJ}.md"
